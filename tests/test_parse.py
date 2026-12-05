@@ -85,3 +85,19 @@ def test_crlf_and_bom() -> None:
     note = parse_note("﻿---\r\ntitle: T\r\n---\r\n# H\r\nline\r\n")
     assert note.title == "T"
     assert note.sections[0].blocks[0].text == "line"
+
+
+def test_footnotes_and_prose_labels_are_kept() -> None:
+    text = "# A\nClaim[^1] words.\n\n[^1]: Source: footnote.\n\n[Note]: this line stays\n"
+    texts = [b.text for b in parse_note(text).sections[0].blocks]
+    assert texts == ["Claim[^1] words.", "[^1]: Source: footnote.", "[Note]: this line stays"]
+
+
+def test_indented_and_bare_headings() -> None:
+    assert [s.heading for s in parse_note("  # Indented\ntext").sections] == [("Indented",)]
+    assert [s.heading for s in parse_note("#\nbody").sections] == [()]
+
+
+def test_image_with_parentheses_in_url() -> None:
+    section = parse_note("# A\nwords ![a](x_(1).png) after").sections[0]
+    assert section.had_embed and section.blocks[0].text == "words  after"

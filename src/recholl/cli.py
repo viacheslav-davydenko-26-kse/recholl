@@ -29,7 +29,11 @@ def cmd_cards(root: Path, as_json: bool) -> int:
         print(f"recholl: not a folder: {root}", file=sys.stderr)
         return 2
     start = time.perf_counter()
-    cards = cards_for_dir(root)
+    try:
+        cards = cards_for_dir(root)
+    except (ValueError, OSError) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
     elapsed = time.perf_counter() - start
     if as_json:
         rows = [asdict(c) | {"heading": list(c.heading)} for c in cards]

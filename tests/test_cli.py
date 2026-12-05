@@ -33,3 +33,11 @@ def test_cards_text(capsys: pytest.CaptureFixture[str]) -> None:
 def test_cards_missing_dir(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["cards", str(tmp_path / "nope")]) == 2
     assert "not a folder" in capsys.readouterr().err
+
+
+def test_cards_bad_ignore_file_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "n.md").write_text("# A\ntext\n", encoding="utf-8")
+    (tmp_path / ".recholl-ignore").write_bytes(b"\xff\xfeprivate/\n")
+    assert main(["cards", str(tmp_path)]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("recholl: ") and "not valid UTF-8" in err

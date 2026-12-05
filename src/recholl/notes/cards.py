@@ -163,11 +163,14 @@ def split_cards(note: ParsedNote, note_path: str) -> list[Card]:
 
 
 def read_note(path: Path) -> str | None:
-    """A note's text with `\\n` line ends, or None (and a warning) if it isn't UTF-8."""
+    """A note's text with `\\n` line ends, or None (and a warning) if it can't be read as UTF-8."""
     try:
         text = path.read_bytes().decode("utf-8-sig")
     except UnicodeDecodeError:
         print(f"warning: {path}: not valid UTF-8, skipped", file=sys.stderr)
+        return None
+    except OSError as exc:
+        print(f"warning: {path}: can't read ({exc.strerror}), skipped", file=sys.stderr)
         return None
     return text.replace("\r\n", "\n").replace("\r", "\n")
 

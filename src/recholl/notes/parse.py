@@ -13,13 +13,16 @@ from recholl.notes.model import Block, ParsedNote, Section
 # notes often put a fence inside a list item indented by a tab, and treating it as code
 # keeps the whole block in one piece. The closing line uses the same rule.
 FENCE_OPEN = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
-HEADING = re.compile(r"^(#{1,6})(?:\s+(.*))?$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})(?:\s+(.*))?$")
 TABLE_ROW = re.compile(r"^ {0,3}\|")
-REF_DEF = re.compile(r"^\s{0,3}\[([^\]]+)\]:\s*\S+")
+# A link destination with an optional title; `[^1]:` footnotes and `[Note]: prose` stay.
+REF_DEF = re.compile(
+    r"^\s{0,3}\[([^\]^][^\]]*)\]:\s*(<[^>]*>|\S+)(\s+(\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
+)
 REF_LINK = re.compile(r"\[([^\]]+)\]\[([^\]]*)\]")
 EMBEDS = (
     re.compile(r"!\[\[[^\]]*\]\]"),
-    re.compile(r"!\[[^\]]*\]\([^)]*\)"),
+    re.compile(r"!\[[^\]]*\]\((?:[^()\n]|\([^()\n]*\))*\)"),
     re.compile(r"<img\b[^>]*>", re.IGNORECASE),
 )
 YAML_KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*:\s*(.*)$")
@@ -46,7 +49,11 @@ def _str_or_none(value: str | list[str] | None) -> str | None:
 
 
 def _split_frontmatter(lines: list[str]) -> tuple[dict[str, str | list[str]], list[str]]:
-    """Return (frontmatter, body). Without a closing `---` there is no frontmatter."""
+    """Return (frontmatter, body). Without a closing `---` there is no frontmatter.
+
+    Like Obsidian, a note that starts with `---` has frontmatter up to the next `---`,
+    even if it was meant as a horizontal rule.
+    """
     if not lines or lines[0].rstrip() != "---":
         return {}, lines
     for end in range(1, len(lines)):
@@ -126,7 +133,9 @@ def _sections(lines: list[str]) -> list[Section]:
 
     for line, fence in zip(lines, fences, strict=True):
         if fence is None:
-            if m := HEADING.match(line):
+            if (m := HEADING.match(line)) and not _heading_text(m[2]):
+                continue  # a bare `#` line: no name, so neither a heading nor text
+            if m:
                 flush()
                 rows, had_embed = [], False
                 level = len(m[1])

@@ -46,7 +46,7 @@ def _raw_code_and_tables(text: str) -> list[str]:
     """Fenced blocks and table runs found in the source with plain regexes."""
     lines = [line.rstrip() for line in text.split("\n")]
     src = "\n".join(lines)
-    found = re.findall(r"^```.*?^```$", src, re.MULTILINE | re.DOTALL)
+    found = [m.group(0) for m in re.finditer(r"^[ \t]*(```|~~~).*?^[ \t]*\1$", src, re.M | re.S)]
     found += re.findall(r"(?:^\|.*\n?)+", src, re.MULTILINE)
     return [f.strip("\n") for f in found]
 
@@ -57,7 +57,7 @@ def test_cards_are_small_and_never_split_code_or_tables() -> None:
     for card in cards:
         assert card.words <= MAX_WORDS
         assert card.words == count_words(card.text)
-        fences = [line for line in card.text.split("\n") if line.lstrip().startswith("```")]
+        fences = [ln for ln in card.text.split("\n") if ln.lstrip().startswith(("```", "~~~"))]
         assert len(fences) % 2 == 0, card.heading
     for path in NOTES.rglob("*.md"):
         rel = path.relative_to(NOTES).as_posix()
