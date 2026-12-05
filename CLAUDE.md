@@ -3,11 +3,10 @@
 Recholl is a self-hosted, single-user, MIT-licensed tool that turns your Markdown (Obsidian) notes into a daily routine: read 1–3 cards, then take a ~10-question quiz. Scheduling uses FSRS. It works through a Telegram bot and a "Today" web page. Notes come from a git repo, pulled with a read-only key. Questions come from the owner's local agent (skill → `.recholl/`) or from the server through a cheap AI model. Python 3.12, FastAPI, aiogram, SQLite, one Docker image.
 
 ## Commands
-To be filled in by M0:
-- setup: `TBD`
+- setup: `uv sync` (installs Python 3.12 and all dependencies into `.venv`)
 - checks (lint + tests): `scripts/check.sh`
-- run: `TBD`
-- docker: `TBD`
+- run: `uv run uvicorn recholl.api.app:app --reload` (then `curl localhost:8000/health`)
+- docker: `docker compose up -d --build` (stop with `docker compose down`)
 
 ## Hard rules
 - **Money:** AI spending has a hard limit, $2/month by default. Once it is reached, paid calls stop and the owner is notified, never silently.
