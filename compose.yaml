@@ -1,0 +1,12 @@
+services:
+  recholl:
+    build: .
+    image: recholl:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      # Localhost only: put a tunnel or reverse proxy in front to expose the web page.
+      - "127.0.0.1:${RECHOLL_PORT:-8000}:8000"
+    mem_limit: 512m

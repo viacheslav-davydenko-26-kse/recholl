@@ -46,3 +46,14 @@ Each entry gives the decision, the options considered, why, and who decided. New
 - **Error-check false positive:** a finding on a line that is unchanged between `notes-with-errors/` and the fixed notes.
 - **Skill location:** the skill source is in `skill/recholl/`; `recholl init` installs it into the notes repo.
 - **The 7-day reminder soak is measured in M9** on a deployed server; M5a uses a frozen-clock test.
+
+## 2026-12-05: M0 defaults (Claude, cheap to change)
+- **`src/` layout**, package `recholl`, built with hatchling. Why: tests run against the installed package, not the working tree by accident.
+- **Version from package metadata** (`importlib.metadata`); `pyproject.toml` is the only place it is written.
+- **Plain `uvicorn`, without `[standard]` extras.** Why: smaller image and memory; uvloop/httptools aren't needed for one user.
+- **Container runs `uvicorn recholl.api.app:app`** for now. M5a replaces it with the single entrypoint (API + bot + scheduler).
+- **Images:** build with `ghcr.io/astral-sh/uv:python3.12-bookworm-slim`, run on `python:3.12-slim-bookworm` as uid 10001. Measured: 210 MB image, 35 MiB idle.
+- **compose binds `127.0.0.1` only** and sets `mem_limit: 512m`. Why: nothing should be public until the web page has token auth (M6); the limit makes the 512 MB target visible early.
+- **CI** runs on `pull_request` only: job `check` (`scripts/check.sh`) and job `docker-build`. The owner protects `main` with the `check` job.
+- **ruff checks Python files only and excludes `tests/fixtures/`.** Why: ruff formats code blocks inside Markdown and would rewrite `docs/design.md` and the owner's notes.
+- **Dependencies (owner approved the M0 plan):** runtime `fastapi`, `uvicorn`; dev `pytest`, `ruff`, `httpx2` (needed by FastAPI's `TestClient`; the owner chose it over `httpx`, which Starlette deprecates for the test client); build backend `hatchling`.
