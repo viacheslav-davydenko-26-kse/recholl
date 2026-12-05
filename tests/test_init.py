@@ -115,6 +115,14 @@ def test_refuses_to_write_through_a_symlink(repo: Path, tmp_path: Path) -> None:
     assert not (repo / ".recholl").exists()  # checked before anything was written
 
 
+def test_wrong_kind_in_the_way_is_refused_before_any_write(repo: Path) -> None:
+    (repo / ".recholl" / "skill" / "SKILL.md").mkdir(parents=True)
+    with pytest.raises(InitError, match="not a file"):
+        init_repo(repo, force=False)
+    assert not (repo / ".recholl" / "version").exists()
+    assert not (repo / ".claude").exists()
+
+
 def test_skill_examples_are_valid_questions() -> None:
     text = (skill_source() / "SKILL.md").read_text()
     assert text.startswith("---\nname: recholl\n")
@@ -134,12 +142,10 @@ def test_wheel_contains_the_skill(tmp_path: Path) -> None:
     if uv is None:
         pytest.skip("uv not on PATH: can't build the wheel")
     run = subprocess.run(
-        [uv, "build", "--wheel", "--offline", "-o", str(tmp_path), str(ROOT)],
+        [uv, "build", "--wheel", "-o", str(tmp_path), str(ROOT)],
         capture_output=True,
         text=True,
     )
-    if run.returncode != 0 and "offline" in run.stderr.lower():
-        pytest.skip("uv build needs hatchling, which isn't cached offline")
     assert run.returncode == 0, run.stderr
     [wheel] = tmp_path.glob("*.whl")
     names = set(zipfile.ZipFile(wheel).namelist())

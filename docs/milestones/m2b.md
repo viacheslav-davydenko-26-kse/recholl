@@ -10,7 +10,8 @@ uv tool install --reinstall /path/to/recholl
 recholl init /path/to/notes-repo
 ```
 What you should see: one line per file, e.g. `created: .claude/skills/recholl/SKILL.md`.
-A second run prints `up-to-date:` for every file. Then, inside the notes repo, ask Claude Code
+A second run prints `up-to-date:` for every file. Commit the new files (`init` prints the
+command), then, inside the notes repo, ask Claude Code
 to "generate with recholl" (see "Owner check" below).
 
 ## 2. How it works
@@ -36,6 +37,7 @@ to "generate with recholl" (see "Owner check" below).
 | `src/recholl/init.py` | `init_repo`: what to copy, keep or replace; symlink refusal |
 | `src/recholl/cli.py` | `recholl init <repo> [--force]` |
 | `pyproject.toml` | ship `skill/recholl` inside the wheel as `recholl/_skill` (no new dependency) |
+| `Dockerfile` | copy `skill/` into the build stage, which the wheel now needs (risky file: reviewer finding) |
 | `tests/test_init.py` | init behaviour, the SKILL.md examples, the wheel contents |
 | `tests/data/m2/agent-output/`, `tests/test_agent_output.py` | the skill's real output on the fixtures, validated in a test |
 | `src/recholl/format/validate.py`, `src/recholl/cli.py` | `validate --json` also gives each note's language (`languages`), so the agent never guesses it; clearer `cards` help |
@@ -74,6 +76,7 @@ Run these once M2a and M2b are both merged:
 uv tool install --reinstall /path/to/recholl      # puts `recholl` on PATH
 recholl init /path/to/notes-repo
 cd /path/to/notes-repo
+git add .claude/skills/recholl .recholl .recholl-ignore && git commit -m "chore: install recholl skill"
 claude "generate with recholl for these notes: <≥ 20 note paths>"
 recholl validate .
 recholl validate . --commit HEAD
@@ -133,3 +136,14 @@ ok: __ / 30 (need ≥ 27)
   measure.
 - `validate` doesn't check JSON formatting (indent, key order): the format is the data, not the
   layout.
+
+## 7. Reviewer findings
+| Finding | Handled |
+|---|---|
+| Docker build broke: the wheel needs `skill/`, which the Dockerfile didn't copy | fixed: `COPY skill ./skill`; `docker build` passes locally and the packaged skill is found in the image; CI `docker-build` on the PR |
+| Owner steps lacked a commit after `init`, so the skill's clean-state check would stop | fixed: `init` prints the commit command; added to §1 and "Owner check" |
+| Skill step 9 could commit the owner's staged files | fixed: step 2 requires nothing staged, the commit uses `-- .recholl`, and a failed `--commit` check means stop and tell you |
+| `init` could half-install when a folder sat where a file goes | fixed: checked before the first write (`test_wrong_kind_in_the_way_is_refused_before_any_write`) |
+| The sheet is in `m2b.md`, but `docs/design.md` §M2b says `m2.md` | answered: your call; I didn't change `design.md` |
+| Wheel test skipped when offline | fixed: builds online now, so CI runs it |
+| Nit: `--force` writes into a hard-linked file | answered: accepted; very unlikely |

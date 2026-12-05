@@ -65,7 +65,7 @@ def init_repo(repo: Path, force: bool) -> list[tuple[str, str]]:
         raise InitError(f"not a folder: {repo}")
     wanted = planned_files()
     for rel in [*wanted, IGNORE_FILE]:
-        _check_no_symlink(repo, rel)
+        _check_target(repo, rel)
     results = []
     for rel, data in wanted.items():
         results.append((_write(repo / rel, data, force), rel))
@@ -78,16 +78,22 @@ def init_repo(repo: Path, force: bool) -> list[tuple[str, str]]:
     return results
 
 
-def _check_no_symlink(repo: Path, rel: str) -> None:
-    """Refuse before writing anything if the target or any folder on its way is a symlink,
-    so a link can't redirect a write outside the repo (or onto a note)."""
+def _check_target(repo: Path, rel: str) -> None:
+    """Refuse before writing anything if the target or any folder on its way is a symlink
+    (a link could redirect a write outside the repo or onto a note), or if something of
+    the wrong kind is in the way, so a refusal never leaves a half-install."""
     path = repo
-    for part in rel.split("/"):
+    parts = rel.split("/")
+    for i, part in enumerate(parts):
         path = path / part
         if path.is_symlink():
             raise InitError(f"refusing to write through a symlink: {path}")
         if not path.exists():
             return
+        if i < len(parts) - 1 and not path.is_dir():
+            raise InitError(f"not a folder: {path}")
+    if not path.is_file():
+        raise InitError(f"not a file: {path}")
 
 
 def _write(path: Path, data: bytes, force: bool) -> str:

@@ -44,6 +44,12 @@ def cmd_init(repo: Path, force: bool) -> int:
     for action, path in results:
         hint = " (use --force to replace)" if action == "changed-kept" else ""
         print(f"{action}: {path}{hint}")
+    if any(action in ("created", "replaced") for action, _ in results):
+        print(
+            "next: commit these files (git add .claude/skills/recholl .recholl .recholl-ignore),"
+            " then ask your agent to generate with recholl",
+            file=sys.stderr,
+        )
     return 1 if any(action == "changed-kept" for action, _ in results) else 0
 
 

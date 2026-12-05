@@ -20,8 +20,9 @@ that pass `recholl validate`. Work from the repo root.
 ## Steps
 1. `recholl --version` must work. If not, stop and tell the owner to run
    `uv tool install <path to their recholl checkout>`.
-2. `git status --porcelain .recholl` must be empty. If not, stop and ask the owner to commit or
-   discard those changes first.
+2. `git status --porcelain .recholl` must be empty and `git diff --cached --quiet` must exit 0
+   (nothing staged anywhere). If not, stop and ask the owner to commit or discard those
+   changes first.
 3. `git pull`, then `git rev-parse HEAD`: this full hash is `source_commit` for every new question.
 4. `recholl cards . --write` refreshes the snapshots in `.recholl/cards/`.
 5. `recholl validate . --json` prints on stdout
@@ -45,9 +46,11 @@ that pass `recholl validate`. Work from the repo root.
 8. `recholl validate .` prints `file: where: message` lines, then the summary on stderr. Fix
    every problem and re-run until it exits 0. A schema error hides the other checks for that
    file, so expect a few rounds.
-9. `git add .recholl && git commit -m "chore(recholl): generate questions"`, then
+9. `git add .recholl && git commit -m "chore(recholl): generate questions" -- .recholl`, then
    `recholl validate . --commit HEAD` (checks the commit touched only `.recholl/`; on success
-   its output looks like plain `validate`, a failure adds `HEAD: <path>: …` lines).
+   its output looks like plain `validate`, a failure adds `HEAD: <path>: …` lines). If it
+   reports paths outside `.recholl/`, stop and tell the owner; never amend, reset or rewrite
+   history yourself.
 10. Tell the owner: notes done, questions added/kept/dropped, cards skipped and why.
 
 ## File format
