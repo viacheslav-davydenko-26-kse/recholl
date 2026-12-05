@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: confirm the 30-question check in `docs/milestones/m2b.md` (Claude checked it at your request: 30/30 ok from 24 notes) and merge its PR. Then M3: AI adapter, grading and the budget guard (`docs/design.md` §M3). Put an AI key in `.env` first.
+Owner: merge the PR with the 30-question check (30/30 ok from 24 notes; delegated to Claude and accepted by you). Then M3: AI adapter, grading and the budget guard (`docs/design.md` §M3). Put an AI key in `.env` first.
 
 ## Open items for the owner
 - Before M3: put an AI key in `.env`.

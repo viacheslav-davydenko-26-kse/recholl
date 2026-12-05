@@ -64,7 +64,7 @@ Each one is also in `docs/decisions.md` ("M2b skill and init").
 |---|---|---|
 | `recholl init` adds only the skill, `.recholl/version` and a missing `.recholl-ignore`; no note changes; a changed file is never overwritten without `--force` | exactly 8 new files; every existing file byte-identical; second run all `up-to-date`; edited file kept (exit 1) unless `--force`; existing `.recholl-ignore` never changed | `tests/test_init.py` |
 | The skill's output for `tests/fixtures/notes` passes `recholl validate` | 41 questions (29 choice, 12 open) over all 12 cards: `problems=0 todo=0`, exit 0; `validate . --commit HEAD` exit 0 (the agent's commit touched only `.recholl/`) | a Claude Code agent (claude-sonnet-5-5) followed `SKILL.md` on a git copy of the fixtures; output in `tests/data/m2/agent-output/`; `test_agent_output_passes_validate`, `test_agent_output_follows_the_supply_rule` |
-| The owner checks 30 questions from ≥ 20 real notes: ≥ 27 correct | 30 / 30 ok from 24 notes, checked by Claude at the owner's request (not the owner); waits for the owner's OK | review sheet below; vault commit `ead649b` |
+| The owner checks 30 questions from ≥ 20 real notes: ≥ 27 correct | 30 / 30 ok from 24 notes; checked by Claude, delegated and accepted by the owner (2026-12-06) | review sheet below; vault commit `ead649b` |
 
 The agent ran every "what does this print" question in Python and all answers matched. I also read all 41 questions against the notes; none was wrong. That is not your check, which uses your real notes.
 
@@ -97,7 +97,7 @@ answers first, e.g. the first question of each file, then the last one of ten mo
 - `recholl validate .` → `questions=684 cards=206 todo=8 problems=0`. `recholl validate . --commit HEAD` → the same, exit 0, so the commit touched only `.recholl/`.
 - The 8 cards left without questions are short (5–93 words): 2 are tiny tails of the two oversized Vocabulary tables.
 
-**Who checked.** At your request, Claude did this check, not you. Claude picked 30 questions at random (seed `20261206`): one from each of 24 notes, plus 6 more from those notes. Each was read against its card and the note, and every code answer was worked through. The sample has 25 choice and 5 open questions, fewer open than this section's guide of 10, because they were picked at random. The questions were also written by a Claude model, so this is not an independent check. Please spot-check a few rows yourself.
+**Who checked.** You delegated this check to Claude ("Make Owner check by yourself") and then accepted its result as the owner's check ("fix 1", 2026-12-06). You didn't read the rows yourself. Claude picked 30 questions at random (seed `20261206`): one from each of 24 notes, plus 6 more from those notes. Each was read against its card and the note, and every code answer was worked through. The sample has 25 choice and 5 open questions, fewer open than this section's guide of 10, because they were picked at random. The questions were also written by a Claude model, so this is not an independent check. Spot-checking a few rows yourself is still worthwhile.
 
 | # | note › heading | question | verdict (ok / wrong / off-note) | comment |
 |---|---|---|---|---|
