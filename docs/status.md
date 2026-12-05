@@ -7,7 +7,7 @@
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
 | M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
 | M2a | done | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
-| M2b | in review (PR open) | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
+| M2b | done | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
 | M4b | not started | Picks each day's cards and quiz | — |
@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge the PR with the 30-question check (30/30 ok from 24 notes; delegated to Claude and accepted by you). Then M3: AI adapter, grading and the budget guard (`docs/design.md` §M3). Put an AI key in `.env` first.
+M3: AI adapter, open-answer grading and the budget guard (`docs/design.md` §M3). Owner first: put an AI key in `.env`.
 
 ## Open items for the owner
 - Before M3: put an AI key in `.env`.
@@ -30,4 +30,4 @@ Owner: merge the PR with the 30-question check (30/30 ok from 24 notes; delegate
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-06: M2a merged (#4), M2b merged (#6); the 30-question check on your vault is recorded (30/30 ok, checked by Claude at your request).
+2026-12-06: M2 done. M2a (#4) and M2b (#6, #7) are merged; the owner accepted the delegated 30-question check (30/30 ok from 24 notes).
