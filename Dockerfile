@@ -11,6 +11,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 COPY README.md LICENSE ./
 COPY src ./src
+# The wheel ships the agent skill as recholl/_skill (pyproject force-include).
+COPY skill ./skill
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 

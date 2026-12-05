@@ -248,7 +248,8 @@ def test_cli_validate(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["validate", str(repo), "--json"]) == 1
     out, err = capsys.readouterr()
     data = json.loads(out)
-    assert set(data) == {"problems", "todo", "questions", "cards"}
+    assert set(data) == {"problems", "todo", "questions", "cards", "languages"}
+    assert data["languages"] == {f"{VCS}.md": "uk", f"{LISTS}.md": "uk", f"{ENG}.md": "en"}
     assert set(data["problems"][0]) == {"file", "where", "message"}
     assert len(data["todo"]) == 2 + 9 and data["cards"] == 12
     assert "problems=1" in err

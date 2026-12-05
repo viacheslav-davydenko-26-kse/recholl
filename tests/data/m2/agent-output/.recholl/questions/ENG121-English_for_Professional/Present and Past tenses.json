@@ -1,0 +1,93 @@
+{
+  "note_path": "ENG121-English_for_Professional/Present and Past tenses.md",
+  "questions": [
+    {
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "type": "choice",
+      "prompt": "Choose the word that fits: \"The new wiki keeps all our documents in one ___, so nobody has to ask around for the latest version.\"",
+      "options": [
+        "repository",
+        "stakeholder",
+        "silo",
+        "transparency"
+      ],
+      "correct": "repository",
+      "explanation": "A *repository* is a central place where documents and files are stored and organised — exactly what the wiki does here. Present and Past tenses.md › Vocabulary",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "type": "choice",
+      "prompt": "Choose the word that fits: \"Our team relies on ___ communication: people post updates in a shared channel and others reply when they can, not at the same time.\"",
+      "options": [
+        "asynchronous",
+        "ad-hoc",
+        "straightforward",
+        "comprehensive"
+      ],
+      "correct": "asynchronous",
+      "explanation": "*Asynchronous* means happening at different times rather than requiring people to communicate at the same time. *Ad-hoc* would mean done for one particular situation, which is not what the sentence describes. Present and Past tenses.md › Vocabulary",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "type": "choice",
+      "prompt": "Choose the word that fits: \"Before changing the delivery process, we talked to every ___: the clients, the support team and the warehouse staff, because the change affects all of them.\"",
+      "options": [
+        "stakeholder",
+        "repository",
+        "silo",
+        "transparency"
+      ],
+      "correct": "stakeholder",
+      "explanation": "A *stakeholder* is a person, group or organisation that is affected by or has an interest in a project or decision — here, everyone affected by the change. Present and Past tenses.md › Vocabulary",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "type": "open",
+      "prompt": "Why does working in silos make transparency hard, and what does it do to the findability of information in a company?",
+      "correct": "In a silo a team keeps its information separate and does not share it with others, which is the opposite of transparency — being open and clear about information, decisions and processes. As a result, other teams cannot easily find that information, so findability is low.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Silos mean information is kept separate and not shared, which contradicts transparency (openness about information, decisions, processes). Own words are fine; exact terms are not required."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Consequence: information is hard for others to find, i.e. low findability. Own words are fine; exact terms are not required."
+        }
+      ],
+      "explanation": "*Silo*: a team keeps information separate and does not share it; *transparency*: being open about information, decisions and processes; *findability*: how easy it is to find information. Present and Past tenses.md › Vocabulary",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    }
+  ]
+}

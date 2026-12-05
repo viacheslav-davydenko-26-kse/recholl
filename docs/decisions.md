@@ -108,3 +108,10 @@ Each entry gives the decision, the options considered, why, and who decided. New
 - `.gitignore` re-includes `tests/data/`, which the `data/` rule had hidden.
 - **Prompt language is checked loosely** (reviewer finding): a `uk` prompt needs ≥ 20 % Cyrillic and an `en` prompt fails at ≥ 70 %. Ukrainian prompts name Python methods without backticks (`Що повертає list.sort() у Python?` is 44 % Cyrillic). The `language` field must still equal the note's language, which is decided by the 0.5 rule.
 - The git wrapper also refuses options that write files or run programs (`--output`, `--upload-pack`, `-u`, `--config`, `--ext-diff`…). `--commit` requires the notes folder to be the top of its repo.
+
+## 2026-12-06: M2b skill and init (Claude, cheap to change)
+1. **An existing `.recholl-ignore` is reported `up-to-date`** whatever it holds, so `recholl init` never fails or offers `--force` because of the owner's own file.
+2. **`init` refuses symlinks, or a file or folder of the wrong kind, on the way to any file it writes**, checked before the first write, so nothing is half-installed. The repo folder itself may be a symlink.
+3. **The skill ships in the wheel** as `recholl/_skill` (hatch `force-include`); a source checkout falls back to `skill/recholl/`. The `SKILL.md` examples are checked against the models by a test.
+4. **`validate --json` reports each note's language** (`languages`), so the agent copies it instead of guessing. Found when an agent ran the skill on the fixtures.
+5. **The `SKILL.md` examples use placeholder IDs and hashes**, so an agent can't paste the quality-bar questions in as its own.

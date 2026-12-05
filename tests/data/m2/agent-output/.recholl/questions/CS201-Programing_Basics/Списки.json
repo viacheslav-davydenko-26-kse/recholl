@@ -1,0 +1,683 @@
+{
+  "note_path": "CS201-Programing_Basics/Списки.md",
+  "questions": [
+    {
+      "card_ids": [
+        "c_04760fd8793e6932"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nfruits = ['apple', 'banana', 'orange', 'grape']\nfruits[1] = 'pear'\ndel fruits[2]\nprint(fruits)\n```",
+      "options": [
+        "['apple', 'pear', 'grape']",
+        "['apple', 'banana', 'grape']",
+        "['pear', 'orange', 'grape']",
+        "['apple', 'pear', 'orange']"
+      ],
+      "correct": "['apple', 'pear', 'grape']",
+      "explanation": "Індексація з нуля: `fruits[1]` — це 'banana', його замінюють на 'pear'; потім `del fruits[2]` видаляє 'orange'. Варіант ['pear', 'orange', 'grape'] — результат, якби індекси починались з 1. Списки.md › Загальне",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_04760fd8793e6932": "12ecfb4b760b25a1673e831899c6de1b5d4ba357fcadd2d422054c009b0b948a"
+      }
+    },
+    {
+      "card_ids": [
+        "c_04760fd8793e6932"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nprint([1, 2] * 2)\n```",
+      "options": [
+        "[1, 2, 1, 2]",
+        "[2, 4]",
+        "[[1, 2], [1, 2]]",
+        "[1, 1, 2, 2]"
+      ],
+      "correct": "[1, 2, 1, 2]",
+      "explanation": "Оператор `*` для списку — оператор повторення: він повторює список кілька разів, а не множить елементи. Списки.md › Загальне",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_04760fd8793e6932": "12ecfb4b760b25a1673e831899c6de1b5d4ba357fcadd2d422054c009b0b948a"
+      }
+    },
+    {
+      "card_ids": [
+        "c_04760fd8793e6932"
+      ],
+      "type": "choice",
+      "prompt": "Яке твердження про список (`list`) у Python правильне?",
+      "options": [
+        "Один список може водночас містити числа, рядки й інші списки",
+        "Усі елементи одного списку мають бути одного типу",
+        "Створений список не можна змінити, лише створити новий",
+        "Перший елемент списку має індекс 1"
+      ],
+      "correct": "Один список може водночас містити числа, рядки й інші списки",
+      "explanation": "Список може містити об'єкти будь-якого типу, включно з іншими списками; він змінюваний, а індексація починається з 0. Списки.md › Загальне",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_04760fd8793e6932": "12ecfb4b760b25a1673e831899c6de1b5d4ba357fcadd2d422054c009b0b948a"
+      }
+    },
+    {
+      "card_ids": [
+        "c_04760fd8793e6932"
+      ],
+      "type": "open",
+      "prompt": "Список у Python — змінюваний і впорядкований тип. Що означає кожна з цих двох властивостей і що вона дає на практиці?",
+      "correct": "Змінюваний — у вже створеному списку можна додавати, видаляти й змінювати елементи (наприклад, `fruits[1] = 'pear'`, `append`, `del`). Впорядкований — об'єкти зберігаються у визначеному порядку, тому до них можна звертатися за індексом, починаючи з 0.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Змінюваний: елементи можна додавати, видаляти, змінювати в тому самому списку; приклад не обовʼязковий. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Впорядкований: елементи мають визначений порядок, тому доступ за індексом (з 0). Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        }
+      ],
+      "explanation": "Список є змінюваним та впорядкованим типом: можна додавати, видаляти та змінювати елементи, а індексація відбувається з нуля. Списки.md › Загальне",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_04760fd8793e6932": "12ecfb4b760b25a1673e831899c6de1b5d4ba357fcadd2d422054c009b0b948a"
+      }
+    },
+    {
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nnumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\nprint(numbers[2:9:3])\n```",
+      "options": [
+        "[3, 6, 9]",
+        "[2, 5, 8]",
+        "[3, 6]",
+        "[4, 7, 10]"
+      ],
+      "correct": "[3, 6, 9]",
+      "explanation": "Беруться індекси 2, 5, 8 (початковий включено, кінцевий 9 не включено, крок 3) — це значення 3, 6, 9. [2, 5, 8] — плутанина індексів зі значеннями. Списки.md › Зрізи та індекси",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nfruits = ['apple', 'banana', 'orange', 'grape']\nprint(fruits[2:4])\n```",
+      "options": [
+        "['orange', 'grape']",
+        "['banana', 'orange']",
+        "['orange']",
+        "['banana', 'orange', 'grape']"
+      ],
+      "correct": "['orange', 'grape']",
+      "explanation": "Зріз включає початковий індекс 2 ('orange') і виключає кінцевий 4, тож беруться індекси 2 і 3. Списки.md › Зрізи та індекси",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nfruits = ['apple', 'banana']\nfruits_copy = fruits[:]\nfruits_copy.append('kiwi')\nprint(fruits)\n```",
+      "options": [
+        "['apple', 'banana']",
+        "['apple', 'banana', 'kiwi']",
+        "['kiwi']",
+        "[]"
+      ],
+      "correct": "['apple', 'banana']",
+      "explanation": "`fruits[:]` — це копіювання списку, тож `fruits_copy` — окремий список; додавання в копію не змінює `fruits`. Списки.md › Зрізи та індекси",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "type": "open",
+      "prompt": "Чому `fruits[1:3]` повертає лише два елементи, а не три? Як записати зріз, що поверне елементи з індексами 1, 2 і 3?",
+      "correct": "Кінцевий індекс у зрізі не включається: `fruits[1:3]` бере лише індекси 1 і 2. Щоб отримати індекси 1, 2 і 3, кінцевий індекс має бути 4: `fruits[1:4]`.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Причина: кінцевий індекс зрізу не включається (початковий включається). Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Правильний зріз `fruits[1:4]` (кінцевий індекс на 1 більший за останній потрібний)."
+        }
+      ],
+      "explanation": "Зрізи вибирають елементи від початкового індексу включно до кінцевого не включно. Списки.md › Зрізи та індекси",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c3119a682ca3596"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nnums = [10, 20, 30, 40]\nprint(nums[-2], 50 in nums)\n```",
+      "options": [
+        "30 False",
+        "20 False",
+        "30 True",
+        "40 False"
+      ],
+      "correct": "30 False",
+      "explanation": "Відʼємні індекси рахуються з кінця: `-1` — останній (40), отже `-2` — передостанній (30); `in` перевіряє належність, а 50 у списку немає. Списки.md › Корисні дрібниці",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c3119a682ca3596": "e4997c0cc1201921dd53526d9c9a588ff6d47e8d1c866224fd010acd157cd897"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c3119a682ca3596"
+      ],
+      "type": "choice",
+      "prompt": "Чому вставка в середину великого списку (`lst.insert(len(lst) // 2, x)`) повільніша, ніж `lst.append(x)`?",
+      "options": [
+        "Під час вставки в середину зрушуються всі наступні елементи",
+        "`insert` створює новий список, а `append` змінює наявний",
+        "`insert` спершу сортує список, щоб знайти місце",
+        "Вони однаково швидкі, різниця лише в синтаксисі"
+      ],
+      "correct": "Під час вставки в середину зрушуються всі наступні елементи",
+      "explanation": "`append` амортизовано швидкий, а вставка/видалення в середині повільніші, бо зрушуються елементи. Списки.md › Корисні дрібниці",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c3119a682ca3596": "e4997c0cc1201921dd53526d9c9a588ff6d47e8d1c866224fd010acd157cd897"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c3119a682ca3596"
+      ],
+      "type": "open",
+      "prompt": "Після `nums = [10, 20]` виконали рядок `nums + [30]`, не присвоївши результат. Яким буде `nums` і чому?",
+      "correct": "`nums` залишиться `[10, 20]`: оператор `+` — це конкатенація, яка створює новий список, а не змінює `nums`. Новий список нікуди не збережено.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Результат: `nums` не змінився, лишився `[10, 20]`."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Причина: `+` створює новий список, а не змінює наявний. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        }
+      ],
+      "explanation": "`+` — конкатенація, що створює новий список. Списки.md › Корисні дрібниці",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c3119a682ca3596": "e4997c0cc1201921dd53526d9c9a588ff6d47e8d1c866224fd010acd157cd897"
+      }
+    },
+    {
+      "card_ids": [
+        "c_e1de243114b8caf2"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nletters = ['a','b','c','d','e','f','g']\nprint(letters[2:100])\n```",
+      "options": [
+        "['c', 'd', 'e', 'f', 'g']",
+        "IndexError",
+        "['b', 'c', 'd', 'e', 'f', 'g']",
+        "[]"
+      ],
+      "correct": "['c', 'd', 'e', 'f', 'g']",
+      "explanation": "Для зрізів вихід за межі — не помилка: межі «обрізаються», тож береться від індексу 2 до кінця. `IndexError` дав би лише доступ за індексом, як `letters[999]`. Списки.md › Зрізи (slices): повна «шпаргалка»",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_e1de243114b8caf2": "38cb4f09b9b58e547c5f75c1aa7d08eb3be9143ea79b4d8661ea66a44b7b0043"
+      }
+    },
+    {
+      "card_ids": [
+        "c_e1de243114b8caf2"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nletters = ['a','b','c','d','e','f','g']\nprint(letters[1::3])\n```",
+      "options": [
+        "['b', 'e']",
+        "['a', 'd', 'g']",
+        "['b', 'e', 'g']",
+        "['b', 'c', 'd']"
+      ],
+      "correct": "['b', 'e']",
+      "explanation": "`start` = 1 включно, `stop` за замовчуванням — кінець, `step` = 3: індекси 1 і 4, тобто 'b' і 'e' (індексу 7 вже немає). Списки.md › Зрізи (slices): повна «шпаргалка»",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_e1de243114b8caf2": "38cb4f09b9b58e547c5f75c1aa7d08eb3be9143ea79b4d8661ea66a44b7b0043"
+      }
+    },
+    {
+      "card_ids": [
+        "c_e1de243114b8caf2"
+      ],
+      "type": "open",
+      "prompt": "Список `letters` має 7 елементів. Чому `letters[999]` викликає помилку, а `letters[5:999]` — ні? Що поверне другий вираз для `letters = ['a','b','c','d','e','f','g']`?",
+      "correct": "Доступ за індексом поза межами викликає `IndexError`. Для зрізів вихід за межі не помилка: межі «обрізаються» до кінця списку, тому `letters[5:999]` поверне `['f', 'g']`.",
+      "rubric": [
+        {
+          "points": 0.25,
+          "criterion": "`letters[999]` — `IndexError`, бо такого індексу немає."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Для зрізу межі «обрізаються», тому помилки немає. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.25,
+          "criterion": "Результат другого виразу: `['f', 'g']`."
+        }
+      ],
+      "explanation": "Для зрізів вихід за межі не помилка — межі «обрізаються», а `letters[999]` викличе `IndexError`. Списки.md › Зрізи (slices): повна «шпаргалка»",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_e1de243114b8caf2": "38cb4f09b9b58e547c5f75c1aa7d08eb3be9143ea79b4d8661ea66a44b7b0043"
+      }
+    },
+    {
+      "card_ids": [
+        "c_9941557b815dd8bf"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nnums = [1, 2, 3, 4, 5]\nnums[1:3] = [7]\nprint(nums)\n```",
+      "options": [
+        "[1, 7, 4, 5]",
+        "[1, 7, 3, 4, 5]",
+        "[1, [7], 4, 5]",
+        "[1, 7, 7, 4, 5]"
+      ],
+      "correct": "[1, 7, 4, 5]",
+      "explanation": "Зріз-присвоєння замінює підпослідовність: елементи з індексами 1 і 2 (2 і 3) замінюються одним елементом 7, довжина може змінитися. Списки.md › Зрізи (slices): повна «шпаргалка» › Зріз-присвоєння (потужна фішка)",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_9941557b815dd8bf": "e0c773185b09d84b09d8113c73af339fe624b7621367929dd6957786f0cac6d6"
+      }
+    },
+    {
+      "card_ids": [
+        "c_9941557b815dd8bf"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\na = [1, [2, 3]]\nb = a[:]\nb[0] = 99\nb[1][0] = 20\nprint(a)\n```",
+      "options": [
+        "[1, [20, 3]]",
+        "[1, [2, 3]]",
+        "[99, [20, 3]]",
+        "[99, [2, 3]]"
+      ],
+      "correct": "[1, [20, 3]]",
+      "explanation": "`a[:]` — поверхнева копія: заміна `b[0]` не чіпає `a`, але вкладений список у `a` і `b` спільний, тому зміна `b[1][0]` видна в `a`. Списки.md › Зрізи (slices): повна «шпаргалка» › Копіювання списку",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_9941557b815dd8bf": "e0c773185b09d84b09d8113c73af339fe624b7621367929dd6957786f0cac6d6"
+      }
+    },
+    {
+      "card_ids": [
+        "c_9941557b815dd8bf"
+      ],
+      "type": "open",
+      "prompt": "Чому `nums[1:1] = [2, 3]` вставляє елементи, нічого не видаляючи зі списку?",
+      "correct": "Зріз `nums[1:1]` порожній — це порожній проміжок перед індексом 1, у ньому немає жодного елемента. Зріз-присвоєння замінює цей порожній проміжок новими елементами, тому нічого не видаляється, а 2 і 3 вставляються на позицію 1.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Зріз `[1:1]` порожній (start = stop), тож замінювати нічого. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Присвоєння замінює порожній проміжок новими елементами, тобто вставляє їх на позицію 1. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        }
+      ],
+      "explanation": "Вставка робиться через зріз-присвоєння в порожній проміжок: `nums[1:1] = [2, 3]`. Списки.md › Зрізи (slices): повна «шпаргалка» › Зріз-присвоєння (потужна фішка)",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_9941557b815dd8bf": "e0c773185b09d84b09d8113c73af339fe624b7621367929dd6957786f0cac6d6"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c74cf6667c01e8d"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [1, 2]\nlst.extend([3, 4])\nlst.append([5])\nprint(lst)\n```",
+      "options": [
+        "[1, 2, 3, 4, [5]]",
+        "[1, 2, 3, 4, 5]",
+        "[1, 2, [3, 4], [5]]",
+        "[1, 2, [3, 4], 5]"
+      ],
+      "correct": "[1, 2, 3, 4, [5]]",
+      "explanation": "`extend` «розгортає» послідовність і додає 3 і 4 окремо, а `append` додає ОДИН елемент — список `[5]` цілком. Списки.md › Вбудовані методи списку › Додавання та вставка",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c74cf6667c01e8d": "ea17572a61f55545b47bf686b86f86e1f710ffcd17917a352b63059e92f6fe8c"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c74cf6667c01e8d"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = ['a', 'c']\nlst.insert(1, 'b')\nprint(lst)\n```",
+      "options": [
+        "['a', 'b', 'c']",
+        "['b', 'a', 'c']",
+        "['a', 'c', 'b']",
+        "['a', 'b']"
+      ],
+      "correct": "['a', 'b', 'c']",
+      "explanation": "`insert(1, 'b')` вставляє елемент за індексом 1, нічого не замінюючи: 'c' зсувається праворуч. Списки.md › Вбудовані методи списку › Додавання та вставка",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c74cf6667c01e8d": "ea17572a61f55545b47bf686b86f86e1f710ffcd17917a352b63059e92f6fe8c"
+      }
+    },
+    {
+      "card_ids": [
+        "c_5c74cf6667c01e8d"
+      ],
+      "type": "open",
+      "prompt": "Є список `tags` і ще один список `new_tags`. Чому, щоб додати всі нові теги до `tags`, треба писати `tags.extend(new_tags)`, а не `tags.append(new_tags)`?",
+      "correct": "`append` додає один елемент у кінець, тому весь `new_tags` потрапив би в `tags` як один вкладений список. `extend` «розгортає» послідовність і додає кожен елемент окремо — це й потрібно.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "`append` додасть увесь `new_tags` як ОДИН елемент (вкладений список). Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.5,
+          "criterion": "`extend` додає елементи `new_tags` поелементно. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        }
+      ],
+      "explanation": "`append` додає ОДИН елемент у кінець, `extend` «розгортає» послідовність; `append([4,5])` додасть список усередину. Списки.md › Вбудовані методи списку › Додавання та вставка",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_5c74cf6667c01e8d": "ea17572a61f55545b47bf686b86f86e1f710ffcd17917a352b63059e92f6fe8c"
+      }
+    },
+    {
+      "card_ids": [
+        "c_ac3f610e2f304800"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [5, 7, 5, 9]\nlst.remove(5)\nx = lst.pop()\nprint(lst, x)\n```",
+      "options": [
+        "[7, 5] 9",
+        "[5, 7] 9",
+        "[7] 9",
+        "[5, 9] 7"
+      ],
+      "correct": "[7, 5] 9",
+      "explanation": "`remove(5)` видаляє ПЕРШЕ входження значення → `[7, 5, 9]`; `pop()` без індексу знімає з кінця й повертає 9 → `[7, 5]`. Списки.md › Вбудовані методи списку › Видалення",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_ac3f610e2f304800": "a43db91402100de772830650213f023072030567c73b6c46f9cbf49e9f4d28ae"
+      }
+    },
+    {
+      "card_ids": [
+        "c_ac3f610e2f304800"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [\"x\", \"y\", \"x\", \"z\", \"x\"]\nprint(lst.index(\"x\", 1), lst.count(\"x\"))\n```",
+      "options": [
+        "2 3",
+        "0 3",
+        "1 3",
+        "2 2"
+      ],
+      "correct": "2 3",
+      "explanation": "`index(\"x\", 1)` шукає перше входження, починаючи з позиції 1, — це індекс 2; `count(\"x\")` рахує всі входження — 3. Списки.md › Вбудовані методи списку › Пошук і підрахунок",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_ac3f610e2f304800": "a43db91402100de772830650213f023072030567c73b6c46f9cbf49e9f4d28ae"
+      }
+    },
+    {
+      "card_ids": [
+        "c_ac3f610e2f304800"
+      ],
+      "type": "open",
+      "prompt": "Список має три елементи, і в ньому немає числа 42. Що станеться при `lst.remove(42)` і при `lst.pop(42)`, і чому помилки різні?",
+      "correct": "`lst.remove(42)` викличе `ValueError`, бо `remove` шукає значення 42, а його немає. `lst.pop(42)` викличе `IndexError`, бо `pop` працює за індексом, а індекс 42 поза межами. `remove` видаляє за значенням, `pop` — за індексом.",
+      "rubric": [
+        {
+          "points": 0.25,
+          "criterion": "`remove(42)` → `ValueError`."
+        },
+        {
+          "points": 0.25,
+          "criterion": "`pop(42)` → `IndexError`."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Причина: `remove` працює зі значенням, `pop` — з індексом. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        }
+      ],
+      "explanation": "`remove` видаляє перше входження значення (якщо його немає — `ValueError`), `pop` знімає за індексом (поза межами — `IndexError`). Списки.md › Вбудовані методи списку › Видалення",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_ac3f610e2f304800": "a43db91402100de772830650213f023072030567c73b6c46f9cbf49e9f4d28ae"
+      }
+    },
+    {
+      "card_ids": [
+        "c_53dea8f9d80df18b"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [3, 1, 2]\nresult = lst.sort()\nprint(result, lst)\n```",
+      "options": [
+        "None [1, 2, 3]",
+        "[1, 2, 3] [1, 2, 3]",
+        "[1, 2, 3] [3, 1, 2]",
+        "None [3, 1, 2]"
+      ],
+      "correct": "None [1, 2, 3]",
+      "explanation": "`list.sort()` змінює список in place і нічого не повертає (повертає `None`). Списки.md › Вбудовані методи списку › Реверс та сортування",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_53dea8f9d80df18b": "f7407f240d6b65655e00dd3c17c7a0c5fb70c1e77d618e330719686b403b5026"
+      }
+    },
+    {
+      "card_ids": [
+        "c_53dea8f9d80df18b"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [3, 1, 2]\nnew = sorted(lst)\nlst.reverse()\nprint(new, lst)\n```",
+      "options": [
+        "[1, 2, 3] [2, 1, 3]",
+        "[1, 2, 3] [3, 2, 1]",
+        "[1, 2, 3] [1, 2, 3]",
+        "None [2, 1, 3]"
+      ],
+      "correct": "[1, 2, 3] [2, 1, 3]",
+      "explanation": "`sorted(lst)` повертає новий відсортований список і не чіпає початковий; `reverse()` лише розвертає порядок in place: `[3, 1, 2]` → `[2, 1, 3]`, а не сортує за спаданням. Списки.md › Вбудовані методи списку › Реверс та сортування",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_53dea8f9d80df18b": "f7407f240d6b65655e00dd3c17c7a0c5fb70c1e77d618e330719686b403b5026"
+      }
+    },
+    {
+      "card_ids": [
+        "c_53dea8f9d80df18b"
+      ],
+      "type": "open",
+      "prompt": "Сортування в Python стабільне. Що це означає і яким буде `words` після цього коду?\n\n```python\nwords = ['bb', 'a', 'cc', 'd']\nwords.sort(key=len)\n```",
+      "correct": "Стабільне сортування зберігає початковий порядок рівних елементів. Тут сортують за довжиною: 'a' і 'd' мають довжину 1 і лишаються в тому ж порядку, 'bb' і 'cc' — довжину 2. Результат: `['a', 'd', 'bb', 'cc']`.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Стабільність: елементи з рівним ключем зберігають свій початковий порядок. Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Результат `['a', 'd', 'bb', 'cc']` (спершу довжина 1, порядок усередині груп як у початковому списку)."
+        }
+      ],
+      "explanation": "`sort(key=len)` сортує за довжиною, а сортування в Python стабільне — зберігає порядок рівних елементів. Списки.md › Вбудовані методи списку › Реверс та сортування",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_53dea8f9d80df18b": "f7407f240d6b65655e00dd3c17c7a0c5fb70c1e77d618e330719686b403b5026"
+      }
+    },
+    {
+      "card_ids": [
+        "c_c4260c601bedda87"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nnums = [1, 2, 3]\nprint(\"<\", *nums, \">\")\n```",
+      "options": [
+        "< 1 2 3 >",
+        "< [1, 2, 3] >",
+        "<123>",
+        "< 1, 2, 3 >"
+      ],
+      "correct": "< 1 2 3 >",
+      "explanation": "`*nums` розгортає список у виклику, тож `print` отримує окремі аргументи й друкує їх через пробіл, як у прикладі `print(\"a\", *nums, \"z\")`. Списки.md › Корисні дрібниці",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_c4260c601bedda87": "bdb5dbb0f7109336dab9a2a1c536e076be2a2851092efa4abb5a00af0d4ec0c5"
+      }
+    },
+    {
+      "card_ids": [
+        "c_c4260c601bedda87"
+      ],
+      "type": "choice",
+      "prompt": "Що виведе цей код?\n\n```python\nlst = [1, 2, 3]\nrev = lst[::-1]\nrev.append(0)\nprint(lst)\n```",
+      "options": [
+        "[1, 2, 3]",
+        "[3, 2, 1]",
+        "[3, 2, 1, 0]",
+        "[1, 2, 3, 0]"
+      ],
+      "correct": "[1, 2, 3]",
+      "explanation": "`lst[::-1]` — швидкий розворот, що створює новий (!) список; зміни в `rev` не чіпають `lst`. Списки.md › Корисні дрібниці",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_c4260c601bedda87": "bdb5dbb0f7109336dab9a2a1c536e076be2a2851092efa4abb5a00af0d4ec0c5"
+      }
+    },
+    {
+      "card_ids": [
+        "c_c4260c601bedda87"
+      ],
+      "type": "choice",
+      "prompt": "Яка з цих операцій НЕ змінює список `lst`, а створює новий?",
+      "options": [
+        "`sorted(lst)`",
+        "`lst.sort()`",
+        "`lst.reverse()`",
+        "`lst[1:1] = [0]`"
+      ],
+      "correct": "`sorted(lst)`",
+      "explanation": "Новий список створюють конкатенація, зрізи та `sorted`; `sort`, `reverse` і зріз-присвоєння змінюють список in place. Списки.md › Підсумок",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_c4260c601bedda87": "bdb5dbb0f7109336dab9a2a1c536e076be2a2851092efa4abb5a00af0d4ec0c5"
+      }
+    },
+    {
+      "card_ids": [
+        "c_c4260c601bedda87"
+      ],
+      "type": "open",
+      "prompt": "Конспект радить памʼятати різницю між in place операціями та операціями, що створюють новий список. Чому це важливо? Наведіть по одному прикладу кожного виду.",
+      "correct": "In place операції змінюють сам список (наприклад, `append`, `sort`, `reverse`), а інші створюють новий список і не чіпають початковий (конкатенація `+`, зрізи, `sorted`). Від цього залежить, чи зміниться початковий список і чи треба зберігати результат у змінну: наприклад, `x = lst.sort()` дасть `None`, а `lst[::-1]` без присвоєння нічого не змінить.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Чому важливо: від цього залежить, чи зміниться початковий список і чи треба зберегти результат (напр. `.sort()` повертає `None`). Відповідь своїми словами зараховується, терміни не обовʼязкові."
+        },
+        {
+          "points": 0.25,
+          "criterion": "Правильний приклад in place операції (`append`, `extend`, `insert`, `remove`, `pop`, `clear`, `sort`, `reverse`, зріз-присвоєння)."
+        },
+        {
+          "points": 0.25,
+          "criterion": "Правильний приклад операції, що створює новий список (`+`, зріз, `sorted`, `copy`)."
+        }
+      ],
+      "explanation": "Памʼятай про різницю між in place операціями (змінюють список) та тими, що створюють нові списки (конкатенація, зрізи, `sorted`); типова помилка — очікувати, що `.sort()` повертає список. Списки.md › Підсумок, Типові помилки",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "dd2ee15a9dee5be2908ea57b0bb8e59ab10088b4",
+      "card_hashes": {
+        "c_c4260c601bedda87": "bdb5dbb0f7109336dab9a2a1c536e076be2a2851092efa4abb5a00af0d4ec0c5"
+      }
+    }
+  ]
+}
