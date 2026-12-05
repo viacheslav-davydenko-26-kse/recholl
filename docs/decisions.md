@@ -99,3 +99,10 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **Git wrapper now** (`sync/git.py`): read-only command allowlist; `--commit` uses `git diff --no-renames`, so a rename is reported under both of its paths.
 5. **Supply per card:** 2 choice + 1 open for cards under 120 words, otherwise 3 + 1. The skill fills only new or stale cards.
 6. **`recholl init`** writes only the skill copies, `.recholl/version` and a missing `.recholl-ignore`. **`.claude` joins the always-excluded folders**, so the installed `SKILL.md` never becomes a note.
+
+## 2026-12-06: M2a build details (Claude, cheap to change)
+- A questions file for a missing or ignored note gets one problem, not one per question. A schema error invalidates the whole file, so its cards stay in `todo`.
+- A missing or different `.recholl/cards/` snapshot is an error ("run `recholl cards . --write`"). `cards --write` refuses to write through a symlink.
+- The git wrapper refuses options before the command and passes `--end-of-options` to `rev-parse`. `--commit` compares a merge commit with its first parent.
+- Test helpers in `tests/` may run `git commit` for temporary repos. The only-the-wrapper rule covers `src/` and is checked by `test_only_sync_git_runs_subprocesses`.
+- `.gitignore` re-includes `tests/data/`, which the `data/` rule had hidden.
