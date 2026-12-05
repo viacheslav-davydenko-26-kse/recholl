@@ -5,7 +5,7 @@
 | Milestone | State | In plain words | Report |
 |---|---|---|---|
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
-| M1 | not started | Turn notes into readable cards | — |
+| M1 | in review (PR open) | Turn notes into readable cards | [m1](milestones/m1.md) |
 | M2 | not started | Your agent writes the questions | — |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
@@ -21,7 +21,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M1: notes → cards (see `docs/design.md` §M1).
+Owner: run `recholl cards` on the real vault and fill in `docs/milestones/m1.md` §5, then merge the M1 PR. Then M2: local-agent generation and `.recholl/` format v1 (`docs/design.md` §M2).
 
 ## Open items for the owner
 - Before M2: choose ≥ 20 real notes for the 30-question check.
@@ -30,4 +30,4 @@ M1: notes → cards (see `docs/design.md` §M1).
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-05: M0 merged (PR #1); `main` protected by the ruleset `protect main`.
+2026-12-05: M1 built (notes → cards, `recholl cards`); PR open, waiting for the owner's vault run.
