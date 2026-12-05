@@ -4,7 +4,7 @@
 
 | Milestone | State | In plain words | Report |
 |---|---|---|---|
-| M0 | in review (PR open) | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
+| M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
 | M1 | not started | Turn notes into readable cards | — |
 | M2 | not started | Your agent writes the questions | — |
 | M3 | not started | AI grades open answers and never overspends | — |
@@ -21,14 +21,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner reviews and merges the M0 PR. Then M1: notes → cards (see `docs/design.md` §M1).
+M1: notes → cards (see `docs/design.md` §M1).
 
 ## Open items for the owner
-- After M0 merges, protect `main`: require a PR and the `check` CI job.
 - Before M2: choose ≥ 20 real notes for the 30-question check.
 - Before M3: put an AI key in `.env`.
 - Before M4a: create the notes repo and its read-only deploy key.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-05: M0 scaffolding built, PR open.
+2026-12-05: M0 merged (PR #1); `main` protected by the ruleset `protect main`.
