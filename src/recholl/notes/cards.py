@@ -130,17 +130,23 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _unit_id(unit: _Unit, note_path: str) -> str:
+    key = [note_path, "\x1e".join(unit.heading), str(unit.occurrence), str(unit.part)]
+    return "c_" + hashlib.sha256("\x1f".join(key).encode()).hexdigest()[:16]
+
+
 def _card(group: list[_Unit], note_path: str) -> Card:
-    first = group[0]
-    key = [note_path, "\x1e".join(first.heading), str(first.occurrence), str(first.part)]
+    """A card takes its first unit's ID; `sections` lists every unit's ID, first included."""
+    ids = tuple(_unit_id(u, note_path) for u in group)
     text = "\n\n".join(u.text for u in group)
     return Card(
-        id="c_" + hashlib.sha256("\x1f".join(key).encode()).hexdigest()[:16],
+        id=ids[0],
         note_path=note_path,
-        heading=first.heading,
+        heading=group[0].heading,
         text=text,
         content_hash=_hash(text),
         words=count_words(text),
+        sections=ids,
     )
 
 

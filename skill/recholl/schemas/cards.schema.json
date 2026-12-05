@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CardEntry": {
+      "additionalProperties": false,
+      "description": "One card, exactly as `recholl cards --json` prints it.",
+      "properties": {
+        "id": {
+          "pattern": "^c_[0-9a-f]{16}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "note_path": {
+          "title": "Note Path",
+          "type": "string"
+        },
+        "heading": {
+          "description": "Heading path of the card's first section.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Heading",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "content_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Content Hash",
+          "type": "string"
+        },
+        "words": {
+          "minimum": 0,
+          "title": "Words",
+          "type": "integer"
+        },
+        "sections": {
+          "description": "IDs of the sections merged into this card; first is `id`.",
+          "items": {
+            "pattern": "^c_[0-9a-f]{16}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "note_path",
+        "heading",
+        "text",
+        "content_hash",
+        "words",
+        "sections"
+      ],
+      "title": "CardEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`.recholl/cards/<note path without .md>.json`: the cards of one note.",
+  "properties": {
+    "note_path": {
+      "description": "Note path relative to the repo root, POSIX, NFC.",
+      "title": "Note Path",
+      "type": "string"
+    },
+    "cards": {
+      "items": {
+        "$ref": "#/$defs/CardEntry"
+      },
+      "title": "Cards",
+      "type": "array"
+    }
+  },
+  "required": [
+    "note_path",
+    "cards"
+  ],
+  "title": "CardsFile",
+  "type": "object"
+}

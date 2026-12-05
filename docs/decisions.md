@@ -86,3 +86,25 @@ Each entry gives the decision, the options considered, why, and who decided. New
    - `[text][ref]` becomes `text` only when `ref` is defined in the note, so `a[i][j]` is left alone.   - Like Obsidian, a note starting with `---` has frontmatter up to the next `---`, even if a horizontal rule was meant.
    - Embeds inside code fences are kept: inside code they are text, not embeds.
    - **Known limit of the ID rule (open for the owner before M2):** merging depends on neighbours' sizes. If an edit moves a section across the 80-word line, a neighbour can join or leave a merged card, so that neighbour's own card ID appears or disappears. Text can also move between the parts of a split section. A plain edit that crosses no threshold keeps every ID.
+
+## 2026-12-06: M2 format v1 (owner approved the M2 plan)
+0. **Card IDs under merging: a members list.** The ID formula is unchanged. `Card.sections` lists the ID of every section or part merged into a card; the first is `id`.
+   - Options: (a) accept the limit; (b) per-section IDs with merging only for display (questions and FSRS per section); (c) members list.
+   - Why: progress and questions stay per card. When an edit changes which sections merge, M4a can carry progress from the old card whose ID is in the new card's `sections`, as it does for renames. No M1 ID changes.
+1. **Schema validation: pydantic v2** (already installed through FastAPI; 0 MB more in the image). The JSON Schemas in `skill/recholl/schemas/` are generated from `format/models.py`, and a test fails if they drift.
+2. **Language: Cyrillic share** of letters outside code, per note: ≥ 0.5 → `uk`, otherwise `en`. Fixtures: CS101/CS201 cards 0.91–1.00, ENG121 0.22. v1 allows only `uk` and `en`. A question's `language` must equal the note's, and its prompt (≥ 10 letters, without code) must agree.
+3. **Layout: one file per note** in `.recholl/cards/` and `.recholl/questions/`, mirroring the note path (`a/b.md` → `a/b.json`).
+   - **Question ID** = `q_` + 16 hex of sha256(sorted card IDs, type, NFC prompt). It is derived and never written, so an unchanged question keeps its ID across regeneration.
+   - `choice`: 3–6 unique options, and `correct` is the option text, not an index. `open`: a reference answer in `correct` and a rubric whose points add up to 1.
+4. **Git wrapper now** (`sync/git.py`): read-only command allowlist; `--commit` uses `git diff --no-renames`, so a rename is reported under both of its paths.
+5. **Supply per card:** 2 choice + 1 open for cards under 120 words, otherwise 3 + 1. The skill fills only new or stale cards.
+6. **`recholl init`** writes only the skill copies, `.recholl/version` and a missing `.recholl-ignore`. **`.claude` joins the always-excluded folders**, so the installed `SKILL.md` never becomes a note.
+
+## 2026-12-06: M2a build details (Claude, cheap to change)
+- A questions file for a missing or ignored note gets one problem, not one per question. A schema error invalidates the whole file, so its cards stay in `todo`.
+- A missing or different `.recholl/cards/` snapshot is an error ("run `recholl cards . --write`"). `cards --write` refuses to write through a symlink.
+- The git wrapper refuses options before the command and passes `--end-of-options` to `rev-parse`. `--commit` compares a merge commit with its first parent.
+- Test helpers in `tests/` may run `git commit` for temporary repos. The only-the-wrapper rule covers `src/` and is checked by `test_only_sync_git_runs_subprocesses`.
+- `.gitignore` re-includes `tests/data/`, which the `data/` rule had hidden.
+- **Prompt language is checked loosely** (reviewer finding): a `uk` prompt needs ≥ 20 % Cyrillic and an `en` prompt fails at ≥ 70 %. Ukrainian prompts name Python methods without backticks (`Що повертає list.sort() у Python?` is 44 % Cyrillic). The `language` field must still equal the note's language, which is decided by the 0.5 rule.
+- The git wrapper also refuses options that write files or run programs (`--output`, `--upload-pack`, `-u`, `--config`, `--ext-diff`…). `--commit` requires the notes folder to be the top of its repo.

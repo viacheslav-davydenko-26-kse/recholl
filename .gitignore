@@ -22,6 +22,8 @@ htmlcov/
 
 # Generated output
 data/
+# ...but test inputs are not runtime data
+!tests/data/
 dist/
 build/
 exports/

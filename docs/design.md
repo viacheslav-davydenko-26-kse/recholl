@@ -92,7 +92,7 @@ Fields are a starting point. The final schema is decided in M4a.
 | Entity | Fields | Stored in |
 |---|---|---|
 | **Note** | `path`, `git_blob_hash`, `content_hash`, `last_commit`, `status` (active / ignored / deleted / renamed→path), `title`, `course` (from frontmatter) | SQLite |
-| **Card** | `id`, `note_path`, `heading` (heading path), `text`, `content_hash`, `words` | `.recholl/` (local_agent) or SQLite (server_api), mirrored in SQLite |
+| **Card** | `id`, `note_path`, `heading` (heading path), `text`, `content_hash`, `words`, `sections` (IDs of the sections merged into it; first = `id`) | `.recholl/` (local_agent) or SQLite (server_api), mirrored in SQLite |
 | **Question** | `id`, `card_ids`, `type` (choice / open), `prompt`, `options`, `correct`, `explanation`, `rubric`, `language`, `generated_by`, `source_commit`, `card_hashes` (to detect stale questions) | same as Card |
 | **ReviewState** | `card_id`, `due`, `stability`, `difficulty`, `reps`, `lapses`, `last_review` | SQLite |
 | **DailySession** | `date`, `shown_card_ids`, `read_at`, `quiz_id` | SQLite |
@@ -110,11 +110,12 @@ Fields are a starting point. The final schema is decided in M4a.
 - Editing the text under the same heading changes `content_hash`, keeps the ID and progress, and marks the card's questions stale.
 
 **`.recholl/` layout (v1, finalised in M2):**
-- `.recholl/version`
-- `.recholl/cards/*.json`
-- `.recholl/questions/*.json`
+- `.recholl/version` (`1`)
+- `.recholl/cards/<note path without .md>.json`: one file per note, written by `recholl cards --write`
+- `.recholl/questions/<note path without .md>.json`: one file per note
 - `.recholl/reports/note-issues.md` plus `note-issues.json`
 - `.recholl/skill/` (a copy of the agent skill)
+- The JSON Schemas are in `skill/recholl/schemas/`. A question's ID is derived from its cards, type and prompt, and is never written in the file.
 
 The export archive uses the same layout plus `progress.json`.
 
@@ -247,12 +248,29 @@ The spikes (M1–M3) come first because they are the biggest risks.
 
 **Parallel:** the parser/splitter (`notes/parse.py`, `notes/cards.py`) and the ignore matcher (`notes/ignore.py`) touch disjoint files behind `iter_notes(root) -> Iterable[Path]`.
 
-### M2: Local-agent generation and `.recholl/` format v1 (spike)
-**Goal:** the owner's agent produces good questions that the server can trust.
+### M2a: `.recholl/` format v1 and the validator (spike)
+**Goal:** the server can trust what the owner's agent writes.
 
 **Scope:**
 - `.recholl/` format v1 (JSON schemas, `version` file)
-- `recholl validate [repo]`
+- `recholl cards --write`
+- `recholl validate [repo]`, with `--json` and `--commit <rev>`
+- the read-only git wrapper (the part `--commit` needs)
+
+**Owner can then:** run `recholl validate` on a `.recholl/` folder and read clear messages.
+
+**Accept:**
+- [ ] `recholl validate` passes on agent output for `tests/fixtures/notes`, and rejects a broken file with a clear message (tests).
+- [ ] The validator rejects any question whose card is missing, ignored or stale (tests).
+- [ ] The question language matches the note: English for ENG121, Ukrainian for CS101 and CS201 (validator check plus test).
+- [ ] The agent's commit changes only paths under `.recholl/`. `recholl validate --commit HEAD` checks this.
+
+**Parallel:** the validator (`recholl/format/`) ∥ the M2b skill text, once the JSON schemas are fixed.
+
+### M2b: Agent skill, `recholl init` and the owner's check (spike)
+**Goal:** the owner's agent produces good questions.
+
+**Scope:**
 - `recholl init <notes-repo>`, which installs the skill and the default `.recholl-ignore`
 - `skill/recholl/SKILL.md`:
   - it uses `recholl cards --json` as its input
@@ -268,13 +286,11 @@ The spikes (M1–M3) come first because they are the biggest risks.
 4. Review the questions.
 
 **Accept:**
-- [ ] `recholl validate` passes on agent output for `tests/fixtures/notes`, and rejects a broken file with a clear message (tests).
-- [ ] The validator rejects any question whose card is missing, ignored or stale (tests).
-- [ ] The question language matches the note: English for ENG121, Ukrainian for CS101 and CS201 (validator check plus test).
-- [ ] The agent's commit changes only paths under `.recholl/`. `recholl validate --commit HEAD` checks this.
+- [ ] `recholl init` adds only the skill, `.recholl/version` and a missing `.recholl-ignore`; no note changes, and a changed file is never overwritten without `--force` (tests).
+- [ ] The skill's output for `tests/fixtures/notes` passes `recholl validate` (test over the committed output).
 - [ ] **The owner checks 30 questions from ≥ 20 real note files: ≥ 27 are correct and match the notes.** The sheet is recorded in `docs/milestones/m2.md`.
 
-**Parallel:** the format and validator (`recholl/format/`) and the skill text (`skill/recholl/`) can be built in parallel once the JSON schemas are fixed.
+**Parallel:** `recholl init` ∥ `skill/recholl/SKILL.md`.
 
 ### M3: AI adapter, open-answer grading, budget guard (spike)
 **Goal:** cheap and correct grading that never overspends.
@@ -513,16 +529,16 @@ The spikes (M1–M3) come first because they are the biggest risks.
 
 | # | Item | Measured in |
 |---|---|---|
-| 1 | The local agent generates via the skill and commits; after `git pull` the questions show up in the quiz | M2, M4a, M5b; end to end in M9 |
+| 1 | The local agent generates via the skill and commits; after `git pull` the questions show up in the quiz | M2b, M4a, M5b; end to end in M9 |
 | 2 | A skipped day brings the usual volume, not double | M4b |
 | 3 | In `local_agent` mode, the bot asks for generation when supply is < 3 days or a note has no questions | M8b |
 | 4 | Export restored on a clean server brings back content and progress | M9 |
 | 5 | ≤ 15 min from clone to the first reminder with `docker compose up` | M9 |
 | 6 | The reminder is on time (± 1 min) for 7 days | M5a (clock test), M9 (soak) |
-| 7 | ≥ 27 of 30 generated questions correct on ≥ 20 real files | M2 (agent), M8a (server, re-check) |
+| 7 | ≥ 27 of 30 generated questions correct on ≥ 20 real files | M2b (agent), M8a (server, re-check) |
 | 8 | AI grading matches the owner in ≥ 8 of 10 | M3 |
 | 9 | A rename or move keeps progress | M4a |
-| 10 | `.recholl-ignore` content never reaches cards or questions | M1, M2, M4a |
+| 10 | `.recholl-ignore` content never reaches cards or questions | M1, M2a, M4a |
 | 11 | Error check: ≥ 7 of 8 known errors, ≤ 2 false positives; off → no extra AI calls | M7 |
 | 12 | The same quiz in the bot and the browser, with the same stats | M6 |
 | 13 | A wrong card comes back sooner than a right one | M4b |
@@ -534,8 +550,8 @@ The spikes (M1–M3) come first because they are the biggest risks.
 |---|---|---|
 | M0 CI green on the PR | GitHub repo, `gh auth`, Actions enabled | owner (manual steps), M0 |
 | M1 ignore rules | default ignore list and the fixture vault | §6, `tests/fixtures/notes` |
-| M2 30-question check | ≥ 20 real note files, the owner's time, an agent | owner; M1 `recholl cards --json` |
-| M2 language check | note language detection | M1 (frontmatter and text), M2 |
+| M2b 30-question check | ≥ 20 real note files, the owner's time, an agent | owner; M1 `recholl cards --json` |
+| M2a language check | note language detection | M1 (frontmatter and text), M2 |
 | M3 8/10 grading | AI key in `.env`, 10 owner-graded answers | owner; `tests/fixtures/grading/` (M3) |
 | M3 budget guard | price table, AiUsage table | M3 (AiUsage stored in SQLite from M4a; M3 uses an in-memory store behind the same interface) |
 | M4a rename | Note identity, git wrapper, ReviewState | M4a; ReviewState fields written by M4b, seeded directly in the test |

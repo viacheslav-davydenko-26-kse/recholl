@@ -38,7 +38,12 @@ class ParsedNote:
 
 @dataclass(frozen=True, slots=True)
 class Card:
-    """A readable piece of a note. `id` is stable across text edits; `content_hash` is not."""
+    """A readable piece of a note. `id` is stable across text edits; `content_hash` is not.
+
+    `sections` holds the ID of every section (or part of a split section) merged into the
+    card, in order; the first one is `id`. When an edit changes which sections merge, the
+    server can carry progress from an old card whose ID is listed here.
+    """
 
     id: str
     note_path: str  # POSIX, relative to the notes root, Unicode NFC
@@ -46,3 +51,4 @@ class Card:
     text: str
     content_hash: str
     words: int
+    sections: tuple[str, ...]

@@ -18,7 +18,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     cards = sub.add_parser("cards", help="split a notes folder into cards (read-only)")
     cards.add_argument("dir", type=Path, help="notes folder (an Obsidian vault)")
-    cards.add_argument("--json", action="store_true", help="print the cards as a JSON array")
+    mode = cards.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true", help="print the cards as a JSON array")
+    mode.add_argument(
+        "--write", action="store_true", help="write the snapshot to .recholl/cards/ instead"
+    )
+    check = sub.add_parser("validate", help="check .recholl/ against the notes (read-only)")
+    check.add_argument("repo", type=Path, nargs="?", default=Path("."), help="notes repo")
+    check.add_argument("--json", action="store_true", help="print the report as JSON")
+    check.add_argument("--commit", metavar="REV", help="also check that REV only changes .recholl/")
     return parser
 
 
@@ -36,7 +44,7 @@ def cmd_cards(root: Path, as_json: bool) -> int:
         return 2
     elapsed = time.perf_counter() - start
     if as_json:
-        rows = [asdict(c) | {"heading": list(c.heading)} for c in cards]
+        rows = [asdict(c) for c in cards]  # tuples become JSON arrays
         print(json.dumps(rows, ensure_ascii=False, indent=2))
     else:
         for c in cards:
@@ -53,11 +61,59 @@ def cmd_cards(root: Path, as_json: bool) -> int:
     return 0
 
 
+def cmd_cards_write(root: Path) -> int:
+    from recholl.format.validate import write_cards
+
+    if not root.is_dir():
+        print(f"recholl: not a folder: {root}", file=sys.stderr)
+        return 2
+    try:
+        changed = write_cards(root)
+    except (ValueError, OSError) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    print(f"cards snapshot: {len(changed)} file(s) written or removed", file=sys.stderr)
+    return 0
+
+
+def cmd_validate(root: Path, as_json: bool, commit: str | None) -> int:
+    from recholl.format.validate import check_commit, validate_repo
+
+    if not root.is_dir():
+        print(f"recholl: not a folder: {root}", file=sys.stderr)
+        return 2
+    try:
+        report = validate_repo(root)
+    except (ValueError, OSError) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    problems = report.problems + (check_commit(root, commit) if commit else [])
+    if as_json:
+        out = {
+            "problems": [asdict(p) for p in problems],
+            "todo": report.todo,
+            "questions": report.question_count,
+            "cards": report.card_count,
+        }
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    else:
+        for p in problems:
+            print(p)
+    print(
+        f"questions={report.question_count} cards={report.card_count} "
+        f"todo={len(report.todo)} problems={len(problems)}",
+        file=sys.stderr,
+    )
+    return 1 if problems else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "cards":
-        return cmd_cards(args.dir, args.json)
+        return cmd_cards_write(args.dir) if args.write else cmd_cards(args.dir, args.json)
+    if args.command == "validate":
+        return cmd_validate(args.repo, args.json, args.commit)
     parser.print_help()
     return 0
 

@@ -5,8 +5,9 @@
 | Milestone | State | In plain words | Report |
 |---|---|---|---|
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
-| M1 | in review (PR open) | Turn notes into readable cards | [m1](milestones/m1.md) |
-| M2 | not started | Your agent writes the questions | — |
+| M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
+| M2a | in review (PR open) | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
+| M2b | in progress | Your agent writes the questions (skill, `recholl init`, your 30-question check) | — (on branch `m2b-skill`) |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
 | M4b | not started | Picks each day's cards and quiz | — |
@@ -21,13 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge the M1 PR (#3). Before M2, decide whether a card's ID should stay the same when an edit changes which short sections merge (`docs/milestones/m1.md` §6). Then M2: local-agent generation and `.recholl/` format v1 (`docs/design.md` §M2).
+Owner: review and merge the M2a PR (format v1, `recholl validate`). M2b (skill, `recholl init`, your 30-question sheet) follows as a PR based on it.
 
 ## Open items for the owner
-- Before M2: choose ≥ 20 real notes for the 30-question check.
+- Before M2b: choose ≥ 20 real notes for the 30-question check.
 - Before M3: put an AI key in `.env`.
 - Before M4a: create the notes repo and its read-only deploy key.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-05: M1 ready to merge: `/verify M1` passes; owner's vault run recorded (206 cards, 5/112.5/526 words, 0.14 s).
+2026-12-06: M2a ready for review: `/verify M2a` run, 105 tests pass; M2b built on its own branch.

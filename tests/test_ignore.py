@@ -40,7 +40,7 @@ def test_yields_absolute_paths(tmp_path: Path) -> None:
 
 
 def test_always_excluded_at_any_depth(tmp_path: Path) -> None:
-    excluded = [f"{d}/x.md" for d in (".obsidian", ".trash", ".git", ".recholl")]
+    excluded = [f"{d}/x.md" for d in (".obsidian", ".trash", ".git", ".recholl", ".claude")]
     nested = [f"sub/{p}" for p in excluded] + ["a/b/.git/y.md"]
     make_tree(tmp_path, [*excluded, *nested, "ok.md", "sub/ok.md"])
     assert notes(tmp_path) == ["ok.md", "sub/ok.md"]
