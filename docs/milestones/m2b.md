@@ -64,7 +64,7 @@ Each one is also in `docs/decisions.md` ("M2b skill and init").
 |---|---|---|
 | `recholl init` adds only the skill, `.recholl/version` and a missing `.recholl-ignore`; no note changes; a changed file is never overwritten without `--force` | exactly 8 new files; every existing file byte-identical; second run all `up-to-date`; edited file kept (exit 1) unless `--force`; existing `.recholl-ignore` never changed | `tests/test_init.py` |
 | The skill's output for `tests/fixtures/notes` passes `recholl validate` | 41 questions (29 choice, 12 open) over all 12 cards: `problems=0 todo=0`, exit 0; `validate . --commit HEAD` exit 0 (the agent's commit touched only `.recholl/`) | a Claude Code agent (claude-sonnet-5-5) followed `SKILL.md` on a git copy of the fixtures; output in `tests/data/m2/agent-output/`; `test_agent_output_passes_validate`, `test_agent_output_follows_the_supply_rule` |
-| The owner checks 30 questions from ≥ 20 real notes: ≥ 27 correct | BLOCKED (owner) | review sheet below |
+| The owner checks 30 questions from ≥ 20 real notes: ≥ 27 correct | 30 / 30 ok from 24 notes, checked by Claude at the owner's request (not the owner); waits for the owner's OK | review sheet below; vault commit `ead649b` |
 
 The agent ran every "what does this print" question in Python and all answers matched. I also read all 41 questions against the notes; none was wrong. That is not your check, which uses your real notes.
 
@@ -92,42 +92,59 @@ answers first, e.g. the first question of each file, then the last one of ten mo
 `wrong`: the marked answer or the rubric is wrong, or more than one option is right.
 `off-note`: it relies on facts that are not in the note.
 
+**The run (2026-12-06).** Your vault `~/workspace/obsidian/KSE`, commit `ead649b` ("chore(recholl): generate questions", by Claude Code with Sonnet 5.5):
+- 684 questions (486 choice, 198 open) on 198 of 206 cards in 35 notes.
+- `recholl validate .` → `questions=684 cards=206 todo=8 problems=0`. `recholl validate . --commit HEAD` → the same, exit 0, so the commit touched only `.recholl/`.
+- The 8 cards left without questions are short (5–93 words): 2 are tiny tails of the two oversized Vocabulary tables.
+
+**Who checked.** At your request, Claude did this check, not you. Claude picked 30 questions at random (seed `20261206`): one from each of 24 notes, plus 6 more from those notes. Each was read against its card and the note, and every code answer was worked through. The sample has 25 choice and 5 open questions, fewer open than this section's guide of 10, because they were picked at random. The questions were also written by a Claude model, so this is not an independent check. Please spot-check a few rows yourself.
+
 | # | note › heading | question | verdict (ok / wrong / off-note) | comment |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
-| 6 | | | | |
-| 7 | | | | |
-| 8 | | | | |
-| 9 | | | | |
-| 10 | | | | |
-| 11 | | | | |
-| 12 | | | | |
-| 13 | | | | |
-| 14 | | | | |
-| 15 | | | | |
-| 16 | | | | |
-| 17 | | | | |
-| 18 | | | | |
-| 19 | | | | |
-| 20 | | | | |
-| 21 | | | | |
-| 22 | | | | |
-| 23 | | | | |
-| 24 | | | | |
-| 25 | | | | |
-| 26 | | | | |
-| 27 | | | | |
-| 28 | | | | |
-| 29 | | | | |
-| 30 | | | | |
+| 1 | Словник, list comprehensions › Загальне | open: Чому list comprehension `[x for x in values if x > 10]` називають декларативним, а цикл з `append` — імпера… | ok | Asks why, not what; rubric matches the note's two definitions. |
+| 2 | Performance and rewards › Reading › How to develop a rewarding culture | choice: On the fruit farms, what boosted productivity by 50 percent? | ok | Correct, but it tests recall of a number from the text. |
+| 3 | Помилки та виключення › Загальне | choice: Чим виняток (exception) відрізняється від помилки (error) за визначеннями нотатки? | ok |  |
+| 4 | Collaborating on a project › Reading › What is project collaboration and why is it important? | choice: Why is the "how" and "where" of teamwork constantly changing, according to the text? | ok | Correct; recall of the text. |
+| 5 | CS201-Lecture2 › Дії зі змінними | choice: Що виведе код? [code] | ok |  |
+| 6 | E-commerce › Vocabulary | choice: "A ___ sells goods directly to consumers." | ok |  |
+| 7 | Системи контролю версій › Збій в роботі серверу | choice: Розробниця хоче додати нову функцію, не впливаючи на основну версію програми. Що для цього використовують? | ok |  |
+| 8 | Making a presentation › Glossary › Visual aids | choice: Which type of visual is best for showing trends over time, e.g. monthly results? | ok | From the card's list of chart types: line graph = trends over time. |
+| 9 | Type hints › 9. Короткі рекомендації та Best Practices | choice: Тип значення невідомий. Що нотатка радить частіше замість `Any`? | ok | Correct; recall of a recommendation. |
+| 10 | Оператори › Оператори тотожності | choice: Що виведе код? [code] | ok | Applies `is` vs `==` to a new case. |
+| 11 | Future forms. Work cultures › Reading › Tall and flat organisations › What is a Flat Organisational Structure? | choice: Why might managers in a flat organisation have little time for coaching? | ok | Asks for a cause (manager overload), not a definition. |
+| 12 | Операційні Системи › Комп'ютер › Програмне забезпечення › Операційна система › Планувальник | choice: Яка мінімальна сутність, з якою працює планувальник? | ok |  |
+| 13 | Бібліотеки › Базові форми імпорту | open: Чому з відносними імпортами легше помилитися, ніж з абсолютними? | ok |  |
+| 14 | Основи компʼтерних мереж та інтернету › Internet | choice: На компʼютері працюють браузер і поштовий клієнт. Що дозволяє розділити мережевий трафік між ними? | ok | Applies the definition of a port to a new situation. |
+| 15 | Файлові системи › Інтерфейс командрого рядку (Command-Line Interface (CLI)) › GUI vs CLI | choice: Змінна `myvar` має значення `hello variable`. Що виведе `echo "the value is $myvar"`? | ok | The note's `myvar = "hello variable"` wouldn't work in a real shell (spaces around `=`); the question avoids that by stating the value. |
+| 16 | Функції › Passing by values and by reference | choice: After calling `process_list(lst)` that does `values.append(5)`, what is `lst` if it was `[1, 2, 3, 4]`? | ok | English question on an English-detected note (mostly code and English text); correct. |
+| 17 | Модуль › (top) | choice: Given `example.py` with `pi = 3.14159`, what does this print? [code] | ok | The note's `cube()` returns `x ** 2` (an error in the note); the question doesn't use it. |
+| 18 | Giving and receiving feedback › Reading › Giving and receiving positive feedback › Offer praise on its own, without always adding criticism | choice: Carol Dweck is mentioned in connection with… | ok | Correct; recall of who said what. |
+| 19 | Present and Past tenses › Vocabulary | open: Explain how a shared repository and transparency can help break down silos in a company. | ok | Combines three vocabulary entries (silo, repository, transparency); all in the note. |
+| 20 | If-else › Загальне | choice: Як правильно перевірити, що змінна не має значення (None)? | ok |  |
+| 21 | A news organisation › Vocabulary | choice: Choose the best word: "Before the products leave the factory, the ___ team checks that every item meets the… | ok | Word in context, as the quality bar asks. |
+| 22 | Керуючі конструкції › (top) | open: Які три питання про виконання програми вирішують керуючі конструкції (за метафорою «інструментів керма»)? | ok | Correct; rubric weights 0.25/0.25/0.5 are uneven for three equal parts. |
+| 23 | Business strategy › Reading › PEST and SWOT Analysis › What is a SWOT analysis? | choice: How is SWOT different in focus from PEST, according to the texts? | ok | Correct per the note, but it also uses the PEST card while `card_ids` lists only the SWOT card, so a PEST edit won't mark it stale. |
+| 24 | Архітектура компʼютера › Процесор (Central Processing Unit (CPU)) › Набори інструкцій | choice: Процесор не має інструкції множення, але має додавання. Як він може помножити числа? | ok | Applies decomposition to a new case. |
+| 25 | Оператори › Арифметичні оператори | choice: Що виведе `print(7 // 2, 7 % 2)`? | ok | New numbers, not the note's example: 7 // 2 = 3, 7 % 2 = 1. |
+| 26 | Функції › Загальне | choice: What does this print? [code] | ok | Prints `hi`, then `None`; matches the note's rule. |
+| 27 | Бібліотеки › Базові форми імпорту | choice: Як викликати `sqrt` після `from math import sqrt as root`? | ok |  |
+| 28 | Файлові системи › (top) | choice: Що з переліченого є метаданими файлу? | ok |  |
+| 29 | Керуючі конструкції › (top) | choice: Коли виконується гілка `elif`? | ok |  |
+| 30 | E-commerce › Vocabulary | open: Describe the path of a product from production to the customer using at least four words from the list (e.g… | ok |  |
 
-Notes covered: __ (need ≥ 20)
+Notes covered: 24 (need ≥ 20)
 
-ok: __ / 30 (need ≥ 27)
+ok: 30 / 30 (need ≥ 27)
+
+**What the check found besides the verdicts:**
+- **Recall questions:** 4 of the 25 choice questions recall a fact from a text (rows 2, 4, 9 and 18). They are correct, but the quality bar prefers understanding. The ENG121 reading cards attract this most.
+- **One question uses a second card** that isn't in its `card_ids` (row 23). Editing that card won't mark the question stale.
+- **Possible errors in your notes**, seen while checking. Nothing was changed; this is for you:
+  - `CS201-Programing_Basics/Модуль.md`: `cube(x)` returns `x ** 2`.
+  - `CS201-Programing_Basics/Функції.md`: `def get_hypotenuse(x, y);` ends with `;`, and `x ^ 2` is XOR, not a power.
+  - `CS101-Computer_Science/Файлові системи.md`: `myvar = "hello variable"` needs no spaces around `=` in a shell.
+  - `CS201-Programing_Basics/Функції.md`: a function without `return` returns `None` (whose type is `NoneType`), not `NoneType`.
+  No sampled question used these errors, but other questions on those cards might. M7 (error checking) is where this gets handled.
 
 ## 6. Not done / known risks
 - The trial run used Sonnet 5.5 on the 3 fixture notes. Your vault (206 cards) will give
