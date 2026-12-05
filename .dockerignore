@@ -1,0 +1,19 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.claude
+.local
+.env
+.env.*
+.venv
+.ruff_cache
+.pytest_cache
+**/__pycache__
+data
+exports
+docs
+tests
+scripts
+*.pem
+*_key
+id_*
