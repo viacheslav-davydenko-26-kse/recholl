@@ -22,13 +22,12 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: review and merge the M2b PR (M2a is merged as #4). Then run the skill on ≥ 20 of your notes and fill in the 30-question sheet in `docs/milestones/m2b.md`.
+Owner: confirm the 30-question check in `docs/milestones/m2b.md` (Claude checked it at your request: 30/30 ok from 24 notes) and merge its PR. Then M3: AI adapter, grading and the budget guard (`docs/design.md` §M3). Put an AI key in `.env` first.
 
 ## Open items for the owner
-- Before M2b: choose ≥ 20 real notes for the 30-question check.
 - Before M3: put an AI key in `.env`.
 - Before M4a: create the notes repo and its read-only deploy key.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-06: M2a and M2b in review; `/verify` passes except your 30-question check; 130 tests pass.
+2026-12-06: M2a merged (#4), M2b merged (#6); the 30-question check on your vault is recorded (30/30 ok, checked by Claude at your request).
