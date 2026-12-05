@@ -1,0 +1,269 @@
+{
+  "note_path": "CS201-Programing_Basics/Списки.md",
+  "questions": [
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_04760fd8793e6932"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nfruits = ['apple', 'banana', 'orange', 'grape']\nfruits[1] = 'pear'\ndel fruits[2]\nprint(fruits)\n```",
+      "options": [
+        "['apple', 'pear', 'grape']",
+        "['apple', 'pear', 'orange']",
+        "['pear', 'orange', 'grape']",
+        "TypeError"
+      ],
+      "correct": "['apple', 'pear', 'grape']",
+      "explanation": "Списки.md › Загальне: індекси починаються з 0, тож `fruits[1]` — це 'banana', а після заміни `del fruits[2]` видаляє 'orange'. Варіант з 'pear' на початку — це рахунок індексів з 1.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_04760fd8793e6932": "12ecfb4b760b25a1673e831899c6de1b5d4ba357fcadd2d422054c009b0b948a"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nnumbers = [10, 20, 30, 40, 50, 60]\nprint(numbers[1:4])\n```",
+      "options": [
+        "[20, 30, 40]",
+        "[20, 30, 40, 50]",
+        "[10, 20, 30, 40]",
+        "[30, 40, 50]"
+      ],
+      "correct": "[20, 30, 40]",
+      "explanation": "Списки.md › Зрізи та індекси: зріз включає початковий індекс і виключає кінцевий, тож беруться індекси 1, 2 і 3.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "type": "open",
+      "card_ids": [
+        "c_49e597d7e3a6e250"
+      ],
+      "prompt": "Поясніть, які елементи потрапляють у зріз `lst[start:stop]`, і що поверне `lst[2:5]` для списку `lst = [0, 1, 2, 3, 4, 5, 6]`.",
+      "correct": "У зріз потрапляють елементи від індексу start (включно) до stop (не включно). Тому `lst[2:5]` поверне `[2, 3, 4]`.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Початковий індекс включається, кінцевий — ні."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Правильний результат: [2, 3, 4]."
+        }
+      ],
+      "explanation": "Списки.md › Зрізи та індекси: зріз бере елементи від початкового індексу включно до кінцевого, виключаючи його.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_49e597d7e3a6e250": "cbdcee7180c5ddc9bf3d2e2ca6e2a60c533c59b58446422a774d7087d72f35fd"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_5c3119a682ca3596"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nnums = [10, 20, 30, 40]\nprint(nums[-1], len(nums * 2))\n```",
+      "options": [
+        "40 8",
+        "10 8",
+        "40 4",
+        "IndexError"
+      ],
+      "correct": "40 8",
+      "explanation": "Списки.md › Корисні дрібниці: `-1` — останній елемент, а `*` повторює список, тож `nums * 2` має 8 елементів.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_5c3119a682ca3596": "e4997c0cc1201921dd53526d9c9a588ff6d47e8d1c866224fd010acd157cd897"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_e1de243114b8caf2"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nletters = ['a', 'b', 'c', 'd', 'e']\nprint(letters[2:100])\n```",
+      "options": [
+        "['c', 'd', 'e']",
+        "IndexError",
+        "[]",
+        "['b', 'c', 'd', 'e']"
+      ],
+      "correct": "['c', 'd', 'e']",
+      "explanation": "Списки.md › Зрізи (slices): повна «шпаргалка»: для зрізів вихід за межі не помилка — межі «обрізаються». IndexError дає лише індекс, як `letters[999]`.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_e1de243114b8caf2": "38cb4f09b9b58e547c5f75c1aa7d08eb3be9143ea79b4d8661ea66a44b7b0043"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_9941557b815dd8bf"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nnums = [1, 4, 5]\nnums[1:1] = [2, 3]\nprint(nums)\n```",
+      "options": [
+        "[1, 2, 3, 4, 5]",
+        "[1, [2, 3], 4, 5]",
+        "[1, 2, 3, 5]",
+        "[2, 3, 4, 5]"
+      ],
+      "correct": "[1, 2, 3, 4, 5]",
+      "explanation": "Списки.md › Зрізи (slices): повна «шпаргалка» › Зріз-присвоєння: присвоєння порожньому проміжку `[1:1]` вставляє елементи, нічого не замінюючи.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_9941557b815dd8bf": "e0c773185b09d84b09d8113c73af339fe624b7621367929dd6957786f0cac6d6"
+      }
+    },
+    {
+      "type": "open",
+      "card_ids": [
+        "c_9941557b815dd8bf"
+      ],
+      "prompt": "Для `a = [1, [2, 3]]` виконали `b = a[:]`, а потім `b[1].append(4)`. Що тепер буде в `a` і чому?",
+      "correct": "`a` стане `[1, [2, 3, 4]]`. Зріз `a[:]` робить поверхневу (shallow) копію: копіюється лише верхній рівень, а вкладений список спільний для `a` і `b`.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "Правильний результат: a == [1, [2, 3, 4]]."
+        },
+        {
+          "points": 0.5,
+          "criterion": "Пояснення: поверхнева копія, внутрішній список спільний."
+        }
+      ],
+      "explanation": "Списки.md › Зрізи (slices): повна «шпаргалка» › Копіювання списку: shallow-копія залишає спільні внутрішні обʼєкти.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_9941557b815dd8bf": "e0c773185b09d84b09d8113c73af339fe624b7621367929dd6957786f0cac6d6"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_5c74cf6667c01e8d"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nlst = [1, 2, 3]\nlst.append([4, 5])\nprint(len(lst))\n```",
+      "options": [
+        "5",
+        "4",
+        "3",
+        "TypeError"
+      ],
+      "correct": "4",
+      "explanation": "Списки.md › Вбудовані методи списку › Додавання та вставка: `append` додає один елемент у кінець — тут список `[4, 5]`, тож довжина 4. Поелементно додає `extend` (довжина була б 5).",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_5c74cf6667c01e8d": "ea17572a61f55545b47bf686b86f86e1f710ffcd17917a352b63059e92f6fe8c"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_ac3f610e2f304800"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nlst = [10, 20, 30, 20]\nlst.remove(20)\nprint(lst)\n```",
+      "options": [
+        "[10, 30, 20]",
+        "[10, 30]",
+        "[10, 20, 30]",
+        "IndexError"
+      ],
+      "correct": "[10, 30, 20]",
+      "explanation": "Списки.md › Вбудовані методи списку › Видалення: `remove` видаляє перше входження значення. IndexError — плутанина з `pop`, що видаляє за індексом (› Типові помилки).",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_ac3f610e2f304800": "a43db91402100de772830650213f023072030567c73b6c46f9cbf49e9f4d28ae"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_53dea8f9d80df18b"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nlst = [3, 1, 2]\nx = lst.sort()\nprint(x)\n```",
+      "options": [
+        "None",
+        "[1, 2, 3]",
+        "[3, 1, 2]",
+        "TypeError"
+      ],
+      "correct": "None",
+      "explanation": "Списки.md › Вбудовані методи списку › Реверс та сортування: `list.sort()` змінює список на місці і повертає `None`.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_53dea8f9d80df18b": "f7407f240d6b65655e00dd3c17c7a0c5fb70c1e77d618e330719686b403b5026"
+      }
+    },
+    {
+      "type": "open",
+      "card_ids": [
+        "c_53dea8f9d80df18b"
+      ],
+      "prompt": "Чим відрізняються `lst.sort()` і `sorted(lst)`? Коли який варто використати?",
+      "correct": "`lst.sort()` сортує сам список на місці і повертає `None`. `sorted(lst)` повертає новий відсортований список і не змінює початковий. Якщо оригінал потрібен незмінним, беруть `sorted`.",
+      "rubric": [
+        {
+          "points": 0.5,
+          "criterion": "sort() змінює список на місці і повертає None."
+        },
+        {
+          "points": 0.5,
+          "criterion": "sorted() повертає новий список, а початковий не чіпає."
+        }
+      ],
+      "explanation": "Списки.md › Вбудовані методи списку › Реверс та сортування.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_53dea8f9d80df18b": "f7407f240d6b65655e00dd3c17c7a0c5fb70c1e77d618e330719686b403b5026"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_c4260c601bedda87"
+      ],
+      "prompt": "Що виведе цей код?\n```python\nnums = [1, 2, 3]\nprint(\"a\", *nums, \"z\")\n```",
+      "options": [
+        "a 1 2 3 z",
+        "a [1, 2, 3] z",
+        "a *nums z",
+        "TypeError"
+      ],
+      "correct": "a 1 2 3 z",
+      "explanation": "Списки.md › Корисні дрібниці: `*nums` розгортає список у виклику, тож `print` отримує кожен елемент окремим аргументом.",
+      "language": "uk",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_c4260c601bedda87": "bdb5dbb0f7109336dab9a2a1c536e076be2a2851092efa4abb5a00af0d4ec0c5"
+      }
+    }
+  ]
+}

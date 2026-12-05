@@ -1,0 +1,93 @@
+{
+  "note_path": "ENG121-English_for_Professional/Present and Past tenses.md",
+  "questions": [
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "prompt": "Our teams work in ___: marketing never shares its data with sales, so everyone repeats the same research.",
+      "options": [
+        "transparency",
+        "silos",
+        "stakeholders",
+        "repositories"
+      ],
+      "correct": "silos",
+      "explanation": "Present and Past tenses.md › Vocabulary: a *silo* is a situation where a team keeps information separate and does not share it. *Transparency* is the opposite.",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "prompt": "The new process is ___: anyone can follow its three steps without any training.",
+      "options": [
+        "straightforward",
+        "comprehensive",
+        "asynchronous",
+        "ad-hoc"
+      ],
+      "correct": "straightforward",
+      "explanation": "Present and Past tenses.md › Vocabulary: *straightforward* means simple, clear and easy to understand or deal with.",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "type": "choice",
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "prompt": "We have no regular meeting for this; we set up ___ calls whenever a customer reports a problem.",
+      "options": [
+        "ad-hoc",
+        "comprehensive",
+        "deliberately",
+        "aligned"
+      ],
+      "correct": "ad-hoc",
+      "explanation": "Present and Past tenses.md › Vocabulary: *ad-hoc* means created or done for a particular situation rather than planned as part of a regular system.",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    },
+    {
+      "type": "open",
+      "card_ids": [
+        "c_01e89a5427dbb2af"
+      ],
+      "prompt": "What is a stakeholder? Name two stakeholders of a software project and explain why each of them is one.",
+      "correct": "A stakeholder is a person, group or organisation that is affected by or has an interest in a project or decision. For example, the customers who will use the software (they are affected by it) and the company's management (they pay for it and care about its result).",
+      "rubric": [
+        {
+          "points": 0.4,
+          "criterion": "Definition: someone affected by or interested in the project."
+        },
+        {
+          "points": 0.6,
+          "criterion": "Two fitting stakeholders, each with a reason linked to the definition."
+        }
+      ],
+      "explanation": "Present and Past tenses.md › Vocabulary: *stakeholder*.",
+      "language": "en",
+      "generated_by": "claude-code/claude-sonnet-5-5",
+      "source_commit": "297586958b9ebe2c530d9823964e34d39586795d",
+      "card_hashes": {
+        "c_01e89a5427dbb2af": "c4378380be9bf97987a8d42032930821542a017c114a4277653793f92c8e3232"
+      }
+    }
+  ]
+}

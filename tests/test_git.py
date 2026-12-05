@@ -1,0 +1,84 @@
+import re
+from pathlib import Path
+
+import pytest
+from gitrepo import commit_all, init
+
+from recholl.format.validate import check_commit
+from recholl.sync import git
+
+SRC = Path(__file__).parents[1] / "src" / "recholl"
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    init(tmp_path)
+    (tmp_path / "Нотатка.md").write_text("# A\n\ntext\n", encoding="utf-8")
+    commit_all(tmp_path, "root")
+    return tmp_path
+
+
+def test_root_commit_is_handled(repo: Path) -> None:
+    assert git.changed_paths(repo, "HEAD") == ["Нотатка.md"]  # not quoted or escaped
+    assert [p.where for p in check_commit(repo, "HEAD")] == ["Нотатка.md"]
+
+
+def test_commit_touching_only_recholl_passes(repo: Path) -> None:
+    (repo / ".recholl" / "questions").mkdir(parents=True)
+    (repo / ".recholl" / "questions" / "Нотатка.json").write_text("{}", encoding="utf-8")
+    sha = commit_all(repo)
+    assert check_commit(repo, sha) == []
+
+
+def test_commit_editing_a_note_is_reported(repo: Path) -> None:
+    (repo / ".recholl").mkdir()
+    (repo / ".recholl" / "version").write_text("1\n", encoding="utf-8")
+    (repo / "Нотатка.md").write_text("# A\n\nedited\n", encoding="utf-8")
+    problems = check_commit(repo, commit_all(repo))
+    assert [p.where for p in problems] == ["Нотатка.md"]
+    assert "outside .recholl/" in str(problems[0])
+
+
+def test_moving_a_note_into_recholl_is_caught(repo: Path) -> None:
+    (repo / ".recholl").mkdir()
+    (repo / "Нотатка.md").rename(repo / ".recholl" / "Нотатка.md")
+    problems = check_commit(repo, commit_all(repo))
+    assert [p.where for p in problems] == ["Нотатка.md"]
+
+
+def test_bad_rev_is_one_problem(repo: Path) -> None:
+    problems = check_commit(repo, "no-such-rev")
+    assert len(problems) == 1 and "rev-parse failed" in problems[0].message
+    assert len(check_commit(repo, "--output=/tmp/x")) == 1  # an option is not a rev
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("push",),
+        ("commit", "-m", "x"),
+        ("reset", "--hard"),
+        ("-c", "core.pager=evil", "log"),
+        ("--git-dir=/elsewhere", "log"),
+        ("-C", "/elsewhere", "log"),
+        (),
+    ],
+)
+def test_wrapper_refuses(repo: Path, args: tuple[str, ...]) -> None:
+    with pytest.raises(git.GitError, match="not allowed"):
+        git.run(repo, *args)
+
+
+def test_failure_carries_stderr(tmp_path: Path) -> None:
+    with pytest.raises(git.GitError, match="git log failed: fatal: "):
+        git.run(tmp_path, "log")
+
+
+def test_only_sync_git_runs_subprocesses() -> None:
+    runs = re.compile(r"\bsubprocess\b|\bos\.(system|popen|exec\w*|spawn\w*)\b")
+    offenders = [
+        p.relative_to(SRC).as_posix()
+        for p in SRC.rglob("*.py")
+        if runs.search(p.read_text(encoding="utf-8"))
+    ]
+    assert offenders == ["sync/git.py"]
