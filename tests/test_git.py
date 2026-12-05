@@ -82,3 +82,28 @@ def test_only_sync_git_runs_subprocesses() -> None:
         if runs.search(p.read_text(encoding="utf-8"))
     ]
     assert offenders == ["sync/git.py"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("diff", "--output=/tmp/x"),
+        ("fetch", "--upload-pack=touch /tmp/x"),
+        ("pull", "-u", "x"),
+        ("clone", "--config", "core.x=y", "a", "b"),
+        ("diff", "--ext-diff"),
+    ],
+)
+def test_wrapper_refuses_writing_or_running_options(repo: Path, args: tuple[str, ...]) -> None:
+    with pytest.raises(git.GitError, match="not allowed"):
+        git.run(repo, *args)
+
+
+def test_notes_root_below_the_repo_top_is_refused(tmp_path: Path) -> None:
+    init(tmp_path)
+    notes = tmp_path / "notes"
+    (notes / ".recholl").mkdir(parents=True)
+    (notes / ".recholl" / "q").write_text("x", encoding="utf-8")
+    sha = commit_all(tmp_path)
+    (problem,) = check_commit(notes, sha)
+    assert "not the top folder of its git repo" in problem.message

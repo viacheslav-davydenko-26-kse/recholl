@@ -11,7 +11,7 @@ from unicodedata import normalize
 from pydantic import ValidationError
 
 from recholl.format import layout
-from recholl.format.lang import cyrillic_share, note_language
+from recholl.format.lang import note_language, prompt_language
 from recholl.format.models import FORMAT_VERSION, QuestionsFile, question_id
 from recholl.notes.cards import cards_for_dir
 from recholl.notes.ignore import is_excluded
@@ -104,12 +104,18 @@ def validate_repo(root: Path) -> Report:
     notes = _by_note(cards)
     langs = {note: note_language(c.text for c in cs) for note, cs in notes.items()}
     merged_into = {s: c.id for c in cards for s in c.sections[1:]}
+    card_note = {c.id: c.note_path for c in cards}
 
     expected = _snapshots(cards)
     on_disk = dict(_files(root, layout.CARDS))
     for rel in sorted(expected.keys() - on_disk.keys()):
         rep.problems.append(Problem(rel, "", f"missing; {STALE_SNAPSHOT}"))
     for rel, path in on_disk.items():
+        if not rel.endswith(".json"):
+            rep.problems.append(
+                Problem(rel, "", "not a .json file; only card snapshots belong here")
+            )
+            continue
         data = _load(path, rel, rep.problems)
         if data is not _BAD and (rel not in expected or data != json.loads(expected[rel])):
             rep.problems.append(Problem(rel, "", STALE_SNAPSHOT))
@@ -133,7 +139,7 @@ def validate_repo(root: Path) -> Report:
         if qf.note_path != note:
             msg = f"is {qf.note_path!r} but this file is for {note!r}"
             rep.problems.append(Problem(rel, "note_path", msg))
-        if not (root / note).is_file():
+        if note not in notes and not (root / note).is_file():  # NFD names still give cards
             rep.problems.append(Problem(rel, "", f"note missing: {note}"))
             continue
         if is_excluded(root, note):
@@ -148,6 +154,8 @@ def validate_repo(root: Path) -> Report:
                 if cid not in current:
                     if cid in merged_into:
                         msgs.append(f"card {cid} was merged into {merged_into[cid]}; regenerate")
+                    elif cid in card_note:
+                        msgs.append(f"card {cid} is in {card_note[cid]}, not in this note")
                     else:
                         msgs.append(f"card {cid} no longer exists")
                 elif q.card_hashes[cid] != current[cid].content_hash:
@@ -156,8 +164,7 @@ def validate_repo(root: Path) -> Report:
                     )
             if lang and q.language != lang:
                 msgs.append(f"language is {q.language!r} but the note is {lang!r}")
-            share = cyrillic_share(q.prompt)
-            if share is not None and (reads := "uk" if share >= 0.5 else "en") != q.language:
+            if (reads := prompt_language(q.prompt, q.language)) is not None:
                 msgs.append(f"prompt reads as {reads!r} but language is {q.language!r}")
             qid = question_id(q)
             if qid in seen:
@@ -185,6 +192,8 @@ def write_cards(root: Path) -> list[str]:
     """Bring `.recholl/cards/` in line with the notes; returns the paths written or removed."""
     root = Path(root).absolute()
     base = root.resolve() / layout.CARDS
+    if (root / layout.CARDS).resolve() != base:
+        raise ValueError(f"refusing to write through a symlink: {layout.CARDS}")
     expected = _snapshots(cards_for_dir(root))
     changed = []
     for rel, text in expected.items():
@@ -197,9 +206,11 @@ def write_cards(root: Path) -> list[str]:
             changed.append(rel)
     for rel, path in _files(root, layout.CARDS):
         if rel.endswith(".json") and rel not in expected:
+            if not path.resolve().is_relative_to(base):
+                raise ValueError(f"refusing to delete through a symlink: {rel}")
             path.unlink()
             changed.append(rel)
-    dirs = sorted((p for p in (root / layout.CARDS).rglob("*") if p.is_dir()), reverse=True)
+    dirs = sorted((p for p in base.rglob("*") if p.is_dir() and not p.is_symlink()), reverse=True)
     for d in dirs:
         if not any(d.iterdir()):
             d.rmdir()

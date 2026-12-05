@@ -1,5 +1,6 @@
 import json
 import shutil
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -272,3 +273,67 @@ def test_cli_cards_write_is_idempotent(tmp_path: Path, capsys: pytest.CaptureFix
     root = tmp_path / ".recholl"
     assert {p.relative_to(root): p.read_bytes() for p in (root / "cards").rglob("*.json")} == good
     assert main(["cards", str(tmp_path / "nope"), "--write"]) == 2
+
+
+# Review fixes
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    ["Що повертає list.sort() у Python?", "Яка складність binary search у sorted array?"],
+)
+def test_uk_prompt_with_latin_terms_is_accepted(repo: Path, prompt: str) -> None:
+    edit(repo, lambda d: d["questions"][0].update(prompt=prompt))
+    assert messages(repo) == []
+
+
+def test_en_prompt_quoting_ukrainian_is_accepted(repo: Path) -> None:
+    prompt = "Which English word matches «прозорість» in this sentence about teams?"
+    edit(repo, lambda d: d["questions"][0].update(prompt=prompt), note=ENG)
+    assert messages(repo) == []
+
+
+def test_card_from_another_note(repo: Path) -> None:
+    other = cards_for_dir(repo)[0]  # a CS101 card
+    assert other.note_path.startswith("CS101")
+
+    def change(d: dict) -> None:
+        q = d["questions"][0]
+        q["card_ids"] = [other.id]
+        q["card_hashes"] = {other.id: other.content_hash}
+
+    edit(repo, change)
+    assert f"card {other.id} is in {other.note_path}, not in this note" in only(repo)
+
+
+def test_non_json_in_cards_folder(repo: Path) -> None:
+    (repo / ".recholl" / "cards" / "notes.txt").write_text("x", encoding="utf-8")
+    assert (
+        only(repo) == ".recholl/cards/notes.txt: not a .json file; only card snapshots belong here"
+    )
+
+
+def test_write_cards_refuses_a_symlinked_cards_folder(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "precious.json").write_text("{}", encoding="utf-8")
+    notes = tmp_path / "notes"
+    (notes / ".recholl").mkdir(parents=True)
+    (notes / ".recholl" / "cards").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="symlink"):
+        write_cards(notes)
+    assert (outside / "precious.json").exists()
+
+
+def test_cards_json_and_write_are_exclusive(repo: Path) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["cards", str(repo), "--json", "--write"])
+    assert exc.value.code == 2
+
+
+def test_note_stored_with_an_nfd_name_is_found(repo: Path) -> None:
+    nfc = repo / f"{VCS}.md"
+    nfd = repo / unicodedata.normalize("NFD", f"{VCS}.md")
+    assert nfd != nfc  # "й" decomposes
+    nfc.rename(nfd)
+    assert messages(repo) == []

@@ -106,3 +106,5 @@ Each entry gives the decision, the options considered, why, and who decided. New
 - The git wrapper refuses options before the command and passes `--end-of-options` to `rev-parse`. `--commit` compares a merge commit with its first parent.
 - Test helpers in `tests/` may run `git commit` for temporary repos. The only-the-wrapper rule covers `src/` and is checked by `test_only_sync_git_runs_subprocesses`.
 - `.gitignore` re-includes `tests/data/`, which the `data/` rule had hidden.
+- **Prompt language is checked loosely** (reviewer finding): a `uk` prompt needs ≥ 20 % Cyrillic and an `en` prompt fails at ≥ 70 %. Ukrainian prompts name Python methods without backticks (`Що повертає list.sort() у Python?` is 44 % Cyrillic). The `language` field must still equal the note's language, which is decided by the 0.5 rule.
+- The git wrapper also refuses options that write files or run programs (`--output`, `--upload-pack`, `-u`, `--config`, `--ext-diff`…). `--commit` requires the notes folder to be the top of its repo.

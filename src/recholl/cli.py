@@ -18,8 +18,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
     cards = sub.add_parser("cards", help="split a notes folder into cards (read-only)")
     cards.add_argument("dir", type=Path, help="notes folder (an Obsidian vault)")
-    cards.add_argument("--json", action="store_true", help="print the cards as a JSON array")
-    cards.add_argument(
+    mode = cards.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true", help="print the cards as a JSON array")
+    mode.add_argument(
         "--write", action="store_true", help="write the snapshot to .recholl/cards/ instead"
     )
     check = sub.add_parser("validate", help="check .recholl/ against the notes (read-only)")

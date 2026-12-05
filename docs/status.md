@@ -7,7 +7,7 @@
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
 | M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
 | M2a | in review (PR open) | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
-| M2b | in progress | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
+| M2b | in progress | Your agent writes the questions (skill, `recholl init`, your 30-question check) | — (on branch `m2b-skill`) |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
 | M4b | not started | Picks each day's cards and quiz | — |

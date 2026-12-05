@@ -35,6 +35,26 @@ def cyrillic_share(text: str) -> float | None:
     return sum("Ѐ" <= c <= "ӿ" for c in letters) / len(letters)
 
 
+PROMPT_UK_MIN = 0.2  # a uk prompt may be mostly Latin identifiers, but needs some Ukrainian
+PROMPT_EN_MAX = 0.7  # an en prompt may quote Ukrainian words, but not be mostly Ukrainian
+
+
+def prompt_language(prompt: str, language: str) -> str | None:
+    """The language a prompt clearly reads as, if that contradicts `language`; else None.
+
+    One-sided and loose on purpose: Ukrainian prompts name Python methods and English
+    terms without backticks, and English vocabulary prompts may quote Ukrainian words.
+    """
+    share = cyrillic_share(prompt)
+    if share is None:
+        return None
+    if language == "uk" and share < PROMPT_UK_MIN:
+        return "en"
+    if language == "en" and share >= PROMPT_EN_MAX:
+        return "uk"
+    return None
+
+
 def note_language(texts: Iterable[str]) -> str | None:
     """`uk` if at least half the letters of a note's card texts are Cyrillic, else `en`."""
     share = cyrillic_share("\n\n".join(texts))
