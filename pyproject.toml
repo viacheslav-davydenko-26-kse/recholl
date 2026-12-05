@@ -23,6 +23,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/recholl"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# `recholl init` copies the skill from here when installed with `uv tool install`.
+"skill/recholl" = "recholl/_skill"
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

@@ -27,7 +27,24 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("repo", type=Path, nargs="?", default=Path("."), help="notes repo")
     check.add_argument("--json", action="store_true", help="print the report as JSON")
     check.add_argument("--commit", metavar="REV", help="also check that REV only changes .recholl/")
+    init = sub.add_parser("init", help="install the agent skill into a notes repo")
+    init.add_argument("repo", type=Path, help="notes repo (git checkout)")
+    init.add_argument("--force", action="store_true", help="replace changed skill files")
     return parser
+
+
+def cmd_init(repo: Path, force: bool) -> int:
+    from recholl.init import InitError, init_repo
+
+    try:
+        results = init_repo(repo, force)
+    except (InitError, OSError) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    for action, path in results:
+        hint = " (use --force to replace)" if action == "changed-kept" else ""
+        print(f"{action}: {path}{hint}")
+    return 1 if any(action == "changed-kept" for action, _ in results) else 0
 
 
 def cmd_cards(root: Path, as_json: bool) -> int:
@@ -114,6 +131,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_cards_write(args.dir) if args.write else cmd_cards(args.dir, args.json)
     if args.command == "validate":
         return cmd_validate(args.repo, args.json, args.commit)
+    if args.command == "init":
+        return cmd_init(args.repo, args.force)
     parser.print_help()
     return 0
 
