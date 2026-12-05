@@ -6,7 +6,7 @@
 |---|---|---|---|
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
 | M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
-| M2a | in review (PR open) | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
+| M2a | done | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
 | M2b | in review (PR open) | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: review and merge the M2a PR (#4), then the M2b PR based on it. Then run the skill on ≥ 20 of your notes and fill in the 30-question sheet in `docs/milestones/m2b.md`.
+Owner: review and merge the M2b PR (M2a is merged as #4). Then run the skill on ≥ 20 of your notes and fill in the 30-question sheet in `docs/milestones/m2b.md`.
 
 ## Open items for the owner
 - Before M2b: choose ≥ 20 real notes for the 30-question check.
