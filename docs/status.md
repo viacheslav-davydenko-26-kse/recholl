@@ -21,7 +21,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: run `recholl cards` on the real vault and fill in `docs/milestones/m1.md` §5, then merge the M1 PR. Then M2: local-agent generation and `.recholl/` format v1 (`docs/design.md` §M2).
+Owner: merge the M1 PR (#3). Before M2, decide whether a card's ID should stay the same when an edit changes which short sections merge (`docs/milestones/m1.md` §6). Then M2: local-agent generation and `.recholl/` format v1 (`docs/design.md` §M2).
 
 ## Open items for the owner
 - Before M2: choose ≥ 20 real notes for the 30-question check.
@@ -30,4 +30,4 @@ Owner: run `recholl cards` on the real vault and fill in `docs/milestones/m1.md`
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-05: M1 built (notes → cards, `recholl cards`); PR open, waiting for the owner's vault run.
+2026-12-05: M1 ready to merge: `/verify M1` passes; owner's vault run recorded (206 cards, 5/112.5/526 words, 0.14 s).
