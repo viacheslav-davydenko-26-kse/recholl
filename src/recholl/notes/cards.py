@@ -174,6 +174,7 @@ def read_note(path: Path) -> str | None:
 
 def cards_for_dir(root: Path) -> list[Card]:
     """Cards for every note `iter_notes(root)` yields, in that order. Read-only."""
+    root = Path(root).absolute()  # iter_notes yields absolute paths
     cards: list[Card] = []
     for path in iter_notes(root):
         text = read_note(path)

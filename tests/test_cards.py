@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from recholl.notes.cards import MAX_WORDS, count_words, read_note, split_cards
+from recholl.notes.cards import MAX_WORDS, cards_for_dir, count_words, read_note, split_cards
 from recholl.notes.model import Card
 from recholl.notes.parse import parse_note
 
@@ -14,19 +14,8 @@ VCS = "CS101-Computer_Science/Системи контролю версій.md"
 LISTS = "CS201-Programing_Basics/Списки.md"
 
 
-def cards_in(root: Path) -> list[Card]:
-    """Like cards_for_dir, until iter_notes exists. TODO(integrator): use cards_for_dir."""
-    cards: list[Card] = []
-    for path in sorted(root.rglob("*.md")):
-        text = read_note(path)
-        if text is not None:
-            note_path = unicodedata.normalize("NFC", path.relative_to(root).as_posix())
-            cards.extend(split_cards(parse_note(text), note_path))
-    return cards
-
-
 def cards_of(rel: str, root: Path = NOTES) -> list[Card]:
-    return [c for c in cards_in(root) if c.note_path == unicodedata.normalize("NFC", rel)]
+    return [c for c in cards_for_dir(root) if c.note_path == unicodedata.normalize("NFC", rel)]
 
 
 def note_cards(text: str) -> list[Card]:
@@ -48,7 +37,7 @@ def test_tenses_only_vocabulary() -> None:
 
 
 def test_no_frontmatter_or_embeds_in_cards() -> None:
-    for card in cards_in(NOTES):
+    for card in cards_for_dir(NOTES):
         assert not re.search(r"^(title|program|tags|urls|links):", card.text, re.MULTILINE)
         assert "![[" not in card.text
 
@@ -63,7 +52,7 @@ def _raw_code_and_tables(text: str) -> list[str]:
 
 
 def test_cards_are_small_and_never_split_code_or_tables() -> None:
-    cards = cards_in(NOTES)
+    cards = cards_for_dir(NOTES)
     assert cards
     for card in cards:
         assert card.words <= MAX_WORDS
@@ -80,7 +69,7 @@ def test_cards_are_small_and_never_split_code_or_tables() -> None:
 
 
 def test_ids_are_deterministic() -> None:
-    first, second = cards_in(NOTES), cards_in(NOTES)
+    first, second = cards_for_dir(NOTES), cards_for_dir(NOTES)
     assert [c.id for c in first] == [c.id for c in second]
     assert [c.content_hash for c in first] == [c.content_hash for c in second]
     assert len({c.id for c in first}) == len(first)
@@ -169,3 +158,8 @@ def test_small_siblings_merge_but_not_into_other_branch() -> None:
     cards = note_cards("# A\n## A1\none\n## A2\ntwo\n# B\nthree")
     assert [c.heading for c in cards] == [("A", "A1"), ("B",)]
     assert cards[0].text == "## A1\n\none\n\n## A2\n\ntwo"
+
+
+def test_cards_for_dir_relative_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(NOTES.parent)
+    assert [c.id for c in cards_for_dir(Path("notes"))] == [c.id for c in cards_for_dir(NOTES)]
