@@ -1,7 +1,6 @@
 """Which files in a notes folder are notes: `*.md`, minus defaults and `.recholl-ignore`."""
 
 import os
-import sys
 import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
@@ -56,7 +55,7 @@ def _load_spec(path: Path) -> GitIgnoreSpec:
         return GitIgnoreSpec.from_lines([])
     try:
         text = path.read_bytes().decode("utf-8-sig")
-    except UnicodeDecodeError:
-        print(f"warning: {IGNORE_FILE} is not valid UTF-8; ignoring it", file=sys.stderr)
-        text = ""
+    except UnicodeDecodeError as exc:
+        # Fail closed: dropping the patterns would expose notes the owner meant to keep out.
+        raise ValueError(f"{path} is not valid UTF-8; fix it before reading notes") from exc
     return GitIgnoreSpec.from_lines(text.splitlines())

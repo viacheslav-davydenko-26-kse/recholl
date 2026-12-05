@@ -102,11 +102,11 @@ def test_ignore_file_with_bom(tmp_path: Path) -> None:
     assert notes(tmp_path) == ["ok.md"]
 
 
-def test_undecodable_ignore_file_warns_and_is_empty(tmp_path: Path, capsys) -> None:
+def test_undecodable_ignore_file_fails_closed(tmp_path: Path) -> None:
     make_tree(tmp_path, ["private/a.md", "ok.md"])
     (tmp_path / ".recholl-ignore").write_bytes(b"\xff\xfeprivate/\n")
-    assert notes(tmp_path) == ["ok.md", "private/a.md"]
-    assert ".recholl-ignore" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="not valid UTF-8"):
+        notes(tmp_path)
 
 
 def test_nested_ignore_file_is_not_read(tmp_path: Path) -> None:
