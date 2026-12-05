@@ -25,7 +25,6 @@ Owner reviews and merges the M0 PR. Then M1: notes → cards (see `docs/design.m
 
 ## Open items for the owner
 - After M0 merges, protect `main`: require a PR and the `check` CI job.
-- Decide on `httpx` → `httpx2` for the test client (deprecation warning, see `docs/milestones/m0.md` §6).
 - Before M2: choose ≥ 20 real notes for the 30-question check.
 - Before M3: put an AI key in `.env`.
 - Before M4a: create the notes repo and its read-only deploy key.

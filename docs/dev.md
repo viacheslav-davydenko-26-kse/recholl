@@ -16,4 +16,3 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 
 ## Gotchas
 - **ruff formats Python code blocks inside Markdown.** `pyproject.toml` limits ruff to Python files (`include`) and also excludes `tests/fixtures/`. Never remove either, or `ruff format .` would rewrite `docs/design.md` and the owner's notes.
-- `fastapi.testclient` warns that `httpx` is deprecated in favour of `httpx2`. Harmless for now; see `docs/milestones/m0.md` §6.
