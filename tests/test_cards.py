@@ -163,3 +163,13 @@ def test_small_siblings_merge_but_not_into_other_branch() -> None:
 def test_cards_for_dir_relative_root(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(NOTES.parent)
     assert [c.id for c in cards_for_dir(Path("notes"))] == [c.id for c in cards_for_dir(NOTES)]
+
+
+def test_ignored_paths_give_no_cards(tmp_path: Path) -> None:
+    body = "# Topic\n\n" + "word " * 100 + "\n"
+    for rel in [".obsidian/x.md", "private/secret.md", "kept.md"]:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body, encoding="utf-8")
+    (tmp_path / "a.pdf").write_bytes(b"%PDF-1.4 " + body.encode())
+    (tmp_path / ".recholl-ignore").write_text("private/\n", encoding="utf-8")
+    assert {c.note_path for c in cards_for_dir(tmp_path)} == {"kept.md"}
