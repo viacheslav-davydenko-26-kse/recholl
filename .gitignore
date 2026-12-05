@@ -1,0 +1,38 @@
+# Private: raw plan and owner notes (never commit)
+.local/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*_key
+*_key.pub
+id_*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Generated output
+data/
+dist/
+build/
+exports/
+*.sqlite
+*.sqlite3
+*.db
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code local settings
+.claude/settings.local.json
