@@ -115,3 +115,7 @@ Each entry gives the decision, the options considered, why, and who decided. New
 3. **The skill ships in the wheel** as `recholl/_skill` (hatch `force-include`); a source checkout falls back to `skill/recholl/`. The `SKILL.md` examples are checked against the models by a test.
 4. **`validate --json` reports each note's language** (`languages`), so the agent copies it instead of guessing. Found when an agent ran the skill on the fixtures.
 5. **The `SKILL.md` examples use placeholder IDs and hashes**, so an agent can't paste the quality-bar questions in as its own.
+
+## 2026-12-06: M2b owner check (owner)
+- **The owner delegated the 30-question check to Claude and accepted its result** as the M2b owner evidence: 30/30 ok from 24 notes, sampled at random from 684 questions. The questions were also written by a Claude model, so the check is not independent; this is recorded in `docs/milestones/m2b.md`.
+- **The sheet lives in `docs/milestones/m2b.md`** (`docs/design.md` §M2b updated), matching the report name `/verify` looks for.

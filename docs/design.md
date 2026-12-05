@@ -288,7 +288,7 @@ The spikes (M1–M3) come first because they are the biggest risks.
 **Accept:**
 - [ ] `recholl init` adds only the skill, `.recholl/version` and a missing `.recholl-ignore`; no note changes, and a changed file is never overwritten without `--force` (tests).
 - [ ] The skill's output for `tests/fixtures/notes` passes `recholl validate` (test over the committed output).
-- [ ] **The owner checks 30 questions from ≥ 20 real note files: ≥ 27 are correct and match the notes.** The sheet is recorded in `docs/milestones/m2.md`.
+- [ ] **The owner checks 30 questions from ≥ 20 real note files: ≥ 27 are correct and match the notes.** The sheet is recorded in `docs/milestones/m2b.md`.
 
 **Parallel:** `recholl init` ∥ `skill/recholl/SKILL.md`.
 
