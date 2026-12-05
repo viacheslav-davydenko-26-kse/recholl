@@ -113,3 +113,5 @@ Each entry gives the decision, the options considered, why, and who decided. New
 1. **An existing `.recholl-ignore` is reported `up-to-date`** whatever it holds, so `recholl init` never fails or offers `--force` because of the owner's own file.
 2. **`init` refuses symlinks on the way to any file it writes** (the target or a folder under the repo), checked before the first write, so nothing is half-installed. The repo folder itself may be a symlink.
 3. **The skill ships in the wheel** as `recholl/_skill` (hatch `force-include`); a source checkout falls back to `skill/recholl/`. The `SKILL.md` examples are checked against the models by a test.
+4. **`validate --json` reports each note's language** (`languages`), so the agent copies it instead of guessing. Found when an agent ran the skill on the fixtures.
+5. **The `SKILL.md` examples use placeholder IDs and hashes**, so an agent can't paste the quality-bar questions in as its own.

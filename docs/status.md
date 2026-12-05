@@ -7,7 +7,7 @@
 | M0 | done | Empty app with checks, CI and Docker | [m0](milestones/m0.md) |
 | M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
 | M2a | in review (PR open) | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
-| M2b | in progress | Your agent writes the questions (skill, `recholl init`, your 30-question check) | — (on branch `m2b-skill`) |
+| M2b | in review (PR open) | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | not started | AI grades open answers and never overspends | — |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
 | M4b | not started | Picks each day's cards and quiz | — |
@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: review and merge the M2a PR (format v1, `recholl validate`). M2b (skill, `recholl init`, your 30-question sheet) follows as a PR based on it.
+Owner: review and merge the M2a PR (#4), then the M2b PR based on it. Then run the skill on ≥ 20 of your notes and fill in the 30-question sheet in `docs/milestones/m2b.md`.
 
 ## Open items for the owner
 - Before M2b: choose ≥ 20 real notes for the 30-question check.
@@ -31,4 +31,4 @@ Owner: review and merge the M2a PR (format v1, `recholl validate`). M2b (skill, 
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-06: M2a ready for review: `/verify M2a` run, 105 tests pass; M2b built on its own branch.
+2026-12-06: M2a and M2b in review; `/verify` passes except your 30-question check; 130 tests pass.

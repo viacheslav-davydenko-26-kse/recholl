@@ -1,8 +1,8 @@
-# M2: Local-agent generation and `.recholl/` format v1 (spike)
+# M2b: Agent skill, `recholl init` and your 30-question check
 
 > Written for the owner. Plain words first; evidence at the end.
-> This report covers M2b (the skill and `recholl init`). M2a (format, `recholl validate`,
-> `recholl cards --write`) adds its part when the two branches are merged.
+> M2a (format, `recholl validate`, `recholl cards --write`) is `docs/milestones/m2a.md`, PR #4.
+> This PR is based on it.
 
 ## 1. What you can do now
 ```
@@ -37,6 +37,8 @@ to "generate with recholl" (see "Owner check" below).
 | `src/recholl/cli.py` | `recholl init <repo> [--force]` |
 | `pyproject.toml` | ship `skill/recholl` inside the wheel as `recholl/_skill` (no new dependency) |
 | `tests/test_init.py` | init behaviour, the SKILL.md examples, the wheel contents |
+| `tests/data/m2/agent-output/`, `tests/test_agent_output.py` | the skill's real output on the fixtures, validated in a test |
+| `src/recholl/format/validate.py`, `src/recholl/cli.py` | `validate --json` also gives each note's language (`languages`), so the agent never guesses it; clearer `cards` help |
 | `docs/decisions.md`, this file | decisions below, report and review sheet |
 
 ## 4. Decisions made without you
@@ -47,16 +49,22 @@ Each one is also in `docs/decisions.md` ("M2b skill and init").
 - Symlinks: before writing anything, `init` checks every target path and the folders on its way;
   if any is a symlink it stops with an error and writes nothing. The notes folder itself may be
   a symlink. Cheap to undo: one function.
-- The examples in `SKILL.md` use real card IDs and hashes from `tests/fixtures/notes`, and a test
-  checks they are valid questions, so the example can't drift from the format.
+- The examples in `SKILL.md` use placeholder IDs and hashes (the first version used real ones,
+  which an agent could paste in), and a test checks they are valid questions, so the example
+  can't drift from the format.
+- After the trial run below, `SKILL.md` now: takes each note's language from `validate --json`;
+  cites the heading a fact is really under (a merged card's `heading` is only its first
+  section); deletes questions of removed notes; says that todo cards alone don't fail
+  `validate`, that stderr carries a summary line, and to use halves and quarters in rubrics.
 
 ## 5. Evidence
-| Accept item (from `docs/design.md` §M2) | Measured value | How measured |
+| Accept item (from `docs/design.md` §M2b) | Measured value | How measured |
 |---|---|---|
-| `recholl init` installs the skill and the default `.recholl-ignore`, touching nothing else | exactly 8 new files; every existing file byte-identical; second run all `up-to-date`; edited file kept (exit 1) unless `--force`; existing `.recholl-ignore` never changed | `tests/test_init.py` |
-| `recholl validate` passes on agent output for `tests/fixtures/notes` | to be filled after merge with M2a | run the skill on a copy of `tests/fixtures/notes`, then `recholl validate .` |
-| The agent's commit changes only `.recholl/` | to be filled after merge with M2a | `recholl validate . --commit HEAD` |
+| `recholl init` adds only the skill, `.recholl/version` and a missing `.recholl-ignore`; no note changes; a changed file is never overwritten without `--force` | exactly 8 new files; every existing file byte-identical; second run all `up-to-date`; edited file kept (exit 1) unless `--force`; existing `.recholl-ignore` never changed | `tests/test_init.py` |
+| The skill's output for `tests/fixtures/notes` passes `recholl validate` | 41 questions (29 choice, 12 open) over all 12 cards: `problems=0 todo=0`, exit 0; `validate . --commit HEAD` exit 0 (the agent's commit touched only `.recholl/`) | a Claude Code agent (claude-sonnet-5-5) followed `SKILL.md` on a git copy of the fixtures; output in `tests/data/m2/agent-output/`; `test_agent_output_passes_validate`, `test_agent_output_follows_the_supply_rule` |
 | The owner checks 30 questions from ≥ 20 real notes: ≥ 27 correct | BLOCKED (owner) | review sheet below |
+
+The agent ran every "what does this print" question in Python and all answers matched. I also read all 41 questions against the notes; none was wrong. That is not your check, which uses your real notes.
 
 Not-met items are written as "done except …", never ticked.
 
@@ -119,8 +127,9 @@ Notes covered: __ (need ≥ 20)
 ok: __ / 30 (need ≥ 27)
 
 ## 6. Not done / known risks
-- The skill was not yet run end to end: `recholl validate` and `recholl cards --write` come
-  from M2a, built in parallel. The run on `tests/fixtures/notes` is filled in after the merge.
+- The trial run used Sonnet 5.5 on the 3 fixture notes. Your vault (206 cards) will give
+  about 780 questions, which is a long agent run; you can name notes to do it in parts.
 - The skill's quality depends on the model you run it with; the 30-question check is the
   measure.
-- `docs/status.md` is updated when M2a and M2b are merged, to avoid two edits of the same lines.
+- `validate` doesn't check JSON formatting (indent, key order): the format is the data, not the
+  layout.
