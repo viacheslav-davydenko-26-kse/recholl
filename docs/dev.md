@@ -15,4 +15,5 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 - `tests/fixtures/questions.md`: the quality bar for generated questions.
 
 ## Gotchas
+- **`main` is protected** (ruleset `protect main`): no direct pushes, force-pushes or deletion; merge only through a PR whose `check` and `docker-build` CI jobs pass. If a CI job is renamed, update the ruleset in the same PR, or every PR waits for a check that no longer exists.
 - **ruff formats Python code blocks inside Markdown.** `pyproject.toml` limits ruff to Python files (`include`) and also excludes `tests/fixtures/`. Never remove either, or `ruff format .` would rewrite `docs/design.md` and the owner's notes.
