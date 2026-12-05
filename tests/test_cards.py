@@ -173,3 +173,39 @@ def test_ignored_paths_give_no_cards(tmp_path: Path) -> None:
     (tmp_path / "a.pdf").write_bytes(b"%PDF-1.4 " + body.encode())
     (tmp_path / ".recholl-ignore").write_text("private/\n", encoding="utf-8")
     assert {c.note_path for c in cards_for_dir(tmp_path)} == {"kept.md"}
+
+
+# M2 item 0: a card lists the IDs of the sections merged into it
+
+
+M1_IDS = [
+    "c_49f67feb37004b75",
+    "c_9b21bdb347ff44b4",
+    "c_04760fd8793e6932",
+    "c_49e597d7e3a6e250",
+    "c_5c3119a682ca3596",
+    "c_e1de243114b8caf2",
+    "c_9941557b815dd8bf",
+    "c_5c74cf6667c01e8d",
+    "c_ac3f610e2f304800",
+    "c_53dea8f9d80df18b",
+    "c_c4260c601bedda87",
+    "c_01e89a5427dbb2af",
+]
+
+
+def test_sections_keep_m1_ids_and_start_with_the_card_id() -> None:
+    cards = cards_for_dir(NOTES)
+    assert [c.id for c in cards] == M1_IDS
+    assert all(c.sections[0] == c.id for c in cards)
+    all_sections = [s for c in cards for s in c.sections]
+    assert len(all_sections) == len(set(all_sections))
+    assert any(len(c.sections) > 1 for c in cards)
+
+
+def test_a_section_leaving_a_merge_gets_an_id_listed_in_the_old_card() -> None:
+    short = "word " * 30
+    before = note_cards(f"# A\n{short}\n\n# B\n{short}\n")
+    assert len(before) == 1 and len(before[0].sections) == 2
+    after = note_cards(f"# A\n{'word ' * 120}\n\n# B\n{'word ' * 90}\n")
+    assert [c.id for c in after] == list(before[0].sections)

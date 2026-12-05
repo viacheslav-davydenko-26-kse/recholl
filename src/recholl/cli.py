@@ -36,7 +36,7 @@ def cmd_cards(root: Path, as_json: bool) -> int:
         return 2
     elapsed = time.perf_counter() - start
     if as_json:
-        rows = [asdict(c) | {"heading": list(c.heading)} for c in cards]
+        rows = [asdict(c) for c in cards]  # tuples become JSON arrays
         print(json.dumps(rows, ensure_ascii=False, indent=2))
     else:
         for c in cards:

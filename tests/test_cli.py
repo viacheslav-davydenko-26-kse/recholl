@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from recholl.cli import main
+from recholl.format.models import CardEntry
 
 FIXTURES = Path(__file__).parent / "fixtures" / "notes"
 STATS = re.compile(
@@ -17,8 +18,10 @@ def test_cards_json(capsys: pytest.CaptureFixture[str]) -> None:
     out, err = capsys.readouterr()
     rows = json.loads(out)
     assert rows
-    assert set(rows[0]) == {"id", "note_path", "heading", "text", "content_hash", "words"}
-    assert isinstance(rows[0]["heading"], list)
+    fields = {"id", "note_path", "heading", "text", "content_hash", "words", "sections"}
+    assert set(rows[0]) == fields
+    for row in rows:  # the agent reads this output: it must match the published card schema
+        CardEntry.model_validate(row)
     stats = STATS.search(err)
     assert stats and int(stats.group(1)) == len(rows)
 

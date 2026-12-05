@@ -7,7 +7,8 @@ from pathlib import Path
 
 from pathspec import GitIgnoreSpec
 
-ALWAYS_EXCLUDED = (".obsidian", ".trash", ".git", ".recholl")
+# `.claude` holds the agent skill (`recholl init`), whose SKILL.md must not become a note.
+ALWAYS_EXCLUDED = (".obsidian", ".trash", ".git", ".recholl", ".claude")
 IGNORE_FILE = ".recholl-ignore"
 NOTE_SUFFIX = ".md"  # case-sensitive: `x.MD` is not a note
 
@@ -51,12 +52,22 @@ def _target_allowed(target: Path, real_root: Path, spec: GitIgnoreSpec) -> bool:
     """A file symlink counts only if its target would itself be yielded (fail closed)."""
     if not target.is_relative_to(real_root):
         return False
-    rel = _rel(target, real_root)
+    return not _excluded(_rel(target, real_root), spec)
+
+
+def _excluded(rel: str, spec: GitIgnoreSpec) -> bool:
     parts = rel.split("/")
     if any(p in ALWAYS_EXCLUDED for p in parts) or not rel.endswith(NOTE_SUFFIX):
-        return False
+        return True
     folders = ("/".join(parts[:i]) + "/" for i in range(1, len(parts)))
-    return not spec.match_file(rel) and not any(spec.match_file(f) for f in folders)
+    return spec.match_file(rel) or any(spec.match_file(f) for f in folders)
+
+
+def is_excluded(root: Path, rel: str) -> bool:
+    """True if the note path `rel` (POSIX, relative to `root`) is skipped by the default
+    rules or the root `.recholl-ignore`, whether or not the file exists."""
+    rel = unicodedata.normalize("NFC", rel)
+    return _excluded(rel, _load_spec(Path(root) / IGNORE_FILE))
 
 
 def _rel(path: Path, root: Path) -> str:
