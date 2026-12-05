@@ -15,5 +15,5 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 - `tests/fixtures/questions.md`: the quality bar for generated questions.
 
 ## Gotchas
-- **ruff formats Python code blocks inside Markdown.** `tests/fixtures/` is excluded in `pyproject.toml` (`extend-exclude`); never remove that, or `ruff format` would rewrite the owner's notes.
+- **ruff formats Python code blocks inside Markdown.** `pyproject.toml` limits ruff to Python files (`include`) and also excludes `tests/fixtures/`. Never remove either, or `ruff format .` would rewrite `docs/design.md` and the owner's notes.
 - `fastapi.testclient` warns that `httpx` is deprecated in favour of `httpx2`. Harmless for now; see `docs/milestones/m0.md` §6.

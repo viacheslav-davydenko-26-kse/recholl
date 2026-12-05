@@ -55,4 +55,5 @@ Each entry gives the decision, the options considered, why, and who decided. New
 - **Images:** build with `ghcr.io/astral-sh/uv:python3.12-bookworm-slim`, run on `python:3.12-slim-bookworm` as uid 10001. Measured: 210 MB image, 35 MiB idle.
 - **compose binds `127.0.0.1` only** and sets `mem_limit: 512m`. Why: nothing should be public until the web page has token auth (M6); the limit makes the 512 MB target visible early.
 - **CI** runs on `pull_request` only: job `check` (`scripts/check.sh`) and job `docker-build`. The owner protects `main` with the `check` job.
-- **ruff excludes `tests/fixtures/`.** Why: ruff formats code blocks inside Markdown and would rewrite the owner's notes.
+- **ruff checks Python files only and excludes `tests/fixtures/`.** Why: ruff formats code blocks inside Markdown and would rewrite `docs/design.md` and the owner's notes.
+- **Dependencies (owner approved the M0 plan):** runtime `fastapi`, `uvicorn`; dev `pytest`, `ruff`, `httpx` (needed by FastAPI's `TestClient`); build backend `hatchling`.
