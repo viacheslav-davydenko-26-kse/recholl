@@ -38,11 +38,25 @@ def iter_notes(root: Path) -> Iterator[Path]:
             rel = _rel(path, root)
             if not name.endswith(NOTE_SUFFIX) or spec.match_file(rel):
                 continue
-            if not path.is_file() or not path.resolve().is_relative_to(real_root):
-                continue  # broken symlink, or a symlink pointing outside the notes
+            if not path.is_file():
+                continue  # broken symlink
+            if path.is_symlink() and not _target_allowed(path.resolve(), real_root, spec):
+                continue  # points outside the notes, or at an ignored or excluded file
             found.append((rel, path))
     for _, path in sorted(found):
         yield path
+
+
+def _target_allowed(target: Path, real_root: Path, spec: GitIgnoreSpec) -> bool:
+    """A file symlink counts only if its target would itself be yielded (fail closed)."""
+    if not target.is_relative_to(real_root):
+        return False
+    rel = _rel(target, real_root)
+    parts = rel.split("/")
+    if any(p in ALWAYS_EXCLUDED for p in parts) or not rel.endswith(NOTE_SUFFIX):
+        return False
+    folders = ("/".join(parts[:i]) + "/" for i in range(1, len(parts)))
+    return not spec.match_file(rel) and not any(spec.match_file(f) for f in folders)
 
 
 def _rel(path: Path, root: Path) -> str:

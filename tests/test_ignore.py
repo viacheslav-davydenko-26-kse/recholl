@@ -171,3 +171,11 @@ def test_nfc_pattern_matches_nfd_file_name(tmp_path: Path) -> None:
         pytest.skip("file system normalises Unicode file names")
     make_tree(tmp_path, ["ok.md"], ignore=unicodedata.normalize("NFC", "й.md") + "\n")
     assert notes(tmp_path) == ["ok.md"]
+
+
+def test_symlink_to_ignored_or_excluded_file_skipped(tmp_path: Path) -> None:
+    make_tree(tmp_path, [".obsidian/x.md", "private/secret.md", "ok.md"], ignore="private/\n")
+    _symlink_or_skip(tmp_path / "private" / "secret.md", tmp_path / "alias.md", is_dir=False)
+    _symlink_or_skip(tmp_path / ".obsidian" / "x.md", tmp_path / "alias2.md", is_dir=False)
+    _symlink_or_skip(tmp_path / "ok.md", tmp_path / "alias3.md", is_dir=False)
+    assert notes(tmp_path) == ["alias3.md", "ok.md"]
