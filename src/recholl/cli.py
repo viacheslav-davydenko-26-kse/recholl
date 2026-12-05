@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="recholl", description=__doc__)
     parser.add_argument("--version", action="version", version=f"recholl {__version__}")
     sub = parser.add_subparsers(dest="command")
-    cards = sub.add_parser("cards", help="split a notes folder into cards (read-only)")
+    cards = sub.add_parser("cards", help="split notes into cards; --write saves .recholl/cards/")
     cards.add_argument("dir", type=Path, help="notes folder (an Obsidian vault)")
     mode = cards.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true", help="print the cards as a JSON array")
@@ -111,6 +111,7 @@ def cmd_validate(root: Path, as_json: bool, commit: str | None) -> int:
             "todo": report.todo,
             "questions": report.question_count,
             "cards": report.card_count,
+            "languages": report.languages,
         }
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:

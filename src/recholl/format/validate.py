@@ -38,6 +38,7 @@ class Report:
     todo: list[str] = field(default_factory=list)  # card IDs with no valid, fresh question
     question_count: int = 0
     card_count: int = 0
+    languages: dict[str, str | None] = field(default_factory=dict)  # note path → uk / en
 
 
 def _by_note(cards: list[Card]) -> dict[str, list[Card]]:
@@ -103,6 +104,7 @@ def validate_repo(root: Path) -> Report:
     rep.card_count = len(cards)
     notes = _by_note(cards)
     langs = {note: note_language(c.text for c in cs) for note, cs in notes.items()}
+    rep.languages = langs
     merged_into = {s: c.id for c in cards for s in c.sections[1:]}
     card_note = {c.id: c.note_path for c in cards}
 
