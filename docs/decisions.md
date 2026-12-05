@@ -57,3 +57,32 @@ Each entry gives the decision, the options considered, why, and who decided. New
 - **CI** runs on `pull_request` only: job `check` (`scripts/check.sh`) and job `docker-build`. The owner protects `main` with the `check` job.
 - **ruff checks Python files only and excludes `tests/fixtures/`.** Why: ruff formats code blocks inside Markdown and would rewrite `docs/design.md` and the owner's notes.
 - **Dependencies (owner approved the M0 plan):** runtime `fastapi`, `uvicorn`; dev `pytest`, `ruff`, `httpx2` (needed by FastAPI's `TestClient`; the owner chose it over `httpx`, which Starlette deprecates for the test client); build backend `hatchling`.
+
+## 2026-12-05: M1 notes → cards (owner approved the M1 plan)
+1. **Markdown parser: a hand-written line scanner** (`notes/parse.py`), not `markdown-it-py`.
+   - Why: cards keep raw Markdown, so only block boundaries matter (headings, fences, tables, paragraphs). Obsidian syntax isn't CommonMark anyway. No dependency.
+   - Cost later: rare CommonMark cases (setext headings, indented code) aren't handled. Switching touches `parse_note()` only.
+2. **Frontmatter: a minimal parser** (`key: value`, `key:` + `- item` lists, `[a, b]`), not PyYAML.
+   - Only `title`, `program` (course) and `tags` are read. Odd YAML costs only the title.
+3. **Ignore matcher: `pathspec`** (new runtime dependency, owner OK).
+   - Why: exact gitignore semantics; a wrong ignore can leak a private note.
+   - Measured: 57 KB wheel, 228 KB installed, ~3 MB peak traced memory on import and first match.
+   - An undecodable `.recholl-ignore` stops the run (fail closed) instead of being treated as empty, which would read notes meant to stay out.
+   - A file symlink counts only if its target would itself be read (inside the root, not ignored, not excluded).
+   - Rules: only the root `.recholl-ignore` is read. `.obsidian/`, `.trash/`, `.git/`, `.recholl/` at any depth are skipped before the patterns, so `!` can't re-include them. Excluded folders are pruned, so (as in git) a file can't be re-included under an excluded folder. Folder symlinks aren't followed. Paths are matched in Unicode NFC.
+4. **Card ID = hash of the current note path + heading path + occurrence + part:** `c_` + first 16 hex of sha256.
+   - Why: the local agent (M2) and the server compute the same IDs with no shared state. On a git rename, M4a moves progress from old IDs to new IDs.
+   - Repeated identical heading paths get occurrence 2, 3…; split parts get part 2, 3…; a merged card takes its first section's ID. Renaming a heading gives a new ID (its progress starts over).
+   - `content_hash` = sha256 of the card text after NFC, `\n` line ends, right-trimmed lines and collapsed blank lines, so whitespace-only edits don't change it.
+5. **Numbers the §6 rules didn't give:**
+   - A section that had an embed or image and has ≤ 10 words left gives no card; a section of only links gives none.
+   - A single code block or table over 400 words stays whole as one card, with a warning on stderr (never split).
+   - Words are counted as `\w+` tokens (`'`, `’` and `-` join words), so table pipes and `---` rows don't count.
+6. **Splitting details (Claude, cheap to change, constants in `notes/cards.py`):**
+   - A section over 250 words is cut between blocks; a last part under 80 words joins the part before it if the total stays ≤ 400 (otherwise Vocabulary left a 9-word card).
+   - A merged group still under 80 words joins the previous related group if the total stays ≤ 250 (otherwise `Очищення` was an 8-word card).
+   - Small H1 sections merge with neighbouring H1s (they are siblings under the note).
+   - Code fences are recognised at any indent, so fences inside tab-indented list items stay whole.
+   - `[text][ref]` becomes `text` only when `ref` is defined in the note, so `a[i][j]` is left alone.   - Like Obsidian, a note starting with `---` has frontmatter up to the next `---`, even if a horizontal rule was meant.
+   - Embeds inside code fences are kept: inside code they are text, not embeds.
+   - **Known limit of the ID rule (open for the owner before M2):** merging depends on neighbours' sizes. If an edit moves a section across the 80-word line, a neighbour can join or leave a merged card, so that neighbour's own card ID appears or disappears. Text can also move between the parts of a split section. A plain edit that crosses no threshold keeps every ID.
