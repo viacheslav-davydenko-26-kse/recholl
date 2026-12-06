@@ -3,7 +3,7 @@
 
 CREATE TABLE note (
     id INTEGER PRIMARY KEY,
-    path TEXT NOT NULL UNIQUE,  -- POSIX, relative to the notes root, NFC
+    path TEXT NOT NULL,  -- POSIX, relative to the notes root, NFC
     status TEXT NOT NULL CHECK (status IN ('active', 'ignored', 'deleted')),
     git_blob_hash TEXT,
     content_hash TEXT,
@@ -11,6 +11,8 @@ CREATE TABLE note (
     title TEXT,
     course TEXT
 );
+-- A deleted note keeps its path for history; a new or renamed note may take that path.
+CREATE UNIQUE INDEX note_live_path ON note (path) WHERE status != 'deleted';
 
 CREATE TABLE card (
     id TEXT PRIMARY KEY,
@@ -20,9 +22,10 @@ CREATE TABLE card (
     content_hash TEXT NOT NULL,
     words INTEGER NOT NULL,
     sections TEXT NOT NULL,  -- JSON list of card IDs; first = id
+    position INTEGER NOT NULL,  -- order within the note
     status TEXT NOT NULL CHECK (status IN ('active', 'gone'))
 );
-CREATE INDEX card_note ON card (note_id);
+CREATE INDEX card_note ON card (note_id, position);
 
 -- Kept when its card goes away, so a restored note gets its progress back.
 CREATE TABLE review_state (

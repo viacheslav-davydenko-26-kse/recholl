@@ -96,3 +96,77 @@ def test_threads_can_share_the_store(tmp_path: Path) -> None:
 def test_open_default_uses_data_dir(_data_dir: Path) -> None:
     SqliteStore.open_default().close()
     assert (_data_dir / DB_FILE).is_file()
+
+
+def test_ai_usage_never_joins_a_transaction(tmp_path: Path) -> None:
+    store = SqliteStore(tmp_path / DB_FILE)
+    with store.transaction():
+        for call in (
+            lambda: store.add(row("2026-12-06", "0.5")),
+            lambda: store.spent("2026-12"),
+            lambda: store.add_notice(Notice("budget_exceeded", "2026-12", "x")),
+        ):
+            with pytest.raises(RuntimeError, match="inside a store transaction"):
+                call()
+    store.add(row("2026-12-06", "0.5"))
+    assert store.spent("2026-12") == Decimal("0.5")
+
+
+def test_a_deleted_note_keeps_its_path_and_another_note_may_take_it(tmp_path: Path) -> None:
+    store = SqliteStore(tmp_path / DB_FILE)
+    old = store.save_note(NoteRow(None, "b.md", "deleted"))
+    new = store.save_note(NoteRow(None, "b.md", "active"))
+    assert store.note_by_path("b.md") == new and new.id != old.id
+    with pytest.raises(sqlite3.IntegrityError):  # two live notes can't share a path
+        store.save_note(NoteRow(None, "b.md", "ignored"))
+
+
+def test_cards_keep_note_order_after_a_re_save(tmp_path: Path) -> None:
+    store = SqliteStore(tmp_path / DB_FILE)
+    note = store.save_note(NoteRow(None, "a.md", "active"))
+    a, b = (CardRow(f"c_{x}", note.id, (), x, "", 1, (f"c_{x}",), i) for i, x in enumerate("ab"))
+    for card in (a, b, a):
+        store.save_card(card)
+    assert [c.id for c in store.cards(note.id)] == ["c_a", "c_b"]
+
+
+def test_a_failed_migration_leaves_the_previous_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import recholl.store.sqlite as sq
+
+    good = sq.migrations()
+    bad = [*good, (2, "CREATE TABLE z (x);\nCREATE TABLE note (x);\n")]
+    monkeypatch.setattr(sq, "migrations", lambda: bad)
+    with pytest.raises(sqlite3.OperationalError, match="already exists"):
+        SqliteStore(tmp_path / DB_FILE)
+    monkeypatch.setattr(sq, "migrations", lambda: good)
+    store = SqliteStore(tmp_path / DB_FILE)
+    tables = {r[0] for r in store._rows("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert store.version == 1 and "z" not in tables
+
+
+def test_two_processes_opening_a_new_database_together(tmp_path: Path) -> None:
+    errors: list[BaseException] = []
+
+    def open_it() -> None:
+        try:
+            SqliteStore(tmp_path / DB_FILE).close()
+        except BaseException as exc:  # noqa: BLE001 - collected for the assert
+            errors.append(exc)
+
+    workers = [threading.Thread(target=open_it) for _ in range(4)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join()
+    assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 1
+
+
+def test_grade_eval_script_imports() -> None:
+    import importlib.util
+
+    path = Path(__file__).parents[1] / "scripts" / "grade_eval.py"
+    spec = importlib.util.spec_from_file_location("grade_eval", path)
+    assert spec and spec.loader
+    spec.loader.exec_module(importlib.util.module_from_spec(spec))

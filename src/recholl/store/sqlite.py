@@ -24,8 +24,23 @@ _MIGRATION = re.compile(r"^(\d{3})_\w+\.sql$")
 
 
 def data_dir() -> Path:
-    """`DATA_DIR` from env (default `./data`): the database, the notes checkout, exports."""
-    return Path(os.environ.get("DATA_DIR") or "data")
+    """`DATA_DIR` from env (default `./data`): the database, the notes checkout, exports.
+    Absolute, so error messages say which database (and budget) is meant."""
+    return Path(os.environ.get("DATA_DIR") or "data").absolute()
+
+
+def _statements(sql: str) -> Iterator[str]:
+    """Split a migration into statements (`executescript` would commit on its own)."""
+    current = ""
+    for line in sql.splitlines(keepends=True):
+        current += line
+        if sqlite3.complete_statement(current):
+            yield current
+            current = ""
+    if current.strip() and not all(
+        ln.strip().startswith("--") or not ln.strip() for ln in current.splitlines()
+    ):
+        raise RuntimeError(f"incomplete SQL statement in a migration: {current.strip()[:60]}")
 
 
 def migrations() -> list[tuple[int, str]]:
@@ -56,7 +71,7 @@ class SqliteStore:
         self._db.execute("PRAGMA busy_timeout = 5000")
         if str(path) != ":memory:":
             self._db.execute("PRAGMA journal_mode = WAL")
-        self.migrate()
+        self._migrate()
 
     @classmethod
     def open_default(cls) -> "SqliteStore":
@@ -68,21 +83,29 @@ class SqliteStore:
 
     @property
     def version(self) -> int:
-        return self._db.execute("PRAGMA user_version").fetchone()[0]
+        with self._lock:
+            return self._db.execute("PRAGMA user_version").fetchone()[0]
 
-    def migrate(self) -> None:
+    def _migrate(self) -> None:
+        """Apply each migration above `user_version` in one write transaction. The version
+        is re-read after the write lock is taken, so two processes starting together
+        don't apply the same migration twice."""
         with self._lock:
             for number, sql in migrations():
-                if number <= self.version:
-                    continue
-                # executescript commits first, so wrap the script in its own transaction.
-                script = f"BEGIN;\n{sql}\nPRAGMA user_version = {number};\nCOMMIT;"
+                self._db.execute("BEGIN IMMEDIATE")
                 try:
-                    self._db.executescript(script)
-                except sqlite3.Error:
-                    if self._db.in_transaction:
-                        self._db.execute("ROLLBACK")
+                    if self._db.execute("PRAGMA user_version").fetchone()[0] < number:
+                        for statement in _statements(sql):
+                            self._db.execute(statement)
+                        self._db.execute(f"PRAGMA user_version = {number}")
+                except BaseException:
+                    self._rollback()
                     raise
+                self._db.execute("COMMIT")
+
+    def _rollback(self) -> None:
+        if self._db.in_transaction:  # SQLite may already have rolled back (I/O error)
+            self._db.execute("ROLLBACK")
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -98,13 +121,18 @@ class SqliteStore:
             self._depth = 1
             try:
                 yield
-            except BaseException:
-                self._db.execute("ROLLBACK")
-                raise
-            else:
                 self._db.execute("COMMIT")
+            except BaseException:
+                self._rollback()  # also after a failed COMMIT, so no transaction stays open
+                raise
             finally:
                 self._depth = 0
+
+    def _outside_transaction(self) -> None:
+        """AI spending must commit on its own: inside a transaction a rollback would erase
+        a call that was paid for. Raise before the call (the guard reads `spent` first)."""
+        if self._depth:
+            raise RuntimeError("AI usage can't be read or written inside a store transaction")
 
     def _run(self, sql: str, args: tuple = ()) -> sqlite3.Cursor:
         with self._lock:
@@ -120,7 +148,10 @@ class SqliteStore:
         return [NoteRow(*r) for r in self._rows(f"SELECT {_NOTE} FROM note ORDER BY id")]
 
     def note_by_path(self, path: str) -> NoteRow | None:
-        rows = self._rows(f"SELECT {_NOTE} FROM note WHERE path = ?", (path,))
+        rows = self._rows(
+            f"SELECT {_NOTE} FROM note WHERE path = ? ORDER BY status = 'deleted', id DESC",
+            (path,),
+        )
         return NoteRow(*rows[0]) if rows else None
 
     def save_note(self, note: NoteRow) -> NoteRow:
@@ -142,12 +173,18 @@ class SqliteStore:
             return note
 
     def cards(self, note_id: int) -> list[CardRow]:
-        rows = self._rows(f"SELECT {_CARD} FROM card WHERE note_id = ? ORDER BY rowid", (note_id,))
+        rows = self._rows(
+            f"SELECT {_CARD} FROM card WHERE note_id = ? ORDER BY position, id", (note_id,)
+        )
         return [_card(r) for r in rows]
 
     def save_card(self, card: CardRow) -> None:
         self._run(
-            f"INSERT OR REPLACE INTO card ({_CARD}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO card ({_CARD}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id)"
+            " DO UPDATE SET (note_id, heading, text, content_hash, words, sections, position,"
+            " status) = (excluded.note_id, excluded.heading, excluded.text,"
+            " excluded.content_hash, excluded.words, excluded.sections, excluded.position,"
+            " excluded.status)",
             (
                 card.id,
                 card.note_id,
@@ -156,6 +193,7 @@ class SqliteStore:
                 card.content_hash,
                 card.words,
                 json.dumps(list(card.sections)),
+                card.position,
                 card.status,
             ),
         )
@@ -166,7 +204,10 @@ class SqliteStore:
 
     def save_review_state(self, state: ReviewState) -> None:
         self._run(
-            f"INSERT OR REPLACE INTO review_state ({_REVIEW}) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO review_state ({_REVIEW}) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT"
+            " (card_id) DO UPDATE SET (due, stability, difficulty, reps, lapses, last_review)"
+            " = (excluded.due, excluded.stability, excluded.difficulty, excluded.reps,"
+            " excluded.lapses, excluded.last_review)",
             (
                 state.card_id,
                 state.due,
@@ -183,11 +224,16 @@ class SqliteStore:
         return rows[0][0] if rows else None
 
     def set_sync_value(self, key: str, value: str) -> None:
-        self._run("INSERT OR REPLACE INTO sync_state (key, value) VALUES (?, ?)", (key, value))
+        self._run(
+            "INSERT INTO sync_state (key, value) VALUES (?, ?)"
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
 
     # --- AI usage (UsageStore) ---
 
     def add(self, row: UsageRow) -> None:
+        self._outside_transaction()
         self._run(
             "INSERT INTO ai_usage (date, purpose, model, tokens_in, tokens_out, cost)"
             " VALUES (?, ?, ?, ?, ?, ?)",
@@ -202,8 +248,14 @@ class SqliteStore:
         )
 
     def spent(self, month: str) -> Decimal:
+        self._outside_transaction()
         # Summed as Decimal in Python: SQLite's SUM would go through float.
-        rows = self._rows("SELECT cost FROM ai_usage WHERE date LIKE ?", (f"{month}-%",))
+        start = date.fromisoformat(f"{month}-01")
+        end = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+        rows = self._rows(
+            "SELECT cost FROM ai_usage WHERE date >= ? AND date < ?",
+            (start.isoformat(), end.isoformat()),
+        )
         return sum((Decimal(c) for (c,) in rows), Decimal(0))
 
     def usage_rows(self) -> list[UsageRow]:
@@ -219,20 +271,22 @@ class SqliteStore:
         return [Notice(*r) for r in rows]
 
     def add_notice(self, notice: Notice) -> bool:
+        self._outside_transaction()
         now = datetime.now(UTC).isoformat(timespec="seconds")
         cur = self._run(
-            "INSERT OR IGNORE INTO notice (kind, month, text, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO notice (kind, month, text, created_at) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT (kind, month) DO NOTHING",
             (notice.kind, notice.month, notice.text, now),
-        )
+        )  # ON CONFLICT DO NOTHING only skips the (kind, month) duplicate, not bad rows
         return cur.rowcount == 1
 
 
 _NOTE = "id, path, status, git_blob_hash, content_hash, last_commit, title, course"
-_CARD = "id, note_id, heading, text, content_hash, words, sections, status"
+_CARD = "id, note_id, heading, text, content_hash, words, sections, position, status"
 _REVIEW = "card_id, due, stability, difficulty, reps, lapses, last_review"
 
 
 def _card(row: tuple) -> CardRow:
-    cid, note_id, heading, text, content_hash, words, sections, status = row
+    cid, note_id, heading, text, content_hash, words, sections, position, status = row
     heading_t, sections_t = tuple(json.loads(heading)), tuple(json.loads(sections))
-    return CardRow(cid, note_id, heading_t, text, content_hash, words, sections_t, status)
+    return CardRow(cid, note_id, heading_t, text, content_hash, words, sections_t, position, status)

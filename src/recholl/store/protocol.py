@@ -30,6 +30,7 @@ class CardRow:
     content_hash: str
     words: int
     sections: tuple[str, ...]
+    position: int = 0  # order within the note
     status: CardStatus = "active"
 
 
@@ -46,11 +47,14 @@ class ReviewState:
 
 class Store(Protocol):
     def transaction(self) -> AbstractContextManager[None]:
-        """All writes inside commit together or not at all."""
+        """All writes inside commit together or not at all. Never `await` or call the AI
+        inside one: AI spending must commit on its own, so the usage methods refuse to run
+        inside a transaction."""
 
     def notes(self) -> list[NoteRow]: ...
 
-    def note_by_path(self, path: str) -> NoteRow | None: ...
+    def note_by_path(self, path: str) -> NoteRow | None:
+        """The live (not deleted) note at `path`, else the most recent deleted one."""
 
     def save_note(self, note: NoteRow) -> NoteRow:
         """Insert (id None) or update by id; returns the row with its id."""

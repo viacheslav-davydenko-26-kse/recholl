@@ -170,4 +170,9 @@ Each entry gives the decision, the options considered, why, and who decided. New
 5. **One `SqliteStore` implements both protocols** (`Store` and M3's `UsageStore`). It shares one connection between threads behind a lock (the AI guard runs in worker threads). WAL mode, foreign keys on.
 6. **Money stays `Decimal`:** `ai_usage.cost` is TEXT and `spent()` sums in Python, because SQLite's `SUM` goes through float.
 7. **`MemoryUsageStore` is gone.** Tests use `SqliteStore(":memory:")` or a temp file; `tests/conftest.py` gives every test its own `DATA_DIR`.
-8. **`DATA_DIR`** (default `./data`) holds `recholl.sqlite3`; `recholl grade` writes its spending there.
+8. **`DATA_DIR`** (default `./data`, made absolute) holds `recholl.sqlite3`; `recholl grade` writes its spending there. The image sets `DATA_DIR=/data` (owned by uid 10001) and compose mounts the named volume `recholl-data` there, so spending survives a rebuild.
+9. **Reviewer fixes (M4a-1):**
+   - AI usage (`add`, `spent`, `add_notice`) refuses to run inside a store transaction. A rollback would otherwise erase a call that was paid for, and `spent` raises before the call is made. Rule: never call the AI or `await` inside `transaction()`.
+   - A deleted note keeps its path. Live paths are unique through a partial index (`WHERE status != 'deleted'`), so a new or renamed note can take a deleted note's path.
+   - Cards have a `position`, and writes are UPSERTs, not `INSERT OR REPLACE`, so a re-save keeps both the order and the row.
+   - Migrations take the write lock (`BEGIN IMMEDIATE`) and re-read `user_version` inside it, so two processes opening a new database don't both migrate. A failed migration rolls back completely.

@@ -10,3 +10,10 @@ services:
       # Localhost only: put a tunnel or reverse proxy in front to expose the web page.
       - "127.0.0.1:${RECHOLL_PORT:-8000}:8000"
     mem_limit: 512m
+    environment:
+      DATA_DIR: /data  # wins over DATA_DIR in .env, which is for running on the host
+    volumes:
+      - recholl-data:/data  # the database: AI spending and progress survive rebuilds
+
+volumes:
+  recholl-data:

@@ -14,8 +14,8 @@ from pathlib import Path
 from recholl.ai.adapter import AiError
 from recholl.ai.config import AiConfig
 from recholl.ai.factory import build_adapter
-from recholl.ai.usage import MemoryUsageStore
 from recholl.grading import GradingInput, bucket, grade
+from recholl.store.sqlite import SqliteStore
 
 DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "grading"
 PER_MONTH = 60
@@ -30,7 +30,7 @@ def main() -> int:
         print(f"owner grades missing or not 0/0.5/1: {', '.join(missing)}", file=sys.stderr)
         return 2
     config = AiConfig.from_env()
-    store = MemoryUsageStore()
+    store = SqliteStore.open_default()  # eval spending counts against the real month
     adapter = build_adapter(config, store)
     rows, agree = [], 0
     try:

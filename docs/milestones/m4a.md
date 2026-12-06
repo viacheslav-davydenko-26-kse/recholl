@@ -36,6 +36,8 @@ What you should see: each grading is a row in `data/recholl.sqlite3`. The monthl
 | `src/recholl/cli.py` | `recholl grade` saves spending in SQLite |
 | `tests/test_store.py`, `tests/conftest.py` | store tests; every test gets its own `DATA_DIR` |
 | `tests/test_ai_*.py`, `tests/test_grading.py` | run the guard on the SQLite store; spending kept between CLI runs |
+| `Dockerfile`, `compose.yaml` | `DATA_DIR=/data` on the named volume `recholl-data`, so the database survives a rebuild |
+| `scripts/grade_eval.py` | uses the SQLite store, so eval spending counts against the month |
 | `.env.example`, `docs/*` | `DATA_DIR`; decisions; status |
 
 ## 4. Decisions made without you
@@ -59,6 +61,9 @@ M4a-1 scope (not Accept items, from the brief):
 | Spending survives a restart | the sum is exact after close and reopen; the notice is stored once per month across reopen | `tests/test_store.py::test_spending_and_the_monthly_notice_survive_a_restart` |
 | `recholl grade` keeps spending between runs | 2 runs → 2 rows, $0.000170 | `tests/test_grading.py::test_cli_grade_spending_is_kept_between_runs` |
 | Memory of the store | 5.6 MB traced peak (import + open + migrate) | `tracemalloc` one-liner, 2026-12-06 |
+| Spending survives a container restart | 0.01 written in one `compose run` → 0.01 read in the next; image 214 MB (was 210 MB) | `docker compose -p m4a1check run --rm recholl python -c …`, then `down -v` |
 
 ## 6. Not done / known risks
 - M4a-2 work: everything about git and sync (see the plan above).
+- Never call the AI inside a store transaction: the usage methods raise there on purpose, so spending is never rolled back.
+- Running `recholl grade` on the host from different folders without `DATA_DIR` set uses a different `./data` each time, so each one gets its own budget. Set `DATA_DIR` in `.env` to an absolute path to avoid it.
