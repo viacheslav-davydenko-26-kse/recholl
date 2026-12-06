@@ -98,7 +98,7 @@ Each one is also in `docs/decisions.md` (2026-12-06, M4a storage and M4a sync).
 | 2. A delete keeps history; a restore brings it back | `status=deleted`, ReviewState kept (`reps=5`); after re-adding: same note id, same card ID, `reps=5` | `test_accept2_delete_keeps_history_and_restore_brings_it_back` |
 | 3. The wrapper refuses push/commit/reset; grep in check.sh | refused (`not allowed`); `scripts/check.sh` exits 1 when a `src/` file outside `sync/git.py` imports `subprocess` (checked with a throwaway file); the pattern also catches `asyncio.create_subprocess_*`, `os.posix_spawn` and `pty.spawn` | `tests/test_git.py::test_wrapper_refuses`, check.sh step "only sync/git.py runs subprocesses" |
 | 4. An ignored path → 0 cards, 0 questions | a note and its questions file added under `private/` (in `.recholl-ignore`): 0 more cards, 0 more questions, no note row, and its questions file is not read (0 problems) | `test_accept4_an_ignored_path_imports_no_cards_or_questions` |
-| 5. The 20-file vault syncs in < 10 s | **0.12 s** clone + sync: 20 notes, 60 cards, 100 questions, 0 problems. The vault is the 4 fixture notes copied into 5 folders with their M2 questions re-keyed (your choice). | `pytest -s tests/test_sync.py -k accept5` |
+| 5. The 20-file vault syncs in < 10 s | **0.14 s** clone + sync (0.12–0.14 s across runs): 20 notes, 60 cards, 100 questions, 0 problems. The vault is the 4 fixture notes copied into 5 folders with their M2 questions re-keyed (your choice). | `pytest -s tests/test_sync.py -k accept5` |
 
 M4a-2 extra evidence:
 | Item | Measured value | How measured |
