@@ -28,6 +28,7 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 - The first contact records GitHub's host key in `$DATA_DIR/known_hosts`; a changed host key later is refused.
 
 ## Gotchas
+- **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
 - **A local test repo owned by another user is refused** by git (`detected dubious ownership`), e.g. a host folder mounted into the container (uid 10001). Real remotes (ssh/https) aren't affected; for a local check, copy the repo into the volume and `chown` it to 10001.
 - **Tests must not write `./data/`.** `tests/conftest.py` points `DATA_DIR` at a temp folder for every test (autouse). A CLI test once created `data/recholl.sqlite3` in the checkout before that fixture existed.
 - **`main` is protected** (ruleset `protect main`): no direct pushes, force-pushes or deletion; merge only through a PR whose `check` and `docker-build` CI jobs pass. If a CI job is renamed, update the ruleset in the same PR, or every PR waits for a check that no longer exists.
