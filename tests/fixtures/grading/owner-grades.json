@@ -1,12 +1,12 @@
 {
-  "vcs-decentralized": null,
-  "list-slice": null,
-  "list-shallow-copy": null,
-  "list-sort-vs-sorted": null,
-  "eng-stakeholder": null,
-  "list-append-extend": null,
-  "vcs-branches": null,
-  "vcs-snapshot-vs-diff": null,
-  "eng-asynchronous": null,
-  "eng-silo": null
+  "vcs-decentralized": 1,
+  "list-slice": 0.5,
+  "list-shallow-copy": 0,
+  "list-sort-vs-sorted": 1,
+  "eng-stakeholder": 1,
+  "list-append-extend": 1,
+  "vcs-branches": 0,
+  "vcs-snapshot-vs-diff": 0.5,
+  "eng-asynchronous": 0,
+  "eng-silo": 0.5
 }
