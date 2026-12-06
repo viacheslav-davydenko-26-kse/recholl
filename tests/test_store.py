@@ -155,12 +155,15 @@ def test_two_processes_opening_a_new_database_together(tmp_path: Path) -> None:
         except BaseException as exc:  # noqa: BLE001 - collected for the assert
             errors.append(exc)
 
-    workers = [threading.Thread(target=open_it) for _ in range(4)]
-    for w in workers:
-        w.start()
-    for w in workers:
-        w.join()
-    assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 1
+    for _ in range(20):  # was flaky ("database is locked" while switching to WAL)
+        for f in tmp_path.glob(DB_FILE + "*"):
+            f.unlink()
+        workers = [threading.Thread(target=open_it) for _ in range(4)]
+        for w in workers:
+            w.start()
+        for w in workers:
+            w.join()
+        assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 1
 
 
 def test_grade_eval_script_imports() -> None:

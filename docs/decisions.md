@@ -190,3 +190,11 @@ Each entry gives the decision, the options considered, why, and who decided. New
 10. **No key, no ssh:** an ssh URL without `NOTES_DEPLOY_KEY_PATH` is refused, so sync never uses the user's own (writable) keys. A missing or empty key file is refused by name.
 11. **An unreadable note** (not UTF-8) keeps no active cards; `read_note` prints a warning. Its progress stays.
 12. **`deleted=` in the report** counts deleted paths that no live note uses, not every historical row.
+
+## 2026-12-06: M4a-3 question import (Claude, cheap to change)
+1. **One rule set:** sync checks each question with `format.validate.question_problems`, the function `recholl validate` uses. Sync also reports duplicates and a wrong `note_path` as `validate` does (the file's place decides the note). Problems name `questions[i]` and list every reason, not only the first.
+2. **Statuses:** `active`; `stale` (a card's `content_hash` differs from the question's `card_hashes`; kept for M4b to skip); `retired` (gone from its file, its file is broken, or its note is deleted or ignored). Rows are never deleted, so answers (M5) can keep pointing at them. A restored note's questions come back.
+3. **An invalid question** (wrong card, language mismatch, bad JSON or schema) isn't imported; sync lists it as a problem and still succeeds. A broken file retires that note's questions until it's fixed.
+4. **Ignored notes:** their questions files are never read. A note that becomes ignored has its stored questions' text wiped (prompt, options, answer, explanation, rubric) and retired. On every sync, any non-active note whose path the current rules exclude is wiped too (cards, questions, title), so a note deleted earlier whose path becomes ignored doesn't keep its text (reviewer finding).
+5. **A question ID that turns up under another note moves to it** (the UPSERT updates `note_id`). This can only happen after renames, because card IDs come from the path. Revisit in M5 if answers need the old note.
+6. **Questions files are not read through a symlink that leaves the notes repo**, as `write_cards` refuses to write through one.

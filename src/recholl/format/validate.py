@@ -12,13 +12,20 @@ from pydantic import ValidationError
 
 from recholl.format import layout
 from recholl.format.lang import note_language, prompt_language
-from recholl.format.models import FORMAT_VERSION, QuestionsFile, question_id
+from recholl.format.models import (
+    FORMAT_VERSION,
+    ChoiceQuestion,
+    OpenQuestion,
+    QuestionsFile,
+    question_id,
+)
 from recholl.notes.cards import cards_for_dir
 from recholl.notes.ignore import is_excluded
 from recholl.notes.model import Card
 from recholl.sync import git
 
 STALE_SNAPSHOT = "stale cards snapshot; run `recholl cards . --write`"
+STALE = "stale: "
 _BAD = object()
 
 
@@ -89,6 +96,34 @@ def _schema_problems(rel: str, exc: ValidationError) -> list[Problem]:
     return out
 
 
+def question_problems(
+    q: ChoiceQuestion | OpenQuestion,
+    current: dict[str, Card],
+    lang: str | None,
+    merged_into: dict[str, str],
+    card_note: dict[str, str],
+) -> list[str]:
+    """What is wrong with one question against its note's current cards. Messages starting
+    with STALE mean only that a card changed since it was written. Shared by `validate`
+    and the server's sync, so both apply the same rules."""
+    msgs = []
+    for cid in q.card_ids:
+        if cid not in current:
+            if cid in merged_into:
+                msgs.append(f"card {cid} was merged into {merged_into[cid]}; regenerate")
+            elif cid in card_note:
+                msgs.append(f"card {cid} is in {card_note[cid]}, not in this note")
+            else:
+                msgs.append(f"card {cid} no longer exists")
+        elif q.card_hashes[cid] != current[cid].content_hash:
+            msgs.append(f"{STALE}card {cid} changed since this question was written; regenerate")
+    if lang and q.language != lang:
+        msgs.append(f"language is {q.language!r} but the note is {lang!r}")
+    if (reads := prompt_language(q.prompt, q.language)) is not None:
+        msgs.append(f"prompt reads as {reads!r} but language is {q.language!r}")
+    return msgs
+
+
 def validate_repo(root: Path) -> Report:
     """Every problem in `.recholl/`, and the cards that still need a question. Read-only."""
     root = Path(root).absolute()
@@ -149,25 +184,8 @@ def validate_repo(root: Path) -> Report:
             rep.problems.append(Problem(rel, "", msg))
             continue
         current = {c.id: c for c in notes.get(note, [])}
-        lang = langs.get(note)
         for i, q in enumerate(qf.questions):
-            msgs = []
-            for cid in q.card_ids:
-                if cid not in current:
-                    if cid in merged_into:
-                        msgs.append(f"card {cid} was merged into {merged_into[cid]}; regenerate")
-                    elif cid in card_note:
-                        msgs.append(f"card {cid} is in {card_note[cid]}, not in this note")
-                    else:
-                        msgs.append(f"card {cid} no longer exists")
-                elif q.card_hashes[cid] != current[cid].content_hash:
-                    msgs.append(
-                        f"stale: card {cid} changed since this question was written; regenerate"
-                    )
-            if lang and q.language != lang:
-                msgs.append(f"language is {q.language!r} but the note is {lang!r}")
-            if (reads := prompt_language(q.prompt, q.language)) is not None:
-                msgs.append(f"prompt reads as {reads!r} but language is {q.language!r}")
+            msgs = question_problems(q, current, langs.get(note), merged_into, card_note)
             qid = question_id(q)
             if qid in seen:
                 msgs.append(f"duplicate of {seen[qid]} (same cards, type and prompt)")

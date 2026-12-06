@@ -4,25 +4,33 @@
 2. git renames since the last synced commit → move the note row (its id is the identity)
 3. scan the checkout with the ignore rules: active, ignored, deleted
 4. cards of each active note, carrying ReviewState to new card IDs (renames, merges, splits)
-(M4a-3 adds the import of `.recholl/questions/` and stale questions.)
+5. import `.recholl/questions/` of active notes with the `validate` rules; mark stale ones;
+   retire ones no longer in their file or whose note is gone
 
 All store writes happen in one transaction. Nothing here writes to the notes checkout
 except git's own clone/pull. Ignored notes are never read: their stored text is blanked.
 """
 
 import hashlib
+import json
 import os
 import sys
 import time
 import unicodedata
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from pydantic import ValidationError
+
+from recholl.format import layout
+from recholl.format.lang import note_language
+from recholl.format.models import ChoiceQuestion, OpenQuestion, QuestionsFile, question_id
+from recholl.format.validate import STALE, question_problems
 from recholl.notes.cards import read_note, split_cards
-from recholl.notes.ignore import iter_notes
+from recholl.notes.ignore import is_excluded, iter_notes
 from recholl.notes.model import Card
 from recholl.notes.parse import parse_note
-from recholl.store.protocol import CardRow, NoteRow, ReviewState, Store
+from recholl.store.protocol import CardRow, NoteRow, QuestionRow, ReviewState, Store
 from recholl.store.sqlite import data_dir
 from recholl.sync import git
 
@@ -55,12 +63,16 @@ class SyncReport:
     deleted: int = 0
     renamed: int = 0
     cards: int = 0
+    questions: int = 0  # imported this sync (fresh + stale)
+    stale: int = 0
     seconds: float = 0.0
+    problems: list[str] = field(default_factory=list)  # questions that were not imported
 
     def summary(self) -> str:
         return (
             f"commit={self.commit[:12]} notes: active={self.active} ignored={self.ignored} "
             f"deleted={self.deleted} renamed={self.renamed} cards={self.cards} "
+            f"questions={self.questions} stale={self.stale} problems={len(self.problems)} "
             f"time={self.seconds:.2f}s"
         )
 
@@ -106,12 +118,13 @@ def sync(store: Store, root: Path) -> SyncReport:
     with store.transaction():
         before = _snapshot(store)
         moved_from = _apply_renames(store, moves, rep)
-        notes = _mark_notes(store, on_disk, ignored, blobs, rep)
+        notes = _mark_notes(store, root, on_disk, ignored, blobs, rep)
         all_cards: dict[int, list[Card]] = {}
         for note in notes:
             if note.status == "active":
                 path = on_disk[note.path]
                 all_cards[note.id] = _sync_cards(store, note, path, moved_from, before)
+        _sync_questions(store, root, notes, all_cards, rep)
         store.set_sync_value(LAST_COMMIT, rep.commit)
     rep.cards = sum(map(len, all_cards.values()))
     rep.seconds = time.perf_counter() - start
@@ -138,6 +151,7 @@ def _live(store: Store, path: str) -> NoteRow | None:
 
 def _mark_notes(
     store: Store,
+    root: Path,
     on_disk: dict[str, Path],
     ignored: set[str],
     blobs: dict[str, str],
@@ -157,6 +171,11 @@ def _mark_notes(
     for note in store.notes():
         if note.status != "deleted" and note.path not in seen:
             _retire(store, note)
+    for note in store.notes():  # e.g. deleted earlier and its path ignored now: wipe it too
+        if note.status != "active" and is_excluded(root, note.path):
+            if note.title is not None or note.course is not None or _has_text(store, note):
+                _blank(store, note)
+                store.save_note(replace(note, title=None, course=None))
     live = {n.path for n in store.notes() if n.status != "deleted"}
     for note in store.notes():
         if note.status != "deleted":
@@ -169,14 +188,25 @@ def _retire(store: Store, note: NoteRow) -> None:
     """Deleted: its cards go away, their ReviewState stays (a restore brings it back)."""
     for card in store.cards(note.id):
         store.save_card(replace(card, status="gone"))
+    for q in store.questions(note.id):  # imported again if the note comes back
+        if q.status != "retired":
+            store.save_question(replace(q, status="retired"))
     store.save_note(replace(note, status="deleted"))
 
 
+def _has_text(store: Store, note: NoteRow) -> bool:
+    return any(c.text for c in store.cards(note.id)) or any(
+        q.prompt for q in store.questions(note.id)
+    )
+
+
 def _blank(store: Store, note: NoteRow) -> None:
-    """An ignored note's text must not stay in the store: keep only IDs and progress.
-    (M4a-3 blanks its imported questions the same way.)"""
+    """An ignored note's text must not stay in the store: keep only IDs and progress."""
     for card in store.cards(note.id):
         store.save_card(replace(card, text="", heading=(), status="gone"))
+    blank = dict(prompt="", options=None, correct="", explanation="", rubric=None)
+    for q in store.questions(note.id):
+        store.save_question(replace(q, **blank, status="retired"))
 
 
 Snapshot = dict[int, list[tuple[CardRow, ReviewState | None]]]
@@ -240,6 +270,89 @@ def _carry_progress(
                 return
     if renamed and store.review_state(card_id) is not None:
         store.save_review_state(ReviewState(card_id))  # start new, not with a stranger's
+
+
+def _sync_questions(
+    store: Store,
+    root: Path,
+    notes: list[NoteRow],
+    all_cards: dict[int, list[Card]],
+    rep: SyncReport,
+) -> None:
+    every = [c for cs in all_cards.values() for c in cs]
+    merged_into = {s: c.id for c in every for s in c.sections[1:]}
+    card_note = {c.id: c.note_path for c in every}
+    for note in notes:
+        if note.status != "active":
+            continue
+        cards = {c.id: c for c in all_cards[note.id]}
+        lang = note_language(c.text for c in cards.values()) if cards else None
+        rel = layout.data_path(layout.QUESTIONS, note.path)
+        kept: set[str] = set()
+        for i, q in enumerate(_read_questions(root, rel, note.path, rep)):
+            msgs = question_problems(q, cards, lang, merged_into, card_note)
+            qid = question_id(q)
+            if qid in kept:
+                msgs.append("duplicate (same cards, type and prompt)")
+            if bad := [m for m in msgs if not m.startswith(STALE)]:
+                rep.problems += [f"{rel}: questions[{i}]: {m}" for m in bad]
+                continue
+            kept.add(qid)
+            status = "stale" if msgs else "active"
+            rep.questions += 1
+            rep.stale += status == "stale"
+            store.save_question(_question_row(qid, note.id, q, status))
+        for old in store.questions(note.id):
+            if old.id not in kept and old.status != "retired":
+                store.save_question(replace(old, status="retired"))
+
+
+def _read_questions(
+    root: Path, rel: str, note_path: str, rep: SyncReport
+) -> list[ChoiceQuestion | OpenQuestion]:
+    path = root / rel
+    if not path.is_file():
+        return []
+    if not path.resolve().is_relative_to(root.resolve()):
+        rep.problems.append(f"{rel}: symlink out of the notes repo; not read")
+        return []
+    try:
+        qf = QuestionsFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
+    except (ValueError, OSError, ValidationError) as exc:  # JSONDecodeError is a ValueError
+        rep.problems.append(f"{rel}: can't import: {str(exc).splitlines()[0]}")
+        return []
+    if qf.note_path != note_path:  # as in `validate`: reported, the file's place decides
+        rep.problems.append(
+            f"{rel}: note_path is {qf.note_path!r} but this file is for {note_path!r}"
+        )
+    return list(qf.questions)
+
+
+def _question_row(
+    qid: str, note_id: int, q: ChoiceQuestion | OpenQuestion, status: str
+) -> QuestionRow:
+    options = json.dumps(q.options, ensure_ascii=False) if q.type == "choice" else None
+    rubric = (
+        json.dumps([r.model_dump() for r in q.rubric], ensure_ascii=False)
+        if q.type == "open"
+        else None
+    )
+    return QuestionRow(
+        qid,
+        note_id,
+        tuple(q.card_ids),
+        q.type,
+        q.prompt,
+        options,
+        q.correct,
+        q.explanation,
+        rubric,
+        q.language,
+        q.generated_by,
+        q.source_commit,
+        json.dumps(q.card_hashes, sort_keys=True),
+        status,
+    )
 
 
 def _is_ssh(url: str) -> bool:

@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -17,7 +18,7 @@ from importlib import resources
 from pathlib import Path
 
 from recholl.ai.usage import Notice, UsageRow
-from recholl.store.protocol import CardRow, NoteRow, ReviewState
+from recholl.store.protocol import CardRow, NoteRow, QuestionRow, ReviewState
 
 DB_FILE = "recholl.sqlite3"
 _MIGRATION = re.compile(r"^(\d{3})_\w+\.sql$")
@@ -70,8 +71,22 @@ class SqliteStore:
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.execute("PRAGMA busy_timeout = 5000")
         if str(path) != ":memory:":
-            self._db.execute("PRAGMA journal_mode = WAL")
+            self._set_wal()
         self._migrate()
+
+    def _set_wal(self) -> None:
+        """Switching to WAL needs a moment alone with the file, and SQLite doesn't wait for
+        it (busy_timeout doesn't apply). Two processes opening a new database together (the
+        server and `recholl sync`) would get "database is locked": retry for up to 5 s."""
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                self._db.execute("PRAGMA journal_mode = WAL")
+                return
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc) or time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
 
     @classmethod
     def open_default(cls) -> "SqliteStore":
@@ -198,6 +213,24 @@ class SqliteStore:
             ),
         )
 
+    def questions(self, note_id: int) -> list[QuestionRow]:
+        rows = self._rows(
+            f"SELECT {_QUESTION} FROM question WHERE note_id = ? ORDER BY rowid", (note_id,)
+        )
+        return [QuestionRow(r[0], r[1], tuple(json.loads(r[2])), *r[3:]) for r in rows]
+
+    def save_question(self, question: QuestionRow) -> None:
+        q = question
+        values = (q.id, q.note_id, json.dumps(list(q.card_ids)), q.type, q.prompt, q.options)
+        values += (q.correct, q.explanation, q.rubric, q.language, q.generated_by)
+        values += (q.source_commit, q.card_hashes, q.status)
+        updates = ", ".join(f"{c} = excluded.{c}" for c in _QUESTION.split(", ")[1:])
+        self._run(
+            f"INSERT INTO question ({_QUESTION}) VALUES ({', '.join('?' * len(values))})"
+            f" ON CONFLICT (id) DO UPDATE SET {updates}",
+            values,
+        )
+
     def review_state(self, card_id: str) -> ReviewState | None:
         rows = self._rows(f"SELECT {_REVIEW} FROM review_state WHERE card_id = ?", (card_id,))
         return ReviewState(*rows[0]) if rows else None
@@ -283,6 +316,10 @@ class SqliteStore:
 
 _NOTE = "id, path, status, git_blob_hash, content_hash, last_commit, title, course"
 _CARD = "id, note_id, heading, text, content_hash, words, sections, position, status"
+_QUESTION = (
+    "id, note_id, card_ids, type, prompt, options, correct, explanation, rubric, language,"
+    " generated_by, source_commit, card_hashes, status"
+)
 _REVIEW = "card_id, due, stability, difficulty, reps, lapses, last_review"
 
 
