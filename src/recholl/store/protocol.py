@@ -7,6 +7,7 @@ from typing import Literal, Protocol
 
 NoteStatus = Literal["active", "ignored", "deleted"]
 CardStatus = Literal["active", "gone"]
+QuestionStatus = Literal["active", "stale", "retired"]
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,26 @@ class CardRow:
     sections: tuple[str, ...]
     position: int = 0  # order within the note
     status: CardStatus = "active"
+
+
+@dataclass(frozen=True)
+class QuestionRow:
+    """A `.recholl/` question as imported. Lists and maps are JSON text, as in the file."""
+
+    id: str
+    note_id: int
+    card_ids: tuple[str, ...]
+    type: Literal["choice", "open"]
+    prompt: str
+    options: str | None  # JSON list (choice)
+    correct: str
+    explanation: str
+    rubric: str | None  # JSON list (open)
+    language: str
+    generated_by: str
+    source_commit: str
+    card_hashes: str  # JSON map
+    status: QuestionStatus
 
 
 @dataclass(frozen=True)
@@ -62,6 +83,10 @@ class Store(Protocol):
     def cards(self, note_id: int) -> list[CardRow]: ...
 
     def save_card(self, card: CardRow) -> None: ...
+
+    def questions(self, note_id: int) -> list[QuestionRow]: ...
+
+    def save_question(self, question: QuestionRow) -> None: ...
 
     def review_state(self, card_id: str) -> ReviewState | None: ...
 

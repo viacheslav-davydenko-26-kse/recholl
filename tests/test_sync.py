@@ -1,5 +1,6 @@
 """M4a sync: a temp upstream repo, cloned by the server the way it clones the notes repo."""
 
+import json
 import shutil
 import time
 from pathlib import Path
@@ -8,12 +9,16 @@ import pytest
 from gitrepo import commit_all, git, init
 
 from recholl.cli import main
+from recholl.format import layout
+from recholl.notes.cards import split_cards
+from recholl.notes.parse import parse_note
 from recholl.store.protocol import ReviewState
 from recholl.store.sqlite import SqliteStore
 from recholl.sync import git as wrapper
 from recholl.sync.run import SyncConfig, fetch, sync
 
 FIXTURES = Path(__file__).parent / "fixtures" / "notes"
+QUESTIONS = Path(__file__).parent / "data" / "m2" / "good" / ".recholl" / "questions"
 NOTE = "CS201-Programing_Basics/Списки.md"
 
 
@@ -230,19 +235,57 @@ def test_split_part_gets_a_copy(vault: Vault) -> None:
     assert vault.store.review_state(a.id).reps == vault.store.review_state(b.id).reps == 4
 
 
-def test_accept4_an_ignored_path_imports_no_cards(vault: Vault) -> None:
+def questions_for(path: str, source: str) -> str:
+    """The M2 questions of note `source`, re-keyed to the card IDs it gets at `path`."""
+    text = (FIXTURES / source).read_text(encoding="utf-8")
+    old = split_cards(parse_note(text), source)
+    new = split_cards(parse_note(text), path)
+    ids = {o.id: n.id for o, n in zip(old, new, strict=True)}
+    data = json.loads((QUESTIONS / source).with_suffix(".json").read_text(encoding="utf-8"))
+    data["note_path"] = path
+    for q in data["questions"]:
+        q["card_ids"] = [ids[c] for c in q["card_ids"]]
+        q["card_hashes"] = {ids[c]: h for c, h in q["card_hashes"].items()}
+    return json.dumps(data, ensure_ascii=False)
+
+
+def test_accept4_an_ignored_path_imports_no_cards_or_questions(vault: Vault) -> None:
     vault.write(".recholl-ignore", "private/\n")
-    before = vault.sync("ignore rules").cards
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), questions_for(NOTE, NOTE))
+    first = vault.sync("ignore rules")
+    assert first.questions > 0 and first.problems == []
     secret = "private/Списки.md"
     vault.write(secret, (FIXTURES / NOTE).read_text(encoding="utf-8"))
+    vault.write(layout.data_path(layout.QUESTIONS, secret), questions_for(secret, NOTE))
     rep = vault.sync("add a private note")
-    assert rep.cards == before  # 0 cards imported (questions: M4a-3)
+    assert (rep.cards - first.cards, rep.questions - first.questions) == (0, 0)  # 0 imported
     assert vault.store.note_by_path(secret) is None  # not even its path is stored
-    assert vault.cards(secret) == []
+    assert rep.problems == []  # its questions file is not read at all
+    private_ids = {
+        c.id for c in split_cards(parse_note(FIXTURES.joinpath(NOTE).read_text()), secret)
+    }
+    stored = [q for n in vault.store.notes() for q in vault.store.questions(n.id)]
+    assert stored and not any(private_ids & set(q.card_ids) for q in stored)
+
+
+def test_a_deleted_note_whose_path_becomes_ignored_is_wiped(vault: Vault) -> None:
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), questions_for(NOTE, NOTE))
+    vault.sync()
+    note_id = vault.store.note_by_path(NOTE).id
+    text = (vault.up / NOTE).read_text(encoding="utf-8")
+    git(vault.up, "rm", "-q", NOTE)
+    vault.sync("delete")
+    vault.write(".recholl-ignore", "CS201-Programing_Basics/\n")
+    vault.write(NOTE, text)  # back, but now under an ignored folder
+    vault.sync("re-add as ignored")
+    assert all(c.text == "" for c in vault.store.cards(note_id))
+    assert all(q.prompt == "" and q.status == "retired" for q in vault.store.questions(note_id))
+    assert [n.title for n in vault.store.notes() if n.id == note_id] == [None]
 
 
 def test_a_note_that_becomes_ignored_loses_its_text(vault: Vault) -> None:
-    vault.sync()
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), questions_for(NOTE, NOTE))
+    assert vault.sync().questions > 0
     card = vault.cards(NOTE)[0]
     vault.seed(card.id, reps=2)
     vault.write(".recholl-ignore", "CS201-Programing_Basics/\n")
@@ -250,7 +293,71 @@ def test_a_note_that_becomes_ignored_loses_its_text(vault: Vault) -> None:
     note = vault.store.note_by_path(NOTE)
     assert note.status == "ignored" and rep.ignored == 1 and note.title is None
     assert all(c.text == "" and c.status == "gone" for c in vault.store.cards(note.id))
+    qs = vault.store.questions(note.id)
+    assert qs and all(q.prompt == q.correct == q.explanation == "" for q in qs)
+    assert all(q.status == "retired" and q.options is None for q in qs)
     assert vault.store.review_state(card.id).reps == 2  # progress kept
+
+
+def test_an_edited_card_makes_its_questions_stale(vault: Vault) -> None:
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), questions_for(NOTE, NOTE))
+    first = vault.sync()
+    text = (vault.up / NOTE).read_text(encoding="utf-8")
+    heading_end = text.index("\n", text.index("\n#") + 1)
+    vault.write(NOTE, text[:heading_end] + "\n\nДоданий рядок.\n" + text[heading_end:])
+    rep = vault.sync("edit")
+    assert rep.stale > 0 and rep.questions == first.questions
+    statuses = {q.status for q in vault.store.questions(vault.store.note_by_path(NOTE).id)}
+    assert statuses == {"active", "stale"}
+
+
+def test_questions_follow_their_file_and_their_note(vault: Vault) -> None:
+    qfile = layout.data_path(layout.QUESTIONS, NOTE)
+    data = json.loads(questions_for(NOTE, NOTE))
+    vault.write(qfile, json.dumps(data, ensure_ascii=False))
+    total = vault.sync().questions
+    note_id = vault.store.note_by_path(NOTE).id
+
+    data["questions"] = data["questions"][1:]  # the agent dropped one
+    vault.write(qfile, json.dumps(data, ensure_ascii=False))
+    assert vault.sync("drop one").questions == total - 1
+    assert [q.status for q in vault.store.questions(note_id)].count("retired") == 1
+
+    git(vault.up, "rm", "-q", NOTE)
+    vault.sync("delete the note")
+    assert {q.status for q in vault.store.questions(note_id)} == {"retired"}
+    vault.write(NOTE, (FIXTURES / NOTE).read_text(encoding="utf-8"))
+    assert vault.sync("restore").questions == total - 1
+    assert [q.status for q in vault.store.questions(note_id)].count("active") == total - 1
+
+
+def test_a_rejected_question_reports_its_real_reason_and_duplicates_count_once(
+    vault: Vault,
+) -> None:
+    data = json.loads(questions_for(NOTE, NOTE))
+    first = data["questions"][0]
+    first["card_ids"].append("c_" + "0" * 16)  # unknown card
+    first["card_hashes"]["c_" + "0" * 16] = "0" * 64
+    first["card_hashes"][first["card_ids"][0]] = "f" * 64  # and a stale one
+    data["questions"].append(data["questions"][1])  # a duplicate
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), json.dumps(data, ensure_ascii=False))
+    rep = vault.sync()
+    assert any("questions[0]: card c_0000000000000000 no longer exists" in p for p in rep.problems)
+    assert not any("questions[0]: stale" in p for p in rep.problems)
+    assert any("duplicate" in p for p in rep.problems)
+    assert rep.questions == len(data["questions"]) - 2
+
+
+def test_bad_questions_are_reported_not_imported(vault: Vault) -> None:
+    data = json.loads(questions_for(NOTE, NOTE))
+    data["questions"][0]["language"] = "en"  # the note is uk
+    vault.write(layout.data_path(layout.QUESTIONS, NOTE), json.dumps(data, ensure_ascii=False))
+    vault.write(layout.data_path(layout.QUESTIONS, "other.md"), "{not json")
+    rep = vault.sync()
+    assert rep.questions == len(data["questions"]) - 1
+    assert all("questions[0]" in p or "other.json" in p for p in rep.problems)
+    assert any("questions[0]: language" in p for p in rep.problems)
+    assert any("other.json: can't import" in p for p in rep.problems)
 
 
 def test_a_failed_pull_leaves_the_store_unchanged(vault: Vault) -> None:
@@ -285,13 +392,15 @@ def test_accept5_twenty_note_vault_syncs_in_under_10s(tmp_path: Path) -> None:
         for src in sources:
             path = f"copy{i}/{src}"
             v.write(path, (FIXTURES / src).read_text(encoding="utf-8"))
+            if (QUESTIONS / src).with_suffix(".json").is_file():
+                v.write(layout.data_path(layout.QUESTIONS, path), questions_for(path, src))
     commit_all(v.up, "vault")
     start = time.perf_counter()
     fetch(v.cfg)
     rep = sync(v.store, v.cfg.notes_dir)
     elapsed = time.perf_counter() - start
     print(f"\nACCEPT5 20-note vault: clone + sync {elapsed:.2f}s; {rep.summary()}")
-    assert rep.active == 20 and rep.cards == 60
+    assert rep.active == 20 and rep.cards == 60 and rep.questions == 100 and rep.problems == []
     assert elapsed < 10
 
 

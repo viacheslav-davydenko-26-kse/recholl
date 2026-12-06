@@ -62,6 +62,8 @@ def cmd_sync(no_pull: bool) -> int:
         return 1
     finally:
         store.close()
+    for problem in report.problems:
+        print(f"problem: {problem}", file=sys.stderr)
     print(report.summary())
     return 0
 
