@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M4a-2: git wrapper with the deploy key, `recholl sync` and the five Accept tests (plan in `docs/milestones/m4a.md`). M4a-1 (SQLite store, spending kept across restarts) is in review.
+M4a-3: import `.recholl/questions/`, mark stale questions, and finish Accept 4 and 5 with questions. M4a-2 (git sync of notes and cards) is in review.
 
 ## Open items for the owner
-- Before M4a: create the notes repo and its read-only deploy key.
+- Create the notes repo's read-only deploy key and fill `NOTES_REPO_URL` and `NOTES_DEPLOY_KEY_PATH` in `.env` (steps in `docs/dev.md` → "Notes repo").
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
+2026-12-06: M4a-2 in review: `recholl sync` pulls the notes repo with the read-only key and keeps card progress through renames, deletes, merges and splits. M4a-1 (#12) is merged. Questions come in M4a-3.
 2026-12-06: M4a-1 in review: SQLite store for §3 (stdlib `sqlite3`, owner's choice), and AI spending now survives a restart. M4a is split in two PRs.
 2026-12-06: M3 done. M3a (#9) and M3b (#10) are merged; 9 of 10 grades match the owner's, $0.006 for 60 gradings a month. Earlier the same day: M2 done. M2a (#4) and M2b (#6, #7) are merged; the owner accepted the delegated 30-question check (30/30 ok from 24 notes).

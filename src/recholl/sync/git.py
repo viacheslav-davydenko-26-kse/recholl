@@ -1,12 +1,15 @@
 """The only place in `src/` that runs git. Read-only: an allowlist of commands that never
 change a repo's history or working tree (fetch/pull only update it from the remote).
 
-M4a adds GIT_SSH_COMMAND (the read-only deploy key) and the sync functions.
+Remote access uses the read-only deploy key through GIT_SSH_COMMAND. The key file is only
+passed to ssh by path: its contents are never read, logged or put in an error.
 """
 
 import os
+import shlex
 import subprocess
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
 ALLOWED = {"clone", "fetch", "pull", "diff", "log", "rev-parse", "show", "ls-files"}
@@ -25,13 +28,33 @@ FORBIDDEN_OPTIONS = (
     "--separate-git-dir",
 )
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# Remote URL schemes git may use: no `ext::` (runs a program) or other helpers.
+ALLOWED_PROTOCOLS = "ssh:https:file"
+
+
+@dataclass(frozen=True)
+class Ssh:
+    """How to reach the notes remote: the deploy key and where ssh keeps host keys."""
+
+    key: Path | None = None
+    known_hosts: Path | None = None
+
+    def env(self) -> dict[str, str]:
+        if self.key is None:
+            return {}
+        cmd = ["ssh", "-i", str(self.key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
+        if self.known_hosts is not None:
+            # First contact records the host key; a changed key later is refused.
+            cmd += ["-o", "StrictHostKeyChecking=accept-new"]
+            cmd += ["-o", f"UserKnownHostsFile={self.known_hosts}"]
+        return {"GIT_SSH_COMMAND": shlex.join(cmd)}
 
 
 class GitError(Exception):
     """A git command was refused or failed."""
 
 
-def run(repo: Path, *args: str) -> str:
+def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
     """`git -C repo <args>` for an allowed command; its stdout. Raises GitError."""
     if not args or args[0] not in ALLOWED:
         cmd = args[0] if args else "(none)"
@@ -42,6 +65,7 @@ def run(repo: Path, *args: str) -> str:
         raise GitError(f"git option not allowed: {bad[0]}")
     env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
     env |= {"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1"}
+    env |= {"GIT_ALLOW_PROTOCOL": ALLOWED_PROTOCOLS} | (ssh.env() if ssh else {})
     argv = ["git", "-C", str(repo), "-c", "core.quotepath=off", *args]
     try:
         proc = subprocess.run(argv, capture_output=True, text=True, env=env, check=False)
@@ -49,8 +73,69 @@ def run(repo: Path, *args: str) -> str:
         raise GitError(f"can't run git: {exc}") from exc
     if proc.returncode != 0:
         lines = proc.stderr.strip().splitlines()
-        raise GitError(f"git {args[0]} failed: {lines[0] if lines else f'exit {proc.returncode}'}")
+        first = lines[0] if lines else f"exit {proc.returncode}"
+        if ssh and ssh.key:
+            first = first.replace(str(ssh.key), "<deploy key>")
+        raise GitError(f"git {args[0]} failed: {first}")
     return proc.stdout
+
+
+def clone(url: str, dest: Path, ssh: Ssh | None = None) -> None:
+    """Clone `url` into the new folder `dest` (its parent must exist)."""
+    if url.startswith("-"):
+        raise GitError("the repo URL can't start with '-'")
+    run(dest.parent, "clone", "--quiet", "--", url, str(dest), ssh=ssh)
+
+
+def pull(repo: Path, ssh: Ssh | None = None) -> None:
+    """Fast-forward only: if the remote history was rewritten, fail instead of resetting."""
+    run(repo, "pull", "--quiet", "--ff-only", "--no-rebase", ssh=ssh)
+
+
+def has_commit(repo: Path, rev: str) -> bool:
+    try:
+        run(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{rev}^{{commit}}")
+    except GitError:
+        return False
+    return True
+
+
+def head(repo: Path) -> str:
+    return run(repo, "rev-parse", "--verify", "HEAD^{commit}").strip()
+
+
+def renames(repo: Path, old: str, new: str) -> dict[str, str]:
+    """`{old_path: new_path}` for files git sees as renamed between two commits (NFC).
+    `--break-rewrites` lets a path whose content moved elsewhere count too (a swap)."""
+    out = run(
+        repo, "diff", "--name-status", "-z", "--break-rewrites", "--find-renames", old, new, "--"
+    )
+    parts = out.split("\0")
+    found: dict[str, str] = {}
+    i = 0
+    while i < len(parts) and parts[i]:
+        status = parts[i]
+        if status[0] in "RC":
+            if status[0] == "R":
+                found[_nfc(parts[i + 1])] = _nfc(parts[i + 2])
+            i += 3
+        else:
+            i += 2
+    return found
+
+
+def tracked_blobs(repo: Path) -> dict[str, str]:
+    """Tracked path (NFC) → blob hash, for the checked-out commit."""
+    out = run(repo, "ls-files", "--stage", "-z")
+    blobs = {}
+    for entry in filter(None, out.split("\0")):
+        meta, path = entry.split("\t", 1)
+        blobs[_nfc(path)] = meta.split()[1]
+    return blobs
+
+
+def _nfc(path: str) -> str:
+    return unicodedata.normalize("NFC", path)
 
 
 def changed_paths(repo: Path, rev: str) -> list[str]:

@@ -35,7 +35,35 @@ def build_parser() -> argparse.ArgumentParser:
     grade.add_argument("--question", type=Path, required=True, help="questions file or case JSON")
     grade.add_argument("--id", help="which question or case (q_… or case id) if the file has many")
     grade.add_argument("--answer", required=True, help="the answer to grade")
+    sync = sub.add_parser("sync", help="pull the notes repo and import it (uses NOTES_* env)")
+    sync.add_argument(
+        "--no-pull", action="store_true", help="import the checkout in NOTES_DIR as it is"
+    )
     return parser
+
+
+def cmd_sync(no_pull: bool) -> int:
+    from recholl.store.sqlite import SqliteStore
+    from recholl.sync import git
+    from recholl.sync.run import SyncConfig, fetch, sync
+
+    cfg = SyncConfig.from_env()
+    try:
+        if not no_pull:
+            fetch(cfg)
+        store = SqliteStore.open_default()
+    except (git.GitError, OSError, sqlite3.Error) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    try:
+        report = sync(store, cfg.notes_dir)
+    except (git.GitError, ValueError, OSError, sqlite3.Error) as exc:
+        print(f"recholl: sync failed, nothing was changed: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        store.close()
+    print(report.summary())
+    return 0
 
 
 def _load_grading_input(path: Path, wanted: str | None):
@@ -211,6 +239,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_validate(args.repo, args.json, args.commit)
     if args.command == "grade":
         return cmd_grade(args.question, args.id, args.answer)
+    if args.command == "sync":
+        return cmd_sync(args.no_pull)
     if args.command == "init":
         return cmd_init(args.repo, args.force)
     parser.print_help()
