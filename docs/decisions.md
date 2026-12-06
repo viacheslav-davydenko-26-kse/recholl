@@ -155,3 +155,19 @@ Each entry gives the decision, the options considered, why, and who decided. New
 10. **`recholl grade --question FILE --answer TEXT [--id ID]`:** FILE is a `.recholl/questions/*.json` (`--id` is the derived `q_…`), a list of cases or one case. `.env` is not read by the app; use `uv run --env-file .env recholl grade …`. The CLI warns that spending is kept in memory only until M4a.
 11. **Reviewer notes, accepted as they are:** one reservation covers a call's retries (up to 3 HTTP attempts, about $0.0005 each, so negligible against $2); an answer can no longer close its own `<answer>` tag (a `</answer>` inside it is escaped); `AI_PRICE_*` replacing a built-in price logs a warning; the CLI's spending is per run until M4a.
 12. **The 10 answers** in `tests/fixtures/grading/` were drafted by Claude (5 questions from the M2 fixtures, 5 new ones from the fixture notes; 7 uk, 3 en). Claude's answers are fixtures only: the grades that count are the owner's, in `owner-grades.json`. `scripts/grade_eval.py` refuses to run until all 10 are filled in.
+
+## 2026-12-06: M4a storage (owner decided the questions; the rest is Claude, cheap to change)
+1. **Storage: stdlib `sqlite3`, no ORM (owner).** Numbered SQL migrations (`store/migrations/NNN_*.sql`) are applied above `PRAGMA user_version`, each in one transaction.
+   - Options: plain `sqlite3`; SQLAlchemy Core + Alembic; SQLModel + Alembic.
+   - Measured 2026-12-06 (Python 3.12, traced memory): `sqlite3` 0 MB of image, 0.5 MB. SQLAlchemy 2.1.9: 18 MB installed, 28 MB for an ORM round trip. Adding Alembic 1.20.1 (+ Mako, MarkupSafe, about 1.9 MB): 39 MB.
+   - Why: one user, one process, about 13 small tables. An ORM saves little and costs most of a tight memory budget.
+   - Cost later: SQL and row mapping by hand. Callers use the `Store` / `UsageStore` protocols, so a switch rewrites `store/sqlite.py` only.
+2. **Card progress through merges and splits (owner, extends decision 0 of M2):**
+   - **Merge:** a new card keeps the progress of the first section (in `sections` order) that had its own history.
+   - **Split / a part moves:** every new card whose ID was a member of an old card gets a copy of that old card's ReviewState.
+3. **Accept 5 vault (owner):** the "20-file fixture vault" is built by the test from the 4 fixture notes copied into 5 folders. No new private notes are committed.
+4. **A note's identity is `note.id`** (an integer). A rename updates `path` in place, so §3's `renamed→path` status isn't needed: the statuses are `active`, `ignored` and `deleted`.
+5. **One `SqliteStore` implements both protocols** (`Store` and M3's `UsageStore`). It shares one connection between threads behind a lock (the AI guard runs in worker threads). WAL mode, foreign keys on.
+6. **Money stays `Decimal`:** `ai_usage.cost` is TEXT and `spent()` sums in Python, because SQLite's `SUM` goes through float.
+7. **`MemoryUsageStore` is gone.** Tests use `SqliteStore(":memory:")` or a temp file; `tests/conftest.py` gives every test its own `DATA_DIR`.
+8. **`DATA_DIR`** (default `./data`) holds `recholl.sqlite3`; `recholl grade` writes its spending there.

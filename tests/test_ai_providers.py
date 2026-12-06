@@ -11,7 +11,8 @@ from recholl.ai.adapter import AiError, BudgetExceeded, Request
 from recholl.ai.config import AiConfig
 from recholl.ai.factory import build_adapter
 from recholl.ai.redact import install_logging_redaction
-from recholl.ai.usage import MemoryUsageStore, UsageRow
+from recholl.ai.usage import UsageRow
+from recholl.store.sqlite import SqliteStore
 
 KEY = "sk-ant-api03-PROVIDERKEY0987654321zz"
 REQ = Request(system="sys", user="user text", max_tokens=300)
@@ -53,7 +54,7 @@ def _no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_anthropic_request_shape_and_reply() -> None:
     server = Server(anthropic_ok("ok"))
-    adapter = build_adapter(config(), MemoryUsageStore(), server.client())
+    adapter = build_adapter(config(), SqliteStore(":memory:"), server.client())
     done = adapter.complete(REQ)
     (req,) = server.seen
     assert str(req.url) == "https://api.anthropic.com/v1/messages"
@@ -82,7 +83,7 @@ def test_openai_compat_request_shape_and_reply() -> None:
         AI_PRICE_IN_PER_MTOK="0",
         AI_PRICE_OUT_PER_MTOK="0",
     )
-    done = build_adapter(cfg, MemoryUsageStore(), server.client()).complete(REQ)
+    done = build_adapter(cfg, SqliteStore(":memory:"), server.client()).complete(REQ)
     (req,) = server.seen
     assert str(req.url) == "http://localhost:11434/v1/chat/completions"
     assert req.headers["authorization"] == f"Bearer {KEY}"
@@ -95,12 +96,12 @@ def test_unpriced_model_is_refused_before_any_request() -> None:
     server = Server(httpx2.Response(200, json={}))
     cfg = config(AI_PROVIDER="openai_compat", AI_MODEL="gpt-x")
     with pytest.raises(AiError, match="AI_PRICE_IN_PER_MTOK"):
-        build_adapter(cfg, MemoryUsageStore(), server.client()).complete(REQ)
+        build_adapter(cfg, SqliteStore(":memory:"), server.client()).complete(REQ)
     assert server.seen == []
 
 
 def test_budget_exceeded_makes_no_http_request_through_the_real_client() -> None:
-    server, store = Server(anthropic_ok()), MemoryUsageStore()
+    server, store = Server(anthropic_ok()), SqliteStore(":memory:")
     from datetime import UTC, datetime
 
     store.add(
@@ -110,23 +111,23 @@ def test_budget_exceeded_makes_no_http_request_through_the_real_client() -> None
     for _ in range(2):
         with pytest.raises(BudgetExceeded):
             adapter.complete(REQ)
-    assert server.seen == [] and len(store.notices) == 1
+    assert server.seen == [] and len(store.notices()) == 1
 
 
 def test_retries_429_then_succeeds_and_gives_up_after_the_limit() -> None:
     server = Server(httpx2.Response(429, json={"error": {"message": "slow down"}}), anthropic_ok())
-    done = build_adapter(config(), MemoryUsageStore(), server.client()).complete(REQ)
+    done = build_adapter(config(), SqliteStore(":memory:"), server.client()).complete(REQ)
     assert done.text == "hi" and len(server.seen) == 2
     down = Server(httpx2.Response(503, text="down"))
     with pytest.raises(AiError, match="HTTP 503"):
-        build_adapter(config(), MemoryUsageStore(), down.client()).complete(REQ)
+        build_adapter(config(), SqliteStore(":memory:"), down.client()).complete(REQ)
     assert len(down.seen) == 3  # 1 try + 2 retries
 
 
 def test_client_errors_are_not_retried() -> None:
     server = Server(httpx2.Response(400, json={"error": {"message": "bad request"}}))
     with pytest.raises(AiError, match="HTTP 400: bad request"):
-        build_adapter(config(), MemoryUsageStore(), server.client()).complete(REQ)
+        build_adapter(config(), SqliteStore(":memory:"), server.client()).complete(REQ)
     assert len(server.seen) == 1
 
 
@@ -134,7 +135,7 @@ def test_key_is_not_in_provider_errors(caplog: pytest.LogCaptureFixture) -> None
     echo = httpx2.Response(401, json={"error": {"message": f"invalid key {KEY}"}})
     server = Server(echo)
     with pytest.raises(AiError) as info:
-        build_adapter(config(), MemoryUsageStore(), server.client()).complete(REQ)
+        build_adapter(config(), SqliteStore(":memory:"), server.client()).complete(REQ)
     assert KEY not in str(info.value) and "HTTP 401" in str(info.value)
 
     def boom(request: httpx2.Request) -> httpx2.Response:
@@ -142,14 +143,14 @@ def test_key_is_not_in_provider_errors(caplog: pytest.LogCaptureFixture) -> None
 
     client = httpx2.Client(transport=httpx2.MockTransport(boom))
     with pytest.raises(AiError) as info:
-        build_adapter(config(), MemoryUsageStore(), client).complete(REQ)
+        build_adapter(config(), SqliteStore(":memory:"), client).complete(REQ)
     exc = info.value
     assert KEY not in str(exc) and exc.__context__ is None and exc.__cause__ is None
     assert KEY not in caplog.text
 
 
 def test_refusal_and_cut_off_replies_are_billed_but_unusable() -> None:
-    store = MemoryUsageStore()
+    store = SqliteStore(":memory:")
     refusal = httpx2.Response(
         200,
         json={
@@ -170,14 +171,14 @@ def test_refusal_and_cut_off_replies_are_billed_but_unusable() -> None:
     )
     with pytest.raises(AiError, match="max_tokens"):
         build_adapter(config(), store, Server(cut).client()).complete(REQ)
-    assert [(r.tokens_in, r.tokens_out) for r in store.rows] == [(90, 1), (100, 300)]
+    assert [(r.tokens_in, r.tokens_out) for r in store.usage_rows()] == [(90, 1), (100, 300)]
 
 
 def test_missing_key_is_a_clear_error_and_no_request() -> None:
     server = Server(anthropic_ok())
     cfg = AiConfig.from_env({})
     with pytest.raises(AiError, match="AI_API_KEY is not set"):
-        build_adapter(cfg, MemoryUsageStore(), server.client()).complete(REQ)
+        build_adapter(cfg, SqliteStore(":memory:"), server.client()).complete(REQ)
     assert server.seen == []
 
 

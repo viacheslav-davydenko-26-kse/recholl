@@ -6,7 +6,8 @@ import pytest
 from recholl.ai.adapter import AiError, BudgetExceeded, Completion, Request
 from recholl.ai.guard import GuardedAdapter
 from recholl.ai.pricing import PRICES, cost, estimate_input_tokens, price_for, worst_case
-from recholl.ai.usage import MemoryUsageStore, UsageRow
+from recholl.ai.usage import UsageRow
+from recholl.store.sqlite import SqliteStore
 
 DAY = date(2026, 12, 6)
 HAIKU = PRICES["claude-haiku-5-5"]
@@ -33,7 +34,7 @@ class CountingAdapter:
 
 
 def guarded(budget: str, spent: str = "0", reply: Completion | Exception | None = None):
-    transport, store = Transport(), MemoryUsageStore()
+    transport, store = Transport(), SqliteStore(":memory:")
     if Decimal(spent):
         store.add(UsageRow(DAY, "grade", "claude-haiku-5-5", 0, 0, Decimal(spent)))
     inner = CountingAdapter(transport, reply or Completion('{"score": 1}', 700, 40))
@@ -49,12 +50,12 @@ def test_budget_spent_refuses_without_http_and_notifies_once() -> None:
         with pytest.raises(BudgetExceeded):
             adapter.complete(REQ)
     assert transport.requests == 0
-    assert len(store.notices) == 1
-    assert store.notices[0].kind == "budget_exceeded" and store.notices[0].month == "2026-12"
+    assert len(store.notices()) == 1
+    assert store.notices()[0].kind == "budget_exceeded" and store.notices()[0].month == "2026-12"
 
 
 def test_notice_comes_again_next_month() -> None:
-    transport, store = Transport(), MemoryUsageStore()
+    transport, store = Transport(), SqliteStore(":memory:")
     days = [date(2026, 12, 31), date(2027, 1, 1)]
     adapter = GuardedAdapter(
         CountingAdapter(transport, Completion("x", 1, 1)),
@@ -65,17 +66,17 @@ def test_notice_comes_again_next_month() -> None:
     for _ in range(2):
         with pytest.raises(BudgetExceeded):
             adapter.complete(REQ)
-    assert [n.month for n in store.notices] == ["2026-12", "2027-01"]
+    assert [n.month for n in store.notices()] == ["2026-12", "2027-01"]
 
 
 def test_call_under_budget_is_logged_with_real_cost() -> None:
     adapter, transport, store = guarded(budget="2.00")
     adapter.complete(REQ)
     assert transport.requests == 1
-    (row,) = store.rows
+    (row,) = store.usage_rows()
     assert (row.purpose, row.tokens_in, row.tokens_out) == ("grade", 700, 40)
     assert row.cost == cost(HAIKU, 700, 40) == Decimal("0.00009")
-    assert store.spent("2026-12") == row.cost and not store.notices
+    assert store.spent("2026-12") == row.cost and not store.notices()
 
 
 def test_guard_blocks_when_the_worst_case_would_pass_the_budget() -> None:
@@ -89,7 +90,7 @@ def test_guard_blocks_when_the_worst_case_would_pass_the_budget() -> None:
 
 
 def test_other_months_do_not_count() -> None:
-    transport, store = Transport(), MemoryUsageStore()
+    transport, store = Transport(), SqliteStore(":memory:")
     store.add(UsageRow(date(2026, 11, 30), "grade", "claude-haiku-5-5", 0, 0, Decimal("5")))
     adapter = GuardedAdapter(
         CountingAdapter(transport, Completion("x", 1, 1)), store, Decimal("2"), today=lambda: DAY
@@ -99,7 +100,7 @@ def test_other_months_do_not_count() -> None:
 
 
 def test_unknown_model_fails_closed() -> None:
-    transport, store = Transport(), MemoryUsageStore()
+    transport, store = Transport(), SqliteStore(":memory:")
     inner = CountingAdapter(transport, Completion("x", 1, 1))
     inner.model = "mystery-1"
     with pytest.raises(AiError, match="no price"):
@@ -117,7 +118,7 @@ def test_provider_exceptions_are_wrapped() -> None:
     adapter, _, store = guarded(budget="2", reply=RuntimeError("boom"))
     with pytest.raises(AiError, match="RuntimeError: boom"):
         adapter.complete(REQ)
-    assert not store.rows  # a failed call is not logged as spend
+    assert not store.usage_rows()  # a failed call is not logged as spend
 
 
 def test_provider_error_leaves_no_raw_context() -> None:
@@ -138,7 +139,7 @@ def test_estimate_counts_utf8_bytes() -> None:
 
 def test_in_flight_calls_count_against_the_budget() -> None:
     estimate = worst_case(HAIKU, estimate_input_tokens(REQ.system, REQ.user), REQ.max_tokens)
-    transport, store = Transport(), MemoryUsageStore()
+    transport, store = Transport(), SqliteStore(":memory:")
     adapter = GuardedAdapter(
         CountingAdapter(transport, Completion("x", 1, 1)),
         store,

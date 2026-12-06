@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 import statistics
 import sys
 import time
@@ -65,8 +66,8 @@ def cmd_grade(question: Path, wanted: str | None, answer: str) -> int:
     from recholl.ai.adapter import AiError
     from recholl.ai.config import AiConfig
     from recholl.ai.factory import build_adapter
-    from recholl.ai.usage import MemoryUsageStore
     from recholl.grading import grade
+    from recholl.store.sqlite import SqliteStore
 
     try:
         item = _load_grading_input(question, wanted)
@@ -77,16 +78,22 @@ def cmd_grade(question: Path, wanted: str | None, answer: str) -> int:
         config = AiConfig.from_env()
         if not config.api_key and (config.provider == "anthropic" or not config.base_url):
             raise AiError("AI_API_KEY is not set (try: uv run --env-file .env recholl grade ...)")
-        result = grade(build_adapter(config, MemoryUsageStore()), item, answer)
+        store = SqliteStore.open_default()  # spending is kept across runs (DATA_DIR)
+        try:
+            result = grade(build_adapter(config, store), item, answer)
+        finally:
+            store.close()
     except AiError as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 1
+    except (OSError, sqlite3.Error) as exc:  # the spending database under DATA_DIR
+        print(f"recholl: can't open the database: {exc}", file=sys.stderr)
+        return 2
     print(f"score: {result.score:g}\nfeedback: {result.feedback}")
     print(
         f"tokens: in={result.tokens_in} out={result.tokens_out}  cost: ${result.cost:.6f} "
         f"({config.model})"
     )
-    print("note: spending is not saved between runs until M4a (SQLite)", file=sys.stderr)
     return 0
 
 

@@ -109,3 +109,24 @@ def test_cli_grade_prints_score_feedback_and_cost(
     out = capsys.readouterr().out
     assert code == 0 and "score: 1" in out and "feedback: Добре." in out
     assert "tokens: in=700 out=30" in out and "cost: $0.000085" in out
+
+
+def test_cli_grade_spending_is_kept_between_runs(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import recholl.ai.factory as factory
+    from recholl.store.sqlite import SqliteStore
+
+    monkeypatch.setenv("AI_API_KEY", "sk-test-key-for-cli-0000")
+    monkeypatch.setattr(
+        factory, "AnthropicAdapter", lambda cfg, client=None: Fake('{"score": 1, "feedback": "x"}')
+    )
+    args = ["grade", "--question", str(CASES / "cases.json"), "--id", "list-slice", "--answer", "a"]
+    assert main(args) == 0 and main(args) == 0  # two separate runs, as from the shell
+    assert "memory" not in capsys.readouterr().err
+    store = SqliteStore.open_default()
+    try:
+        assert len(store.usage_rows()) == 2
+        assert sum(r.cost for r in store.usage_rows()) == Decimal("0.000170")
+    finally:
+        store.close()
