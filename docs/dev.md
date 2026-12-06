@@ -20,12 +20,42 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 - Spending is kept in `$DATA_DIR/recholl.sqlite3` (default `./data/`), so the monthly limit holds across runs. To look: `sqlite3 data/recholl.sqlite3 'select * from ai_usage'`.
 
 ## Notes repo (M4a)
-- Make a deploy key for the server only: `ssh-keygen -t ed25519 -N '' -f ~/recholl-notes-key`. Add `~/recholl-notes-key.pub` to the notes repo as a deploy key, **read-only** (don't tick "allow write").
-- `.env`: `NOTES_REPO_URL=git@github.com:<you>/<notes>.git`, `NOTES_DEPLOY_KEY_PATH=/home/<you>/recholl-notes-key` (outside this folder).
-- On the host: `uv run --env-file .env recholl sync`.
-- Without a key, sync refuses an ssh URL: it never falls back to your own ssh keys (they can usually push).
-- In Docker the key is a compose secret, and the container user (uid 10001) must own it. Compose ignores `uid`/`mode` on secrets outside Swarm, and ssh refuses a key its owner shares with others, so the server gets **its own copy**: `sudo install -o 10001 -g 10001 -m 400 ~/recholl-notes-key ~/recholl-notes-key.docker`, then `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/recholl-notes-key.docker` in `.env`. Your original stays readable for `recholl sync` on the host. Then `docker compose run --rm recholl recholl sync`.
-- The first contact records GitHub's host key in `$DATA_DIR/known_hosts`; a changed host key later is refused.
+The server reads your notes repo with its own key, which can only read. Do this once.
+
+**1. Make the key** (on your machine, outside this folder; no passphrase, because the server runs unattended):
+```
+ssh-keygen -t ed25519 -N '' -f ~/recholl-notes-key
+```
+This makes two files: `~/recholl-notes-key` (private: never share it, never commit it) and `~/recholl-notes-key.pub` (public: this one goes to GitHub).
+
+**2. Give GitHub the public key, read-only.** Open the notes repo on GitHub → **Settings** → **Deploy keys** → **Add deploy key**:
+- Title: `recholl-server`
+- Key: the single line in `~/recholl-notes-key.pub` (`cat ~/recholl-notes-key.pub`)
+- **Leave "Allow write access" unticked.**
+
+**3. Point `.env` at the repo and the private key** (absolute path):
+```
+NOTES_REPO_URL=git@github.com:<you>/<notes>.git
+NOTES_DEPLOY_KEY_PATH=/home/<you>/recholl-notes-key
+```
+Leave `NOTES_DIR` empty: the checkout goes to `data/notes/`.
+
+**4. First sync:**
+```
+uv run --env-file .env recholl sync
+```
+The first run clones the repo; later runs pull. Expect one line like `commit=… notes: active=… cards=… questions=… stale=… problems=… time=…s`. Lines starting with `problem:` name questions your agent should regenerate (`recholl validate` in the notes repo shows the same).
+
+**If it fails:**
+- `Permission denied (publickey)`: the deploy key isn't on that repo, or the URL points at another repo.
+- `NOTES_DEPLOY_KEY_PATH is not set`: sync refuses an ssh URL without its key. It never falls back to your own ssh keys, which can usually push.
+- `Host key verification failed`: GitHub's host key changed since the first contact (kept in `data/known_hosts`). Check GitHub's published keys before you delete that file.
+
+**Docker (later, from M5a):** the container user (uid 10001) must own its own copy of the key. Compose can't change a secret's owner outside Swarm, and ssh refuses a key that others can read:
+```
+sudo install -o 10001 -g 10001 -m 400 ~/recholl-notes-key ~/recholl-notes-key.docker
+```
+Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
 
 ## Gotchas
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.

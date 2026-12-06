@@ -9,7 +9,7 @@
 | M2a | done | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
 | M2b | done | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
-| M4a | in review (PR open) | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
+| M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | not started | Picks each day's cards and quiz | — |
 | M5a | not started | The daily reminder arrives in Telegram | — |
 | M5b | not started | The whole quiz in Telegram | — |
@@ -22,13 +22,14 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-After the M4a-3 PR is merged: M4b, FSRS and the daily session (`docs/design.md` §M4b). Plan first.
+M4b: FSRS and the daily session (`docs/design.md` §M4b). Plan first.
 
 ## Open items for the owner
-- Create the notes repo's read-only deploy key and fill `NOTES_REPO_URL` and `NOTES_DEPLOY_KEY_PATH` in `.env` (steps in `docs/dev.md` → "Notes repo").
+- Push the notes vault (`git -C ~/workspace/obsidian/KSE push -u origin main`): the commits with `.recholl/` (skill and 684 questions) are only local, so the server's sync imports 0 questions until then.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
+2026-12-07: M4a done. M4a-1 (#12), M4a-2 (#13) and M4a-3 (#14) are merged; `/verify M4a` passed on #14. Notes repo setup rewritten step by step in `docs/dev.md`. The deploy key works: the first real `recholl sync` cloned the notes repo (56 notes, 224 cards, 0.16 s).
 2026-12-06: M4a-3 in review: `recholl sync` imports `.recholl/questions/` with the `validate` rules and marks stale ones; all five M4a Accept items have evidence. M4a-2 (#13) is merged.
 2026-12-06: M4a-2 in review: `recholl sync` pulls the notes repo with the read-only key and keeps card progress through renames, deletes, merges and splits. M4a-1 (#12) is merged. Questions come in M4a-3.
 2026-12-06: M4a-1 in review: SQLite store for §3 (stdlib `sqlite3`, owner's choice), and AI spending now survives a restart. M4a is split in two PRs.

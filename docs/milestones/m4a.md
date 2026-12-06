@@ -1,7 +1,7 @@
 # M4a: storage and git sync
 
 > Written for the owner. Plain words first; evidence at the end.
-> **State: M4a-1 (store, #12) and M4a-2 (git sync, #13) merged; M4a-3 (question import) in review.** M4a was split in three PRs to keep each about 400 lines.
+> **State: done.** Merged in three PRs, each about 400 lines: M4a-1 (store, #12), M4a-2 (git sync, #13), M4a-3 (question import, #14).
 
 ## 1. What you can do now
 Once the notes repo and its read-only key exist (see `docs/dev.md` → "Notes repo"):
