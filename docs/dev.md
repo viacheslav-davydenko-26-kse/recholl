@@ -14,6 +14,10 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 - `tests/fixtures/notes-with-errors/`: the same notes with known errors. The answer key is in `docs/design.md` §M7. Never "fix" these files.
 - `tests/fixtures/questions.md`: the quality bar for generated questions.
 
+## Running with the AI key
+- The app doesn't read `.env` itself (compose passes it in). For the CLI use `uv run --env-file .env recholl grade --question tests/fixtures/grading/cases.json --id list-slice --answer "…"`.
+- `scripts/grade_eval.py` (M3 measurement) is run the same way and spends cents.
+
 ## Gotchas
 - **`main` is protected** (ruleset `protect main`): no direct pushes, force-pushes or deletion; merge only through a PR whose `check` and `docker-build` CI jobs pass. If a CI job is renamed, update the ruleset in the same PR, or every PR waits for a check that no longer exists.
 - **ruff formats Python code blocks inside Markdown.** `pyproject.toml` limits ruff to Python files (`include`) and also excludes `tests/fixtures/`. Never remove either, or `ruff format .` would rewrite `docs/design.md` and the owner's notes.

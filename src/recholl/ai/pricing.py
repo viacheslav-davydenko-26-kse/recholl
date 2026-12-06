@@ -32,7 +32,10 @@ def price_for(model: str, table: dict[str, Price] | None = None) -> Price:
     prices = PRICES if table is None else table
     if model not in prices:
         # Fail closed: an unpriced call could not be counted against the budget.
-        raise AiError(f"no price for model {model!r}; add it to ai/pricing.py")
+        raise AiError(
+            f"no price for model {model!r}: add it to ai/pricing.py or set "
+            "AI_PRICE_IN_PER_MTOK and AI_PRICE_OUT_PER_MTOK"
+        )
     return prices[model]
 
 

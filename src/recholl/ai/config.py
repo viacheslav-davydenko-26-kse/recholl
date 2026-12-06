@@ -20,6 +20,8 @@ class AiConfig:
     base_url: str = ""  # empty = the provider's default endpoint
     budget: Decimal = DEFAULT_BUDGET  # USD per month
     api_key: str = field(default="", repr=False)
+    price_in: Decimal | None = None  # USD per MTok, for models not in the built-in table
+    price_out: Decimal | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "AiConfig":
@@ -33,6 +35,16 @@ class AiConfig:
         provider = env.get("AI_PROVIDER") or "anthropic"
         if provider not in PROVIDERS:
             raise AiError(f"AI_PROVIDER must be one of {', '.join(PROVIDERS)}")
+        prices = []
+        for name in ("AI_PRICE_IN_PER_MTOK", "AI_PRICE_OUT_PER_MTOK"):
+            try:
+                prices.append(Decimal(env[name]) if env.get(name) else None)
+            except InvalidOperation:
+                raise AiError(f"{name} must be a number") from None
+        if (prices[0] is None) != (prices[1] is None) or any(
+            p is not None and p < 0 for p in prices
+        ):
+            raise AiError("set both AI_PRICE_IN_PER_MTOK and AI_PRICE_OUT_PER_MTOK, 0 or more")
         key = env.get("AI_API_KEY", "")
         base_url = env.get("AI_BASE_URL", "")
         # Loading a key is the moment it can first leak, so the log filter goes in here.
@@ -46,4 +58,6 @@ class AiConfig:
             base_url=base_url,
             budget=budget,
             api_key=key,
+            price_in=prices[0],
+            price_out=prices[1],
         )

@@ -1,6 +1,7 @@
 """The thin interface every AI provider implements. Callers use `Adapter` only."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Protocol
 
 from recholl.ai.redact import scrub
@@ -9,8 +10,9 @@ from recholl.ai.redact import scrub
 class AiError(Exception):
     """Any AI failure. The message is scrubbed of registered secrets before it is stored."""
 
-    def __init__(self, message: str = "") -> None:
+    def __init__(self, message: str = "", usage: tuple[int, int] | None = None) -> None:
         super().__init__(scrub(message))
+        self.usage = usage  # (tokens_in, tokens_out) when the provider billed a failed call
 
 
 class BudgetExceeded(AiError):
@@ -34,6 +36,7 @@ class Completion:
     text: str
     tokens_in: int
     tokens_out: int
+    cost: Decimal | None = None  # filled in by the guard
 
 
 class Adapter(Protocol):
