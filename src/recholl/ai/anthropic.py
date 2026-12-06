@@ -35,6 +35,7 @@ class AnthropicAdapter:
         }
         data = post_json(self._client, self._url, headers, body)
         usage = data.get("usage") or {}
+        # Caching isn't used. If it is turned on, cache writes cost more than this counts.
         tin = sum(
             int(usage.get(k) or 0)
             for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")

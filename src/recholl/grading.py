@@ -65,13 +65,18 @@ def bucket(score: float) -> float:
     return 0.0 if score < 0.25 else 0.5 if score < 0.75 else 1.0
 
 
+def _fence_safe(answer: str) -> str:
+    """The answer is untrusted: it must not be able to close its own <answer> tag."""
+    return re.sub(r"(?i)<\s*/\s*answer", "<\\/answer", answer[:MAX_ANSWER_CHARS])
+
+
 def build_request(item: GradingInput, answer: str) -> Request:
     rubric = "\n".join(f"- {pts:g}: {text}" for pts, text in item.rubric)
     user = (
         f"<question>\n{item.prompt}\n</question>\n"
         f"<reference_answer>\n{item.reference}\n</reference_answer>\n"
         f"<rubric>\n{rubric}\n</rubric>\n"
-        f"<answer>\n{answer[:MAX_ANSWER_CHARS]}\n</answer>"
+        f"<answer>\n{_fence_safe(answer)}\n</answer>"
     )
     system = SYSTEM.format(language_name=LANGUAGES[item.language])
     return Request(system=system, user=user, max_tokens=MAX_TOKENS, purpose="grade")

@@ -49,7 +49,9 @@ def _load_grading_input(path: Path, wanted: str | None):
             if q.type == "open"
         }
         if wanted not in found:
-            raise ValueError("pass --id with one of: " + ", ".join(found) or "(no open questions)")
+            raise ValueError(
+                "pass --id with one of: " + (", ".join(found) or "(no open questions)")
+            )
         return GradingInput.from_question(found[wanted])
     if isinstance(data, list):  # tests/fixtures/grading/cases.json
         cases = {c.get("id"): c for c in data if isinstance(c, dict)}
@@ -73,7 +75,7 @@ def cmd_grade(question: Path, wanted: str | None, answer: str) -> int:
         return 2
     try:
         config = AiConfig.from_env()
-        if not config.api_key and config.provider == "anthropic":
+        if not config.api_key and (config.provider == "anthropic" or not config.base_url):
             raise AiError("AI_API_KEY is not set (try: uv run --env-file .env recholl grade ...)")
         result = grade(build_adapter(config, MemoryUsageStore()), item, answer)
     except AiError as exc:
