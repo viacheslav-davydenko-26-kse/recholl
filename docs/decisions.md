@@ -119,3 +119,25 @@ Each entry gives the decision, the options considered, why, and who decided. New
 ## 2026-12-06: M2b owner check (owner)
 - **The owner delegated the 30-question check to Claude and accepted its result** as the M2b owner evidence: 30/30 ok from 24 notes, sampled at random from 684 questions. The questions were also written by a Claude model, so the check is not independent; this is recorded in `docs/milestones/m2b.md`.
 - **The sheet lives in `docs/milestones/m2b.md`** (`docs/design.md` §M2b updated), matching the report name `/verify` looks for.
+
+## 2026-12-06: M3 AI adapter and budget guard (owner approved the plan)
+1. **Dependency: no AI SDKs.** The provider clients (M3b) are thin and use `httpx2`, which moves from dev to runtime dependencies. The owner chose this over the `anthropic` SDK and over both SDKs.
+   - Why: one transport for both providers, mockable with `MockTransport`, no new package.
+   - Cost later: we keep two small request/reply mappers. Cheap to undo: only `ai/anthropic.py` and `ai/openai_compat.py` touch the transport.
+2. **Split in two PRs (owner approved).** M3a: interface, prices, store, guard, redaction, env vars. M3b: providers, grading, `recholl grade`, the 10-answer fixtures and the real-API measurement.
+3. **Default model: `claude-haiku-5-5`** (cheapest current Haiku-class). Checked 2026-12-06 in the platform docs ([models](https://platform.claude.com/docs/en/models/haiku-5-5/overview), [pricing](https://platform.claude.com/docs/en/about-claude/pricing)):
+   - **$0.10 per MTok in, $0.50 per MTok out** for prompts up to 100,000 tokens; **$0.50 / $2.50** above that. Batch is half.
+   - Fixed ID with no date suffix. Released 2026-10-07, retirement not before 2027-10-07.
+   - Haiku 4.5 (`claude-haiku-4-5`, $1 / $5) is the legacy model; Haiku 5.5 is cheaper and newer, so it is the default. Its tokenizer counts about 30 % more tokens for the same text.
+   - It thinks by default, and thinking tokens count toward `max_tokens` and cost. M3b sends a low `output_config.effort`, omits `temperature`/`top_p`/`top_k`, sends no assistant prefill and handles `stop_reason: "refusal"`.
+4. **The adapter is synchronous** (`Adapter.complete`). The bot (M5) calls it with `asyncio.to_thread`. Why: the CLI and tests stay simple and need no async test plugin (a new dependency). Cheap to undo: one protocol and two small clients.
+5. **Money is `Decimal`**, never float, so "spent + estimate > budget" has no rounding surprises.
+6. **Worst-case estimate** = prompt tokens + `max_tokens` at the output price. Prompt tokens are over-counted as 1 per UTF-8 byte plus 64 (a token is never shorter than a byte, so this holds for any script). Over a 100,000-token prompt the higher Haiku tier is used.
+7. **Unknown model → refuse** (`AiError`). An unpriced call could not be counted against the budget. Add its price in `ai/pricing.py`. (Free local models via Ollama get a price entry of 0 when someone needs one.)
+8. **The notice is stored once per kind and month** (`UsageStore.add_notice`) and logged. Sending it to Telegram is M5a; M3 only creates it.
+9. **A failed call is not logged as spend.** Known gap (reviewer): a timeout after the request was sent, or a refusal, can still be billed. M3b lets `AiError` carry token usage so the guard can log it. The guard wraps any non-`AiError` exception in `AiError`, so no raw HTTP error leaks.
+10. **Secrets:** a key is registered when `AiConfig.from_env` loads it. `AiError` scrubs its own message; `install_logging_redaction()` wraps the log-record factory, so every record from any logger or later-added handler (and its traceback) is scrubbed. Key shapes (`sk-…`, `Bearer …`, `x-api-key`) are scrubbed too, for keys nobody registered.
+11. **The budget month is the UTC month**, on every host. Why: Docker hosts are usually UTC and the provider bills in UTC. Cheap to change: one function (`guard.utc_today`).
+12. **Calls in flight are reserved.** The guard holds a lock while it checks, and adds each call's worst-case estimate to a reserved total until the call ends, so two threads can't both pass the check and overshoot.
+13. **Redaction installs itself** in `AiConfig.from_env` (loading a key is when it can first leak); a `AI_BASE_URL` with `user:pass@` is registered as a secret too.
+14. **Env names:** `AI_PROVIDER` (`anthropic` | `openai_compat`), `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`, `AI_MONTHLY_BUDGET_USD`. Added to `.env.example`.

@@ -1,0 +1,43 @@
+"""The thin interface every AI provider implements. Callers use `Adapter` only."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from recholl.ai.redact import scrub
+
+
+class AiError(Exception):
+    """Any AI failure. The message is scrubbed of registered secrets before it is stored."""
+
+    def __init__(self, message: str = "") -> None:
+        super().__init__(scrub(message))
+
+
+class BudgetExceeded(AiError):
+    """The worst-case cost of a call would pass the monthly budget; no request was made."""
+
+
+@dataclass(frozen=True)
+class Request:
+    system: str
+    user: str
+    max_tokens: int
+    purpose: str = "grade"  # grade | generate | check (the AiUsage `purpose`)
+
+    def __post_init__(self) -> None:
+        if self.max_tokens < 1:  # a zero would zero the worst-case estimate
+            raise ValueError("max_tokens must be at least 1")
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    tokens_in: int
+    tokens_out: int
+
+
+class Adapter(Protocol):
+    model: str
+
+    def complete(self, request: Request) -> Completion:
+        """Send one request. Raises `AiError` (never a provider or HTTP exception)."""

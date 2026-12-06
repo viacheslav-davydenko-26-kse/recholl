@@ -1,0 +1,83 @@
+"""The budget guard: the only way the rest of the app reaches a provider."""
+
+import logging
+import threading
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from recholl.ai.adapter import Adapter, AiError, BudgetExceeded, Completion, Request
+from recholl.ai.pricing import PRICES, Price, cost, estimate_input_tokens, price_for, worst_case
+from recholl.ai.usage import Notice, UsageRow, UsageStore, month_of
+
+log = logging.getLogger(__name__)
+
+
+def utc_today() -> date:
+    """The budget month is the UTC month, the same on every host (Docker is usually UTC)."""
+    return datetime.now(UTC).date()
+
+
+class GuardedAdapter:
+    """Before each call: worst-case cost = prompt estimate + `max_tokens` at the output price.
+    If spent + that estimate is over the budget, make no request, notify once, raise."""
+
+    def __init__(
+        self,
+        inner: Adapter,
+        store: UsageStore,
+        budget: Decimal,
+        prices: dict[str, Price] | None = None,
+        today: Callable[[], date] = utc_today,
+    ) -> None:
+        self.inner, self.store, self.budget = inner, store, budget
+        self.prices = PRICES if prices is None else prices
+        self.today = today
+        self.model = inner.model
+        self._lock = threading.Lock()
+        self._reserved = Decimal(0)  # worst-case cost of calls in flight
+
+    def complete(self, request: Request) -> Completion:
+        price = price_for(self.model, self.prices)
+        day = self.today()
+        month = month_of(day)
+        tokens = estimate_input_tokens(request.system, request.user)
+        estimate = worst_case(price, tokens, request.max_tokens)
+        with self._lock:  # check and reserve together, so two threads can't both pass
+            spent = self.store.spent(month) + self._reserved
+            if spent + estimate > self.budget:
+                text = (
+                    f"AI budget for {month} reached: spent ${spent:.4f} of ${self.budget:.2f}, "
+                    f"next call could cost up to ${estimate:.4f}. Paid calls are stopped."
+                )
+                if self.store.add_notice(Notice("budget_exceeded", month, text)):
+                    log.warning(text)
+                refused = BudgetExceeded(text)
+            else:
+                refused = None
+                self._reserved += estimate
+        if refused:
+            raise refused
+        failure = ""
+        try:
+            done = self.inner.complete(request)
+        except AiError:
+            raise
+        except Exception as exc:  # providers must raise AiError; never leak a raw HTTP error
+            failure = f"{type(exc).__name__}: {exc}"
+        finally:
+            with self._lock:
+                self._reserved -= estimate
+        if failure:
+            raise AiError(failure)  # outside the except block: no raw error in __context__
+        self.store.add(
+            UsageRow(
+                day,
+                request.purpose,
+                self.model,
+                done.tokens_in,
+                done.tokens_out,
+                cost(price, done.tokens_in, done.tokens_out),
+            )
+        )
+        return done
