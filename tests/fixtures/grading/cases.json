@@ -1,0 +1,186 @@
+[
+  {
+    "id": "vcs-decentralized",
+    "language": "uk",
+    "source": "CS101-Computer_Science/Системи контролю версій.md › Збій в роботі серверу",
+    "prompt": "Чому Git називають децентралізованою системою контролю версій і що це дає, якщо центральний сервер зламався?",
+    "reference": "У Git кожен користувач має повну копію репозиторію з усією історією, а не лише останню версію файлів. Тому якщо центральний сервер зламався, історію можна відновити з будь-якої локальної копії.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "Кожен учасник має повну копію репозиторію з усією історією."
+      },
+      {
+        "points": 0.5,
+        "criterion": "Наслідок: історію можна відновити з будь-якої локальної копії. Не знімати бал за відсутність термінів, якщо суть передана."
+      }
+    ],
+    "answer": "Тому що в кожного розробника на комп'ютері є повна копія репозиторію з усією історією, а не тільки останні файли. Якщо сервер впаде, можна взяти будь-яку локальну копію і відновити з неї все."
+  },
+  {
+    "id": "list-slice",
+    "language": "uk",
+    "source": "CS201-Programing_Basics/Списки.md › Зрізи та індекси",
+    "prompt": "Поясніть, які елементи потрапляють у зріз `lst[start:stop]`, і що поверне `lst[2:5]` для списку `lst = [0, 1, 2, 3, 4, 5, 6]`.",
+    "reference": "У зріз потрапляють елементи від індексу start (включно) до stop (не включно). Тому `lst[2:5]` поверне `[2, 3, 4]`.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "Початковий індекс включається, кінцевий — ні."
+      },
+      {
+        "points": 0.5,
+        "criterion": "Правильний результат: [2, 3, 4]."
+      }
+    ],
+    "answer": "Беруться елементи від start до stop. lst[2:5] поверне [2, 3, 4]."
+  },
+  {
+    "id": "list-shallow-copy",
+    "language": "uk",
+    "source": "CS201-Programing_Basics/Списки.md › Копіювання",
+    "prompt": "Для `a = [1, [2, 3]]` виконали `b = a[:]`, а потім `b[1].append(4)`. Що тепер буде в `a` і чому?",
+    "reference": "`a` стане `[1, [2, 3, 4]]`. Зріз `a[:]` робить поверхневу (shallow) копію: копіюється лише верхній рівень, а вкладений список спільний для `a` і `b`.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "Правильний результат: a == [1, [2, 3, 4]]."
+      },
+      {
+        "points": 0.5,
+        "criterion": "Пояснення: поверхнева копія, внутрішній список спільний."
+      }
+    ],
+    "answer": "a залишиться [1, [2, 3]], бо b — це окрема копія списку, тому зміна b не торкається a."
+  },
+  {
+    "id": "list-sort-vs-sorted",
+    "language": "uk",
+    "source": "CS201-Programing_Basics/Списки.md › Реверс та сортування",
+    "prompt": "Чим відрізняються `lst.sort()` і `sorted(lst)`? Коли який варто використати?",
+    "reference": "`lst.sort()` сортує сам список на місці і повертає `None`. `sorted(lst)` повертає новий відсортований список і не змінює початковий. Якщо оригінал потрібен незмінним, беруть `sorted`.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "sort() змінює список на місці і повертає None."
+      },
+      {
+        "points": 0.5,
+        "criterion": "sorted() повертає новий список, а початковий не чіпає."
+      }
+    ],
+    "answer": "sort() відсортує сам список, а sorted() створює новий відсортований. Якщо треба зберегти старий порядок, то краще sorted."
+  },
+  {
+    "id": "eng-stakeholder",
+    "language": "en",
+    "source": "ENG121-English_for_Professional/Present and Past tenses.md › Vocabulary",
+    "prompt": "What is a stakeholder? Name two stakeholders of a software project and explain why each of them is one.",
+    "reference": "A stakeholder is a person, group or organisation that is affected by or has an interest in a project or decision. For example, the customers who will use the software (they are affected by it) and the company's management (they pay for it and care about its result).",
+    "rubric": [
+      {
+        "points": 0.4,
+        "criterion": "Definition: someone affected by or interested in the project."
+      },
+      {
+        "points": 0.6,
+        "criterion": "Two fitting stakeholders, each with a reason linked to the definition."
+      }
+    ],
+    "answer": "A stakeholder is anyone who is affected by a project or has an interest in how it ends. In a software project the users are stakeholders because they will use the product, and the client is one because they pay for it and want it to succeed."
+  },
+  {
+    "id": "list-append-extend",
+    "language": "uk",
+    "source": "CS201-Programing_Basics/Списки.md › Додавання та вставка",
+    "prompt": "Чим відрізняються `append` і `extend`? Який вигляд матиме `lst`, якщо для `lst = [1, 2]` виконати `lst.append([3, 4])`?",
+    "reference": "`append` додає свій аргумент як один елемент, тому `lst` стане `[1, 2, [3, 4]]`. `extend` розгортає послідовність і додає кожен її елемент окремо: `lst.extend([3, 4])` дало б `[1, 2, 3, 4]`.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "append додає аргумент як один елемент (результат [1, 2, [3, 4]])."
+      },
+      {
+        "points": 0.5,
+        "criterion": "extend додає елементи послідовності по одному."
+      }
+    ],
+    "answer": "append додає те, що ми передали, як один елемент, тому в lst буде [1, 2, [3, 4]]. А extend додає кожен елемент окремо, тоді вийшло б [1, 2, 3, 4]."
+  },
+  {
+    "id": "vcs-branches",
+    "language": "uk",
+    "source": "CS101-Computer_Science/Системи контролю версій.md › Паралельна розробка",
+    "prompt": "Навіщо в системі контролю версій створюють гілки під час розробки нового функціоналу?",
+    "reference": "Гілка — окрема ізольована лінія розробки: зміни нового функціоналу не впливають на основну версію програми. Коли функціонал готовий, гілку можна злити в основну.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "Гілка ізолює зміни, тож вони не впливають на основну версію."
+      },
+      {
+        "points": 0.5,
+        "criterion": "Пізніше гілку можна злити (merge) в основну програму."
+      }
+    ],
+    "answer": "Гілки потрібні, щоб зберігати резервні копії проєкту на випадок, якщо сервер зламається."
+  },
+  {
+    "id": "vcs-snapshot-vs-diff",
+    "language": "uk",
+    "source": "CS101-Computer_Science/Системи контролю версій.md › Загальне",
+    "prompt": "Чим відрізняється VCS на снапшотах від VCS на дифах? До якого типу належить Git і чому в ньому швидко переключатися між версіями?",
+    "reference": "VCS на дифах зберігає зміни між версіями (дельти), а VCS на снапшотах — знімок усього дерева файлів у кожному коміті (незмінені файли — посиланням). Git належить до снапшотів, тому стан кожної версії зберігається напряму і його не треба відновлювати застосуванням ланцюга дифів.",
+    "rubric": [
+      {
+        "points": 0.4,
+        "criterion": "Диф-VCS зберігає зміни між версіями, снапшот-VCS — повний знімок проєкту."
+      },
+      {
+        "points": 0.2,
+        "criterion": "Git — на снапшотах."
+      },
+      {
+        "points": 0.4,
+        "criterion": "Швидке переключення: стан зберігається напряму, не треба застосовувати ланцюг дифів."
+      }
+    ],
+    "answer": "VCS на дифах зберігає тільки зміни між версіями, а на снапшотах — повний знімок проєкту в кожному коміті. Git працює на снапшотах."
+  },
+  {
+    "id": "eng-asynchronous",
+    "language": "en",
+    "source": "ENG121-English_for_Professional/Present and Past tenses.md › Vocabulary",
+    "prompt": "What does asynchronous mean when we talk about teamwork? Give one example of asynchronous communication at work.",
+    "reference": "Asynchronous means that things happen at different times, so people do not have to communicate or work at the same time. An example is an email or a message in a team chat that the colleague answers later.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "Definition: happening at different times, not requiring people to be online together."
+      },
+      {
+        "points": 0.5,
+        "criterion": "A fitting example (email, recorded video, message answered later)."
+      }
+    ],
+    "answer": "Asynchronous means something that happens automatically in the background without the user doing anything. For example, a program that updates itself."
+  },
+  {
+    "id": "eng-silo",
+    "language": "en",
+    "source": "ENG121-English_for_Professional/Present and Past tenses.md › Vocabulary",
+    "prompt": "Explain what a silo is in a company and name one word from the vocabulary that describes the opposite practice.",
+    "reference": "A silo is a situation in which a department, team or group keeps information separate and does not share it with others. The opposite practice is transparency: being open about information, decisions and processes.",
+    "rubric": [
+      {
+        "points": 0.5,
+        "criterion": "A silo: a team keeps information to itself and does not share it."
+      },
+      {
+        "points": 0.5,
+        "criterion": "The opposite: transparency (openness about information)."
+      }
+    ],
+    "answer": "A silo is when a team works alone and keeps its data separate from other teams, so teams often repeat each other's work."
+  }
+]

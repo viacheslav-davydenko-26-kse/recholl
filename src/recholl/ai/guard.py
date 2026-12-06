@@ -3,6 +3,7 @@
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -61,7 +62,9 @@ class GuardedAdapter:
         failure = ""
         try:
             done = self.inner.complete(request)
-        except AiError:
+        except AiError as exc:
+            if exc.usage:  # billed but unusable (refusal, cut off): still counts as spend
+                self._log(request, day, price, *exc.usage)
             raise
         except Exception as exc:  # providers must raise AiError; never leak a raw HTTP error
             failure = f"{type(exc).__name__}: {exc}"
@@ -70,14 +73,10 @@ class GuardedAdapter:
                 self._reserved -= estimate
         if failure:
             raise AiError(failure)  # outside the except block: no raw error in __context__
-        self.store.add(
-            UsageRow(
-                day,
-                request.purpose,
-                self.model,
-                done.tokens_in,
-                done.tokens_out,
-                cost(price, done.tokens_in, done.tokens_out),
-            )
-        )
-        return done
+        spent_now = self._log(request, day, price, done.tokens_in, done.tokens_out)
+        return replace(done, cost=spent_now)
+
+    def _log(self, request: Request, day: date, price: Price, tin: int, tout: int) -> Decimal:
+        amount = cost(price, tin, tout)
+        self.store.add(UsageRow(day, request.purpose, self.model, tin, tout, amount))
+        return amount

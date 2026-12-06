@@ -30,7 +30,64 @@ def build_parser() -> argparse.ArgumentParser:
     init = sub.add_parser("init", help="install the agent skill into a notes repo")
     init.add_argument("repo", type=Path, help="notes repo (git checkout)")
     init.add_argument("--force", action="store_true", help="replace changed skill files")
+    grade = sub.add_parser("grade", help="grade one open answer with the AI; prints score and cost")
+    grade.add_argument("--question", type=Path, required=True, help="questions file or case JSON")
+    grade.add_argument("--id", help="which question or case (q_… or case id) if the file has many")
+    grade.add_argument("--answer", required=True, help="the answer to grade")
     return parser
+
+
+def _load_grading_input(path: Path, wanted: str | None):
+    from recholl.format.models import QuestionsFile, question_id
+    from recholl.grading import GradingInput
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict) and "questions" in data:  # .recholl/questions/*.json
+        found = {
+            question_id(q): q
+            for q in QuestionsFile.model_validate(data).questions
+            if q.type == "open"
+        }
+        if wanted not in found:
+            raise ValueError(
+                "pass --id with one of: " + (", ".join(found) or "(no open questions)")
+            )
+        return GradingInput.from_question(found[wanted])
+    if isinstance(data, list):  # tests/fixtures/grading/cases.json
+        cases = {c.get("id"): c for c in data if isinstance(c, dict)}
+        if wanted not in cases:
+            raise ValueError("pass --id with one of: " + ", ".join(map(str, cases)))
+        data = cases[wanted]
+    return GradingInput.from_dict(data)
+
+
+def cmd_grade(question: Path, wanted: str | None, answer: str) -> int:
+    from recholl.ai.adapter import AiError
+    from recholl.ai.config import AiConfig
+    from recholl.ai.factory import build_adapter
+    from recholl.ai.usage import MemoryUsageStore
+    from recholl.grading import grade
+
+    try:
+        item = _load_grading_input(question, wanted)
+    except (ValueError, OSError) as exc:  # json.JSONDecodeError is a ValueError
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    try:
+        config = AiConfig.from_env()
+        if not config.api_key and (config.provider == "anthropic" or not config.base_url):
+            raise AiError("AI_API_KEY is not set (try: uv run --env-file .env recholl grade ...)")
+        result = grade(build_adapter(config, MemoryUsageStore()), item, answer)
+    except AiError as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 1
+    print(f"score: {result.score:g}\nfeedback: {result.feedback}")
+    print(
+        f"tokens: in={result.tokens_in} out={result.tokens_out}  cost: ${result.cost:.6f} "
+        f"({config.model})"
+    )
+    print("note: spending is not saved between runs until M4a (SQLite)", file=sys.stderr)
+    return 0
 
 
 def cmd_init(repo: Path, force: bool) -> int:
@@ -138,6 +195,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_cards_write(args.dir) if args.write else cmd_cards(args.dir, args.json)
     if args.command == "validate":
         return cmd_validate(args.repo, args.json, args.commit)
+    if args.command == "grade":
+        return cmd_grade(args.question, args.id, args.answer)
     if args.command == "init":
         return cmd_init(args.repo, args.force)
     parser.print_help()
