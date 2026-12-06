@@ -21,10 +21,14 @@ FROM python:3.12-slim-bookworm AS runtime
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
+# git + ssh for `recholl sync` (read-only deploy key; design §4 "git CLI").
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 recholl \
     && useradd --system --uid 10001 --gid recholl --no-create-home recholl \
     && mkdir /data && chown recholl:recholl /data
-# The database (and from M4a-2 the notes checkout) live here; compose mounts a volume.
+# The database and the notes checkout (/data/notes) live here; compose mounts a volume.
 ENV DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv

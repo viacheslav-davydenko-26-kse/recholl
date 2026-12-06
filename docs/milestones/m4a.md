@@ -1,9 +1,16 @@
 # M4a: storage and git sync
 
 > Written for the owner. Plain words first; evidence at the end.
-> **State: part 1 of 2 (M4a-1) in review.** Part 2 (M4a-2: git sync) fills in the Accept evidence.
+> **State: M4a-1 (store) merged (#12); M4a-2 (git sync of notes and cards) in review; M4a-3 (question import and stale questions) next.** M4a-2 was split because it went over about 450 lines (as planned).
 
 ## 1. What you can do now
+Once the notes repo and its read-only key exist (see `docs/dev.md` → "Notes repo"):
+```
+uv run --env-file .env recholl sync
+```
+What you should see: `commit=… notes: active=N ignored=N deleted=N renamed=N cards=N time=…s`. Run it again after you rename, delete or edit notes: renames are followed and progress stays with the cards.
+
+Spending (M4a-1):
 ```
 uv run --env-file .env recholl grade --question tests/fixtures/grading/cases.json --id list-slice --answer "…"
 sqlite3 data/recholl.sqlite3 'select date, model, cost from ai_usage'
@@ -16,17 +23,35 @@ What you should see: each grading is a row in `data/recholl.sqlite3`. The monthl
 - The rest of the app talks to two small interfaces: `Store` (notes, cards, progress, sync state) and M3's `UsageStore` (spending and notices). Sync (M4a-2) and the daily session (M4b) will use only these interfaces.
 - A note's identity is a number (`note.id`). A rename updates its `path`, so its history stays attached.
 
-### Plan for M4a-2 (next PR)
-- The git wrapper uses the deploy key through `GIT_SSH_COMMAND`. Only `ssh`, `https` and `file` remote URLs are allowed.
-- `recholl sync`:
-  1. clone or `pull --ff-only`
-  2. `diff --find-renames` → update the note's `path`
-  3. scan the notes with the ignore rules
-  4. carry card progress (rename, your merge and split rules)
-  5. import the questions; mark the stale ones
-- Docker gets `git` and `ssh`. The five Accept tests come with it.
+### Sync (M4a-2)
+- The git wrapper (`sync/git.py`) is still the only code that runs git. It uses the deploy key through `GIT_SSH_COMMAND` (`IdentitiesOnly`, `BatchMode`, host key recorded on first contact in `$DATA_DIR/known_hosts`), allows only `ssh`, `https` and `file` remote URLs, and never shows the key path in an error.
+- `recholl sync` (`sync/run.py`):
+  1. clone on the first run, then `pull --ff-only` (a rewritten upstream history fails loudly; there is no reset)
+  2. `diff --break-rewrites --find-renames` since the last synced commit → the note row gets its new `path` and keeps its identity (a swap of two notes counts as two renames). If that commit no longer exists (history rewritten, checkout cloned again), renames since then are skipped with a warning.
+  3. scan the checkout with the ignore rules: each note is `active`, `ignored` or `deleted`
+  4. cards of each active note, with progress carried from **that note's cards as they were before this sync**: a renamed note's text is split again under its old path, so its old cards line up with the new ones; your merge (first section's) and split (copy to each) rules apply. Card IDs come from the path, so a renamed note can land on IDs that hold another note's old history (a deleted note at that path, or the other half of a swap): its own progress wins, and if it had none it starts new. A restored note with no previous cards keeps the history stored under its IDs.
+  5. all store writes are one transaction: a failed sync changes nothing
+- A note that becomes ignored has its card text, heading and title wiped; IDs and progress stay. A never-seen ignored note gets no row at all, not even its path.
+- `recholl sync --no-pull` imports the checkout as it is.
+- An ssh URL without a deploy key is refused (no fallback to your own keys). A missing or empty key file is refused with a clear message.
+- A note that can't be read as UTF-8 keeps no active cards (a warning is printed).
 
-## 3. Changed files (M4a-1)
+### Next: M4a-3
+Import `.recholl/questions/` (same checks as `recholl validate`), mark stale questions, wipe the questions of ignored notes, and finish Accept 4 (0 questions) and 5 (with questions). Renamed notes' questions are not remapped: your agent rewrites them (your decision).
+
+## 3. Changed files
+M4a-2:
+| File | Why |
+|---|---|
+| `src/recholl/sync/git.py` | deploy key (`Ssh`), protocol allowlist, `clone`, `pull`, `head`, `renames`, `tracked_blobs` |
+| `src/recholl/sync/run.py` | `recholl sync`: renames, statuses, cards, progress carry |
+| `src/recholl/cli.py` | `recholl sync [--no-pull]` |
+| `scripts/check.sh` | grep: no process calls outside `sync/git.py` |
+| `Dockerfile`, `compose.yaml` | `git` + `openssh-client`; the server's key copy as a compose secret; `NOTES_DIR=/data/notes` |
+| `.env.example`, `docs/dev.md` | `NOTES_REPO_URL`, `NOTES_DEPLOY_KEY_PATH`, `NOTES_DEPLOY_KEY_DOCKER_PATH`, `NOTES_DIR`; key setup |
+| `tests/test_sync.py` | Accept 1, 2, 4, 5, plus: merge, split, split after merge, swap (different and same headings), rename onto a deleted note's path, rename back, missing last commit, unreadable note, failed pull, key checks |
+
+M4a-1:
 | File | Why |
 |---|---|
 | `src/recholl/store/migrations/001_init.sql` | §3 schema, version 1 |
@@ -41,7 +66,11 @@ What you should see: each grading is a row in `data/recholl.sqlite3`. The monthl
 | `.env.example`, `docs/*` | `DATA_DIR`; decisions; status |
 
 ## 4. Decisions made without you
-Each one is also in `docs/decisions.md` (2026-12-06, M4a storage).
+Each one is also in `docs/decisions.md` (2026-12-06, M4a storage and M4a sync).
+- The server splits notes into cards itself, with the same code as the agent, instead of reading `.recholl/cards/`. Why: the ignore rules are applied on the server, so privacy doesn't depend on the agent's snapshot. Cheap to undo: one function.
+- Renames use `--break-rewrites` too, so swapping two notes is seen as two renames.
+- Host keys: recorded on first contact (`accept-new`), refused if they change later.
+- A never-seen ignored note gets no row; a note that becomes ignored keeps only IDs and progress.
 - No `renamed→path` note status: the integer `note.id` is the identity, and a rename changes `path`. Cheap to undo: one CHECK constraint.
 - One store class serves both interfaces and shares one connection between threads behind a lock. Cheap to undo: callers see only the interfaces.
 - Money is stored as text and summed as `Decimal`, never float.
@@ -49,11 +78,18 @@ Each one is also in `docs/decisions.md` (2026-12-06, M4a storage).
 ## 5. Evidence
 | Accept item (from `docs/design.md` §M4a) | Measured value | How measured |
 |---|---|---|
-| 1. A renamed card keeps `reps`, `due`, `stability` | M4a-2 | — |
-| 2. A delete keeps history; a restore brings it back | M4a-2 | — |
-| 3. The wrapper refuses push/commit/reset; grep in check.sh | refusal test exists since M2a; grep: M4a-2 | `tests/test_git.py::test_wrapper_refuses` |
-| 4. An ignored path → 0 cards, 0 questions | M4a-2 | — |
-| 5. The 20-file vault syncs in < 10 s | M4a-2 | — |
+| 1. A renamed card keeps `reps`, `due`, `stability` | after `git mv`: same note id; the card (same text and `content_hash`) has `reps=3`, the same `due`, `stability=4.25`. Its ID changes with the path (M1 decision 4: "M4a moves progress from old IDs to new IDs"), so "the same card ID" is read as "the same card". | `tests/test_sync.py::test_accept1_git_mv_keeps_reps_due_and_stability` |
+| 2. A delete keeps history; a restore brings it back | `status=deleted`, ReviewState kept (`reps=5`); after re-adding: same note id, same card ID, `reps=5` | `test_accept2_delete_keeps_history_and_restore_brings_it_back` |
+| 3. The wrapper refuses push/commit/reset; grep in check.sh | refused (`not allowed`); `scripts/check.sh` exits 1 when a `src/` file outside `sync/git.py` imports `subprocess` (checked with a throwaway file); the pattern also catches `asyncio.create_subprocess_*`, `os.posix_spawn` and `pty.spawn` | `tests/test_git.py::test_wrapper_refuses`, check.sh step "only sync/git.py runs subprocesses" |
+| 4. An ignored path → 0 cards, 0 questions | **done except questions:** 0 cards and no note row; the question import arrives in M4a-3 | `test_accept4_an_ignored_path_imports_no_cards` |
+| 5. The 20-file vault syncs in < 10 s | **0.10 s** clone + sync, 20 notes, 60 cards (without questions until M4a-3). The vault is the 4 fixture notes copied into 5 folders (your choice). | `pytest -s tests/test_sync.py -k accept5` |
+
+M4a-2 extra evidence:
+| Item | Measured value | How measured |
+|---|---|---|
+| In the container | `recholl sync` twice from a `file://` repo: 4 notes, 12 cards; 35 MB max RSS | `docker compose -p m4a2check run …` (then `down -v`) |
+| Image size | 343 MB (was 214 MB): Debian's `git` brings perl and curl. RAM is unaffected. | `docker image ls recholl:local` |
+| The key works for uid 10001 | `ssh-keygen -y` reads `/run/secrets/notes_deploy_key` when the copy is owned by 10001 (mode 400); with no copy set, `recholl sync` says "the deploy key file … is missing or empty" | dummy key, `compose run` |
 
 M4a-1 scope (not Accept items, from the brief):
 | Item | Measured value | How measured |
@@ -64,6 +100,13 @@ M4a-1 scope (not Accept items, from the brief):
 | Spending survives a container restart | 0.01 written in one `compose run` → 0.01 read in the next; image 214 MB (was 210 MB) | `docker compose -p m4a1check run --rm recholl python -c …`, then `down -v` |
 
 ## 6. Not done / known risks
-- M4a-2 work: everything about git and sync (see the plan above).
+- M4a-3: question import, stale questions, Accept 4 (questions) and 5 (with questions).
+- A rename together with a large edit (git similarity below 50 %) counts as delete + add: that card's progress starts over. So does a note deleted in one sync and re-added at another path later.
+- A new note (not a rename) created at a deleted note's path takes over that note's row and history, as a restore would: git can't tell the two apart.
+- Renames made between a lost synced commit and now (rewritten history) aren't followed.
+- Renaming a heading gives new card IDs (decision 4 of M1), so its progress starts over.
+- After a rename, the note's questions wait for your agent to rewrite them (your decision).
+- The image is 129 MB bigger because of `git`.
+- In Docker the server needs its own key copy owned by uid 10001 (compose ignores secret `uid`/`mode` outside Swarm). Steps in `docs/dev.md`.
 - Never call the AI inside a store transaction: the usage methods raise there on purpose, so spending is never rolled back.
 - Running `recholl grade` on the host from different folders without `DATA_DIR` set uses a different `./data` each time, so each one gets its own budget. Set `DATA_DIR` in `.env` to an absolute path to avoid it.

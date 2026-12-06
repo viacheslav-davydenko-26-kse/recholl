@@ -11,9 +11,21 @@ services:
       - "127.0.0.1:${RECHOLL_PORT:-8000}:8000"
     mem_limit: 512m
     environment:
-      DATA_DIR: /data  # wins over DATA_DIR in .env, which is for running on the host
+      # These win over .env, whose DATA_DIR and key path are for running on the host.
+      DATA_DIR: /data
+      NOTES_DIR: /data/notes
+      NOTES_DEPLOY_KEY_PATH: /run/secrets/notes_deploy_key
     volumes:
       - recholl-data:/data  # the database: AI spending and progress survive rebuilds
+    secrets:
+      - notes_deploy_key
+
+secrets:
+  notes_deploy_key:
+    # Read-only deploy key of the notes repo, on the host. Never inside the repo folder.
+    # The container user (uid 10001) must own it (mode 400): see docs/dev.md.
+    # A separate copy from the host's NOTES_DEPLOY_KEY_PATH. Unset: sync says the key is missing.
+    file: ${NOTES_DEPLOY_KEY_DOCKER_PATH:-/dev/null}
 
 volumes:
   recholl-data:
