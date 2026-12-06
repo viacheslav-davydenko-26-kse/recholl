@@ -8,7 +8,7 @@
 | M1 | done | Turn notes into readable cards | [m1](milestones/m1.md) |
 | M2a | done | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
 | M2b | done | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
-| M3 | in review (PR open) | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
+| M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
 | M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
 | M4b | not started | Picks each day's cards and quiz | — |
 | M5a | not started | The daily reminder arrives in Telegram | — |
@@ -22,11 +22,11 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M4a: storage and git sync (`docs/design.md` §M4a) once M3 is merged.
+M4a: storage and git sync (`docs/design.md` §M4a). Plan first; the ORM and migrations choice needs the owner (decision format).
 
 ## Open items for the owner
 - Before M4a: create the notes repo and its read-only deploy key.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
-2026-12-06: M3a merged (#9); M3b measured (9/10 agree) and in review. Earlier the same day: M2 done. M2a (#4) and M2b (#6, #7) are merged; the owner accepted the delegated 30-question check (30/30 ok from 24 notes).
+2026-12-06: M3 done. M3a (#9) and M3b (#10) are merged; 9 of 10 grades match the owner's, $0.006 for 60 gradings a month. Earlier the same day: M2 done. M2a (#4) and M2b (#6, #7) are merged; the owner accepted the delegated 30-question check (30/30 ok from 24 notes).
