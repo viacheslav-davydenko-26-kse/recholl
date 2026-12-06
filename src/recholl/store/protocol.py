@@ -66,6 +66,18 @@ class ReviewState:
     last_review: str | None = None
 
 
+@dataclass(frozen=True)
+class NoteIssueRow:  # design §3 NoteIssue; rows are created by M7
+    id: int | None
+    note_path: str
+    line: int | None
+    quote: str
+    kind: Literal["fact", "code", "typo", "broken_char"]
+    suggestion: str | None
+    status: Literal["open", "fixed", "dismissed"]
+    found_at_commit: str | None = None
+
+
 class Store(Protocol):
     def transaction(self) -> AbstractContextManager[None]:
         """All writes inside commit together or not at all. Never `await` or call the AI
@@ -91,6 +103,15 @@ class Store(Protocol):
     def review_state(self, card_id: str) -> ReviewState | None: ...
 
     def save_review_state(self, state: ReviewState) -> None: ...
+
+    def note_issues(self) -> list[NoteIssueRow]: ...
+
+    def save_note_issue(self, issue: NoteIssueRow) -> NoteIssueRow: ...
+
+    def setting(self, key: str) -> str | None:
+        """An owner setting (§3 Settings) as stored, or None for the default."""
+
+    def set_setting(self, key: str, value: str) -> None: ...
 
     def sync_value(self, key: str) -> str | None: ...
 

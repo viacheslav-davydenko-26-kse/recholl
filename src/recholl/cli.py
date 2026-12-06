@@ -8,6 +8,7 @@ import sys
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
+from datetime import date, datetime
 from pathlib import Path
 
 from recholl import __version__
@@ -39,7 +40,61 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument(
         "--no-pull", action="store_true", help="import the checkout in NOTES_DIR as it is"
     )
+    today = sub.add_parser("today", help="show the cards and quiz for a day (read-only preview)")
+    today.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD (default: today)")
+    today.add_argument("--seed", type=int, default=0, help="same date and seed → same day")
+    today.add_argument("--json", action="store_true", help="print the day as JSON")
     return parser
+
+
+def cmd_today(day: "date | None", seed: int, as_json: bool) -> int:
+    from zoneinfo import ZoneInfo
+
+    from recholl.srs.day import build_day, setting
+    from recholl.store.sqlite import SqliteStore
+
+    try:
+        store = SqliteStore.open_default()
+    except (OSError, sqlite3.Error) as exc:
+        print(f"recholl: can't open the database under DATA_DIR: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if day is None:
+            day = datetime.now(ZoneInfo(setting(store, "timezone"))).date()
+        result = build_day(store, day, seed)
+    finally:
+        store.close()
+    if as_json:
+        out = {
+            "date": result.date.isoformat(),
+            "cards": [
+                {"id": c.id, "heading": list(c.heading), "words": c.words} for c in result.cards
+            ],
+            "quiz": [
+                {
+                    "id": p.question.id,
+                    "type": p.question.type,
+                    "pool": p.pool,
+                    "card_ids": list(p.question.card_ids),
+                    "prompt": p.question.prompt,
+                }
+                for p in result.quiz
+            ],
+        }
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0
+    print(
+        f"{result.date}: read {len(result.cards)} card(s), "
+        f"{sum(c.words for c in result.cards)} words"
+    )
+    for c in result.cards:
+        print(f"  {' › '.join(c.heading) or '(top)'}  [{c.id}, {c.words} words]")
+    print(f"quiz: {len(result.quiz)} question(s)")
+    for i, p in enumerate(result.quiz, 1):
+        prompt = " ".join(p.question.prompt.split())[:70]
+        print(f"  {i:2}. [{p.question.type}, {p.pool}] {prompt}")
+    print(f"due cards={result.due_cards} new cards={result.new_cards}", file=sys.stderr)
+    return 0
 
 
 def cmd_sync(no_pull: bool) -> int:
@@ -241,6 +296,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_validate(args.repo, args.json, args.commit)
     if args.command == "grade":
         return cmd_grade(args.question, args.id, args.answer)
+    if args.command == "today":
+        return cmd_today(args.date, args.seed, args.json)
     if args.command == "sync":
         return cmd_sync(args.no_pull)
     if args.command == "init":

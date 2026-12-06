@@ -18,7 +18,7 @@ from importlib import resources
 from pathlib import Path
 
 from recholl.ai.usage import Notice, UsageRow
-from recholl.store.protocol import CardRow, NoteRow, QuestionRow, ReviewState
+from recholl.store.protocol import CardRow, NoteIssueRow, NoteRow, QuestionRow, ReviewState
 
 DB_FILE = "recholl.sqlite3"
 _MIGRATION = re.compile(r"^(\d{3})_\w+\.sql$")
@@ -252,6 +252,40 @@ class SqliteStore:
             ),
         )
 
+    def note_issues(self) -> list[NoteIssueRow]:
+        return [
+            NoteIssueRow(*r) for r in self._rows(f"SELECT {_ISSUE} FROM note_issue ORDER BY id")
+        ]
+
+    def save_note_issue(self, issue: NoteIssueRow) -> NoteIssueRow:
+        values = (issue.note_path, issue.line, issue.quote, issue.kind, issue.suggestion)
+        values += (issue.status, issue.found_at_commit)
+        with self._lock:
+            if issue.id is None:
+                cur = self._run(
+                    f"INSERT INTO note_issue ({_ISSUE.removeprefix('id, ')})"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    values,
+                )
+                return NoteIssueRow(cur.lastrowid, *values)
+            self._run(
+                "UPDATE note_issue SET note_path = ?, line = ?, quote = ?, kind = ?,"
+                " suggestion = ?, status = ?, found_at_commit = ? WHERE id = ?",
+                (*values, issue.id),
+            )
+            return issue
+
+    def setting(self, key: str) -> str | None:
+        rows = self._rows("SELECT value FROM settings WHERE key = ?", (key,))
+        return rows[0][0] if rows else None
+
+    def set_setting(self, key: str, value: str) -> None:
+        self._run(
+            "INSERT INTO settings (key, value) VALUES (?, ?)"
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
     def sync_value(self, key: str) -> str | None:
         rows = self._rows("SELECT value FROM sync_state WHERE key = ?", (key,))
         return rows[0][0] if rows else None
@@ -320,6 +354,7 @@ _QUESTION = (
     "id, note_id, card_ids, type, prompt, options, correct, explanation, rubric, language,"
     " generated_by, source_commit, card_hashes, status"
 )
+_ISSUE = "id, note_path, line, quote, kind, suggestion, status, found_at_commit"
 _REVIEW = "card_id, due, stability, difficulty, reps, lapses, last_review"
 
 

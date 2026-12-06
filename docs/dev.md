@@ -58,6 +58,7 @@ sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-no
 Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
 
 ## Gotchas
+- **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
 - **A local test repo owned by another user is refused** by git (`detected dubious ownership`), e.g. a host folder mounted into the container (uid 10001). Real remotes (ssh/https) aren't affected; for a local check, copy the repo into the volume and `chown` it to 10001.
 - **Tests must not write `./data/`.** `tests/conftest.py` points `DATA_DIR` at a temp folder for every test (autouse). A CLI test once created `data/recholl.sqlite3` in the checkout before that fixture existed.
