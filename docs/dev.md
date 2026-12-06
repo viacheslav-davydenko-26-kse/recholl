@@ -17,8 +17,10 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 ## Running with the AI key
 - The app doesn't read `.env` itself (compose passes it in). For the CLI use `uv run --env-file .env recholl grade --question tests/fixtures/grading/cases.json --id list-slice --answer "…"`.
 - `scripts/grade_eval.py` (M3 measurement) is run the same way and spends cents.
+- Spending is kept in `$DATA_DIR/recholl.sqlite3` (default `./data/`), so the monthly limit holds across runs. To look: `sqlite3 data/recholl.sqlite3 'select * from ai_usage'`.
 
 ## Gotchas
+- **Tests must not write `./data/`.** `tests/conftest.py` points `DATA_DIR` at a temp folder for every test (autouse). A CLI test once created `data/recholl.sqlite3` in the checkout before that fixture existed.
 - **`main` is protected** (ruleset `protect main`): no direct pushes, force-pushes or deletion; merge only through a PR whose `check` and `docker-build` CI jobs pass. If a CI job is renamed, update the ruleset in the same PR, or every PR waits for a check that no longer exists.
 - **ruff formats Python code blocks inside Markdown.** `pyproject.toml` limits ruff to Python files (`include`) and also excludes `tests/fixtures/`. Never remove either, or `ruff format .` would rewrite `docs/design.md` and the owner's notes.
 - **File names are compared in Unicode NFC.** macOS stores names decomposed (NFD), so `й.md` can be two different byte strings. `notes/ignore.py` and card IDs normalise paths to NFC; do the same anywhere a note path is compared or hashed.

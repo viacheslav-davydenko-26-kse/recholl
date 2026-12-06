@@ -1,5 +1,5 @@
-"""AiUsage log and owner notices. `MemoryUsageStore` stands in until SQLite arrives in M4a;
-the SQLite store will implement the same `UsageStore` protocol."""
+"""AiUsage log and owner notices: the `UsageStore` protocol. `store.sqlite.SqliteStore`
+implements it, so spending survives a restart."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -35,21 +35,3 @@ class UsageStore(Protocol):
 
     def add_notice(self, notice: Notice) -> bool:
         """Store the notice unless one of the same kind exists for that month. True if stored."""
-
-
-class MemoryUsageStore:
-    def __init__(self) -> None:
-        self.rows: list[UsageRow] = []
-        self.notices: list[Notice] = []
-
-    def add(self, row: UsageRow) -> None:
-        self.rows.append(row)
-
-    def spent(self, month: str) -> Decimal:
-        return sum((r.cost for r in self.rows if month_of(r.date) == month), Decimal(0))
-
-    def add_notice(self, notice: Notice) -> bool:
-        if any(n.kind == notice.kind and n.month == notice.month for n in self.notices):
-            return False
-        self.notices.append(notice)
-        return True

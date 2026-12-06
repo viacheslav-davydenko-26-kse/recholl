@@ -8,7 +8,7 @@ from recholl.ai.adapter import AiError, Completion, Request
 from recholl.ai.config import AiConfig
 from recholl.ai.guard import GuardedAdapter
 from recholl.ai.redact import MASK, install_logging_redaction, scrub
-from recholl.ai.usage import MemoryUsageStore
+from recholl.store.sqlite import SqliteStore
 
 KEY = "sk-ant-api03-TESTKEY1234567890abcdef"
 
@@ -29,7 +29,7 @@ class LeakyAdapter:
 
 
 def test_key_is_not_in_the_exception_text() -> None:
-    adapter = GuardedAdapter(LeakyAdapter(), MemoryUsageStore(), Decimal("2"))
+    adapter = GuardedAdapter(LeakyAdapter(), SqliteStore(":memory:"), Decimal("2"))
     with pytest.raises(AiError) as info:
         adapter.complete(Request("s", "u", 100))
     exc = info.value

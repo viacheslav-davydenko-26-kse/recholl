@@ -9,7 +9,7 @@
 | M2a | done | Question format the server can trust, and `recholl validate` | [m2a](milestones/m2a.md) |
 | M2b | done | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
-| M4a | not started | Server pulls the notes repo and keeps progress through renames | — |
+| M4a | in progress | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | not started | Picks each day's cards and quiz | — |
 | M5a | not started | The daily reminder arrives in Telegram | — |
 | M5b | not started | The whole quiz in Telegram | — |
@@ -22,11 +22,12 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M4a: storage and git sync (`docs/design.md` §M4a). Plan first; the ORM and migrations choice needs the owner (decision format).
+M4a-2: git wrapper with the deploy key, `recholl sync` and the five Accept tests (plan in `docs/milestones/m4a.md`). M4a-1 (SQLite store, spending kept across restarts) is in review.
 
 ## Open items for the owner
 - Before M4a: create the notes repo and its read-only deploy key.
 - Before M5a: get a bot token from @BotFather and your `chat_id`.
 
 ## Last updated
+2026-12-06: M4a-1 in review: SQLite store for §3 (stdlib `sqlite3`, owner's choice), and AI spending now survives a restart. M4a is split in two PRs.
 2026-12-06: M3 done. M3a (#9) and M3b (#10) are merged; 9 of 10 grades match the owner's, $0.006 for 60 gradings a month. Earlier the same day: M2 done. M2a (#4) and M2b (#6, #7) are merged; the owner accepted the delegated 30-question check (30/30 ok from 24 notes).
