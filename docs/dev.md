@@ -22,21 +22,21 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 ## Notes repo (M4a)
 The server reads your notes repo with its own key, which can only read. Do this once.
 
-**1. Make the key** (on your machine, outside this folder; no passphrase, because the server runs unattended):
+**1. Make the key** in `.local/` (git and Docker both ignore that folder; no passphrase, because the server runs unattended). Run it from the project folder:
 ```
-ssh-keygen -t ed25519 -N '' -f ~/recholl-notes-key
+ssh-keygen -t ed25519 -N '' -f .local/recholl-notes-key
 ```
-This makes two files: `~/recholl-notes-key` (private: never share it, never commit it) and `~/recholl-notes-key.pub` (public: this one goes to GitHub).
+This makes two files: `.local/recholl-notes-key` (private: never share it, never paste it into a chat or an issue) and `.local/recholl-notes-key.pub` (public: this one goes to GitHub). If the private key was ever shared, make a new one and replace the deploy key on GitHub.
 
 **2. Give GitHub the public key, read-only.** Open the notes repo on GitHub → **Settings** → **Deploy keys** → **Add deploy key**:
 - Title: `recholl-server`
-- Key: the single line in `~/recholl-notes-key.pub` (`cat ~/recholl-notes-key.pub`)
+- Key: the single line in `.local/recholl-notes-key.pub` (`cat .local/recholl-notes-key.pub`)
 - **Leave "Allow write access" unticked.**
 
 **3. Point `.env` at the repo and the private key** (absolute path):
 ```
 NOTES_REPO_URL=git@github.com:<you>/<notes>.git
-NOTES_DEPLOY_KEY_PATH=/home/<you>/recholl-notes-key
+NOTES_DEPLOY_KEY_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key
 ```
 Leave `NOTES_DIR` empty: the checkout goes to `data/notes/`.
 
@@ -53,9 +53,9 @@ The first run clones the repo; later runs pull. Expect one line like `commit=…
 
 **Docker (later, from M5a):** the container user (uid 10001) must own its own copy of the key. Compose can't change a secret's owner outside Swarm, and ssh refuses a key that others can read:
 ```
-sudo install -o 10001 -g 10001 -m 400 ~/recholl-notes-key ~/recholl-notes-key.docker
+sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-notes-key.docker
 ```
-Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
+Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
 
 ## Gotchas
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
