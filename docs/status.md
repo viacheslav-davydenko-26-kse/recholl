@@ -22,13 +22,14 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic, (2) bot setup, (3) reminder and single process. It needs your bot token and `chat_id` before the Docker check in PR 3.
+M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic (#18, merged), (2) bot setup (open), (3) reminder and single process. It needs your bot token and `chat_id` before the Docker check in PR 3.
 
 ## Open items for the owner
 - Replace the notes deploy key: its private half was shared in a chat on 2026-12-07 (steps in `docs/dev.md` → "Notes repo", step 1–2; delete the old `recholl-server` deploy key on GitHub).
 - For M5a: put a bot token from @BotFather and your `chat_id` in `.env` (`docs/dev.md` → "Telegram bot").
 
 ## Last updated
+2026-12-13: M5a part 2: owner-only bot, `/start`, `/settings`, uk/en texts, token masking. Part 1 (#18) is merged.
 2026-12-13: M4b done (#17 merged). M5a started; plan approved.
 2026-12-07: M4b in review: FSRS scheduling (days only) and `build_day`; `recholl today --date` previews any day.
 2026-12-07: M4a done. M4a-1 (#12), M4a-2 (#13) and M4a-3 (#14) are merged; `/verify M4a` passed on #14. Notes repo setup rewritten step by step in `docs/dev.md`. The deploy key works: the first real `recholl sync` cloned the notes repo (56 notes, 224 cards, 0.16 s).

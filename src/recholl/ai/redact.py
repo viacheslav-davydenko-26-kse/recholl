@@ -15,6 +15,8 @@ _PATTERNS = (
     re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"),
     re.compile(r"(?i)\b(x-api-key|authorization)(['\"]?\s*[:=]\s*['\"]?)[^\s'\",}]+"),
 )
+# A Telegram bot token, also as it sits in an API URL (`…/bot<token>/getUpdates`).
+_TELEGRAM = re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}")
 MASK = "[REDACTED]"
 
 
@@ -26,6 +28,7 @@ def register_secret(value: str | None) -> None:
 def scrub(text: str) -> str:
     for secret in sorted(_secrets, key=len, reverse=True):
         text = text.replace(secret, MASK)
+    text = _TELEGRAM.sub(MASK, text)
     text = _PATTERNS[0].sub(MASK, text)
     text = _PATTERNS[1].sub(rf"\1 {MASK}", text)
     return _PATTERNS[2].sub(rf"\1\2{MASK}", text)

@@ -101,3 +101,10 @@ def test_config_defaults() -> None:
         "claude-haiku-5-5",
         Decimal("2.00"),
     )
+
+
+def test_a_telegram_token_is_masked_even_if_never_registered() -> None:
+    token = "9876543210" + ":" + "Zz_-9" * 7  # built here: no token-shaped text in the repo
+    url = f"https://api.telegram.org/bot{token}/getUpdates"
+    assert scrub(url) == f"https://api.telegram.org/bot{MASK}/getUpdates"
+    assert scrub("due 2026-12-13T09:00:00") == "due 2026-12-13T09:00:00"
