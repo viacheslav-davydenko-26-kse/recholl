@@ -10,6 +10,7 @@ import shlex
 import signal
 import subprocess
 import unicodedata
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -86,6 +87,20 @@ def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
     return proc.stdout
 
 
+_running: set[subprocess.Popen] = set()
+
+
+def _signal(proc: subprocess.Popen, sig: int) -> None:
+    with suppress(ProcessLookupError):  # already gone
+        os.killpg(proc.pid, sig)
+
+
+def stop_all() -> None:
+    """End every git command now running (server shutdown): its caller gets a GitError."""
+    for proc in list(_running):
+        _signal(proc, signal.SIGTERM)
+
+
 def _run_limited(argv: list[str], env: dict[str, str], timeout: float):
     """`subprocess.run` with a time limit that also ends git's children (ssh), which would
     otherwise keep the output pipes open. SIGTERM first, so clone removes its half-made copy."""
@@ -97,15 +112,18 @@ def _run_limited(argv: list[str], env: dict[str, str], timeout: float):
         env=env,
         start_new_session=True,  # its own process group
     ) as proc:
+        _running.add(proc)
         try:
             out, err = proc.communicate(timeout=timeout)
         except BaseException:
-            os.killpg(proc.pid, signal.SIGTERM)
+            _signal(proc, signal.SIGTERM)
             try:
                 proc.communicate(timeout=5)
             except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
+                _signal(proc, signal.SIGKILL)
             raise
+        finally:
+            _running.discard(proc)
     return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 

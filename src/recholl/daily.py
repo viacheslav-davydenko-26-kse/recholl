@@ -73,8 +73,8 @@ def load_session(store: Store, day: date) -> Session | None:
     """The stored day. Cards and questions that have since been removed, ignored or made
     stale are left out: an ignored note's text must not be shown."""
     row = store.daily_session(day.isoformat())
-    if row is None:
-        return None
+    if row is None or (not row.shown_card_ids and row.quiz_id is None):
+        return None  # an empty row only records that the reminder went out
     cards = {c.id: c for c in selectable_cards(store)}
     quiz = store.quiz(row.quiz_id) if row.quiz_id is not None else None
     questions = {q.id: q for n in store.notes() for q in store.questions(n.id)}
@@ -105,7 +105,8 @@ def get_or_create_session(store: Store, day: date) -> Session | None:
         if new.questions:
             ids = tuple(q.id for q in new.questions)
             quiz_id = store.save_quiz(QuizRow(None, day.isoformat(), ids)).id
-        row = replace(new.row, quiz_id=quiz_id)
+        old = store.daily_session(day.isoformat())
+        row = replace(new.row, quiz_id=quiz_id, sent_at=old.sent_at if old else None)
         store.save_daily_session(row)
         return replace(new, row=row, stored=True)
 

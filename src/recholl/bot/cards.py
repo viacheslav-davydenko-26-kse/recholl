@@ -73,6 +73,8 @@ def card_messages(title: str, heading: tuple[str, ...], text: str) -> list[tuple
             chunks[-1].append((is_code, piece))
             size += _units(piece) + 1
     head = " › ".join((title, *heading))[:200]
+    # Telegram refuses an empty message: a cut can leave a piece with only blank lines.
+    chunks = [c for c in chunks if any(line.strip() for _, line in c)] or [[]]
     out = []
     for i, chunk in enumerate(chunks):
         html, plain = _html(chunk), "\n".join(line for _, line in chunk)

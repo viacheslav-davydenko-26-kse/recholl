@@ -21,6 +21,9 @@ from recholl.store.protocol import Store
 
 log = logging.getLogger(__name__)
 
+SYNC_WAIT = 40.0  # seconds; a slower sync goes on, and the reminder is still on time
+PROGRESS = "reminder_progress"  # sync_state: "<date> <messages delivered>"
+
 
 class Reminder:
     def __init__(
@@ -55,10 +58,11 @@ class Reminder:
         if self.sync is None or self._synced == day:
             return
         self._synced = day
-        try:
-            await asyncio.to_thread(self.sync)
-        except Exception as exc:
-            log.warning("sync failed, sending the stored notes: %s", exc)
+        task = asyncio.ensure_future(asyncio.to_thread(self.sync))
+        task.add_done_callback(_report_sync)
+        done, _ = await asyncio.wait([task], timeout=SYNC_WAIT)  # doesn't cancel it
+        if not done:
+            log.warning("sync is slow, sending the stored notes")
 
     async def _send(
         self, text: str, keyboard: InlineKeyboardMarkup | None = None, **kwargs
@@ -83,18 +87,31 @@ class Reminder:
             note = notes[card.note_id]
             title = note.title or PurePosixPath(note.path).stem
             messages += card_messages(title, card.heading, card.text)
+        delivered = self._delivered(day)
         for i, (html, plain) in enumerate(messages, 1):
+            if i <= delivered:  # sent before a failure: don't repeat it every minute
+                continue
             keyboard = read_keyboard(day, lang) if i == len(messages) else None
             try:
                 await self._send(html, keyboard, parse_mode="HTML")
             except TelegramBadRequest as exc:  # one odd card must not block the day
                 log.warning("sending a card as plain text: %s", exc.message)
                 await self._send(plain, keyboard)
+            self.store.set_sync_value(PROGRESS, f"{day.isoformat()} {i}")
+
+    def _delivered(self, day: date) -> int:
+        saved, _, count = (self.store.sync_value(PROGRESS) or "").partition(" ")
+        return int(count) if saved == day.isoformat() else 0
 
     async def _send_notices(self) -> None:
         for notice in self.store.unsent_notices():
             await self._send(notice.text)
             self.store.mark_notice_sent(notice, self.clock().isoformat(timespec="seconds"))
+
+
+def _report_sync(task: asyncio.Future) -> None:
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        log.warning("sync failed, sending the stored notes: %s", exc)
 
 
 def build_scheduler(reminder: Reminder) -> AsyncIOScheduler:

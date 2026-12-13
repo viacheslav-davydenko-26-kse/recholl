@@ -17,6 +17,7 @@ from recholl.bot.config import BotConfig, BotConfigError
 from recholl.bot.reminder import Reminder, build_scheduler
 from recholl.store.protocol import Store
 from recholl.store.sqlite import SqliteStore
+from recholl.sync import git
 from recholl.sync.run import SyncConfig, fetch, sync
 
 log = logging.getLogger("recholl.serve")
@@ -83,6 +84,7 @@ async def run(
         return int(failed or not server.started)
     finally:
         server.should_exit = True
+        git.stop_all()  # a slow pull must not hold up the shutdown
         if scheduler is not None:
             scheduler.pause()
             try:  # let a send in progress finish and be recorded

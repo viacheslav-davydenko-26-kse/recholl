@@ -1,5 +1,6 @@
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -122,5 +123,18 @@ def test_a_hung_git_is_stopped_with_its_children(
     monkeypatch.setitem(git.TIMEOUTS, "pull", 0.5)
     start = time.monotonic()
     with pytest.raises(git.GitError, match="git pull timed out after 0.5 s"):
+        git.pull(tmp_path)
+    assert time.monotonic() - start < 10
+
+
+def test_stop_all_ends_a_running_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = tmp_path / "bin" / "git"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\nsleep 60\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
+    threading.Timer(0.5, git.stop_all).start()
+    start = time.monotonic()
+    with pytest.raises(git.GitError, match="git pull failed"):
         git.pull(tmp_path)
     assert time.monotonic() - start < 10

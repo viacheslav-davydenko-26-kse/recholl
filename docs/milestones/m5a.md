@@ -77,7 +77,9 @@ Reviewer (PR 1): the quiz-only day, blocked cards in a stored day, the double re
 ## 6. Not done / known risks
 - **No real reminder has arrived yet.** The clock test drives the job's own time check, not a real wait. Your one live reminder is the missing check; the 7-day run is M9.
 - The container has no notes until you make the Docker copy of the deploy key.
-- If one card of several fails to send, the cards before it are sent again on the retry.
+- A sync slower than 40 s (a very large first clone) goes on in the background, and that day's reminder uses the notes already stored.
+
+Reviewer (PR 3): no critical findings. Fixed: a failing send repeated the earlier cards every minute (major), a possible empty message, shutdown during a slow pull, and an empty day blocking notes that arrived later. Not changed: Ctrl+C on the CLI `recholl sync` no longer reaches git, and no test covers a shutdown in the middle of a send.
 - If a note is renamed between sending the day and "Read it", its new cards get no review from that tap.
 - A day stored before its questions were imported keeps no quiz.
 - The API can't be used by hand until M6 issues tokens (your choice).

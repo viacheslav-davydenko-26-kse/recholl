@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from test_srs import DAY1, MORNING, cid, seed_store
 from recholl import daily
 from recholl.ai.usage import Notice
 from recholl.api.schemas import SettingsPatch
+from recholl.bot import reminder as reminder_module
 from recholl.bot.cards import card_messages
 from recholl.bot.reminder import Reminder, build_scheduler
 from recholl.i18n import MESSAGES
@@ -163,6 +165,44 @@ def test_a_failed_send_is_tried_again_and_syncs_once(store: SqliteStore) -> None
     assert store.daily_session(DAY1.isoformat()).sent_at and synced == [1]
 
 
+def test_a_send_that_keeps_failing_does_not_repeat_earlier_cards(store: SqliteStore) -> None:
+    class SecondFails(FakeSession):
+        broken = True
+
+        async def make_request(self, bot: Bot, method: TelegramMethod, timeout=None):
+            if self.broken and len(self.calls) >= 1 and method.reply_markup is not None:
+                raise ConnectionError("flood control")
+            return await super().make_request(bot, method, timeout)
+
+    set_up(store, "09:00")
+    session = SecondFails()
+    job = Reminder(store, Bot(TOKEN, session=session), OWNER, Clock())
+    for _ in range(5):
+        with pytest.raises(ConnectionError):
+            asyncio.run(job.tick())
+    assert len(sent(session)) == 1  # the first card, once
+    session.broken = False
+    asyncio.run(job.tick())
+    assert len(sent(session)) == 2 and sent(session)[-1].reply_markup is not None
+    assert store.daily_session(DAY1.isoformat()).sent_at
+
+
+def test_a_slow_sync_does_not_delay_the_reminder(
+    store: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+    monkeypatch.setattr(reminder_module, "SYNC_WAIT", 0.1)
+    set_up(store, "09:00")
+    job, session = reminder(store, Clock(), sync=lambda: release.wait(10))
+
+    async def go() -> None:
+        await job.tick()
+        assert len(sent(session)) == 2 and not release.is_set()
+        release.set()
+
+    asyncio.run(go())
+
+
 def test_a_failed_sync_still_sends_the_stored_notes(
     store: SqliteStore, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -192,6 +232,9 @@ def test_a_day_without_cards_says_so_once(tmp_path: Path, caplog: pytest.LogCapt
         asyncio.run(job.tick())
     assert [m.text for m in sent(session)] == [MESSAGES["en"]["no_cards"]]
     assert f"reminder for {DAY1} sent at 2026-12-07T07:00:00+00:00" in caplog.text
+    seed_store(tmp_path / "empty.sqlite3")  # notes arrive later the same day
+    assert daily.get_or_create_session(store, DAY1).cards
+    assert store.daily_session(DAY1.isoformat()).sent_at  # the send record is kept
 
 
 def test_a_budget_notice_is_sent_once(store: SqliteStore) -> None:
@@ -229,13 +272,20 @@ def test_card_messages_escape_and_keep_code() -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["word " * 3000, "x" * 9000, "😀" * 5000, "```\n" + "line of code\n" * 900 + "```"],
-    ids=["words", "no-spaces", "emoji", "long-code"],
+    [
+        "word " * 3000,
+        "x" * 9000,
+        "😀" * 5000,
+        "```\n" + "line of code\n" * 900 + "```",
+        "```\n" + "x" * 3799 + "\n\n\n```",  # the cut leaves only blank lines over
+    ],
+    ids=["words", "no-spaces", "emoji", "long-code", "blank-tail"],
 )
 def test_long_cards_are_split_within_telegrams_limit(text: str) -> None:
     messages = card_messages("T", (), text)
-    assert len(messages) > 1
+    assert messages
     for html, plain in messages:
+        assert plain.strip()
         assert len(plain.encode("utf-16-le")) // 2 <= 4096  # Telegram counts the parsed text
         assert html.count("<pre>") == html.count("</pre>")
     joined = "".join(plain for _, plain in messages)
