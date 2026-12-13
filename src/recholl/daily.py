@@ -51,19 +51,24 @@ def load_session(store: Store, day: date) -> Session | None:
     return Session(
         row,
         [cards[cid] for cid in row.shown_card_ids if cid in cards],
-        [q for q in asked if q is not None and q.status == "active"],
+        [
+            q
+            for q in asked
+            if q is not None and q.status == "active" and set(q.card_ids) <= cards.keys()
+        ],
         stored=True,
     )
 
 
 def get_or_create_session(store: Store, day: date) -> Session | None:
-    """The day's cards and quiz, chosen once and then stored. None (and nothing stored) when
-    there is no card to show, so a later sync can still fill the day."""
+    """The day's cards and quiz, chosen once and then stored. A day may have a quiz and no
+    cards (all read, none due). None (and nothing stored) when it has neither, so a later
+    sync can still fill it."""
     with store.transaction():
         if existing := load_session(store, day):
             return existing
         new = preview(store, day)
-        if not new.cards:
+        if not new.cards and not new.questions:
             return None
         quiz_id = None
         if new.questions:
@@ -76,12 +81,23 @@ def get_or_create_session(store: Store, day: date) -> Session | None:
 
 def mark_session_read(store: Store, day: date, now: datetime) -> bool:
     """ "Read it": one review of each of the day's cards, once. False if the day isn't stored
-    or was already read."""
+    or was already read. Tapping an older day late skips cards reviewed since that day, and no
+    card gets two reading reviews on one date."""
     with store.transaction():
         session = load_session(store, day)
         if session is None or session.row.read_at is not None:
             return False
-        mark_read(store, [c.id for c in session.cards], now)
+        zone = timezone_of(store)
+        tapped = today(store, now)
+
+        def reviewed_since(card_id: str) -> bool:
+            state = store.review_state(card_id)
+            if state is None or state.last_review is None:
+                return False
+            last = datetime.fromisoformat(state.last_review).astimezone(zone).date()
+            return last > day or last == tapped
+
+        mark_read(store, [c.id for c in session.cards if not reviewed_since(c.id)], now)
         read_at = now.astimezone(UTC).isoformat(timespec="seconds")
         store.save_daily_session(replace(session.row, read_at=read_at))
         return True

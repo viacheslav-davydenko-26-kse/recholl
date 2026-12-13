@@ -1,7 +1,7 @@
 """M5a: the API and the day it shares with the bot."""
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -11,7 +11,8 @@ from test_srs import DAY1, MORNING, cid, seed_store
 from recholl import daily
 from recholl.api.app import create_app
 from recholl.api.auth import token_hash
-from recholl.store.protocol import AnswerRow, WebTokenRow
+from recholl.srs.review import mark_read
+from recholl.store.protocol import AnswerRow, NoteIssueRow, WebTokenRow
 from recholl.store.sqlite import SqliteStore
 
 TOKEN = "test-web-token-0123456789"
@@ -97,6 +98,41 @@ def test_removed_cards_and_stale_questions_leave_the_stored_day(store: SqliteSto
     loaded = daily.load_session(store, DAY1)
     assert card.id not in [c.id for c in loaded.cards]
     assert question.id not in [q.id for q in loaded.questions]
+
+
+def test_a_quiz_without_cards_is_still_stored(store: SqliteStore) -> None:
+    mark_read(store, [cid(n) for n in range(20)], MORNING)  # all read, none due today
+    session = daily.get_or_create_session(store, DAY1)
+    assert session.stored and not session.cards and len(session.questions) == 10
+
+
+def test_a_blocked_card_leaves_the_stored_day_with_its_questions(store: SqliteStore) -> None:
+    card = daily.get_or_create_session(store, DAY1).cards[0]
+    store.save_note_issue(NoteIssueRow(None, "n0.md", 1, card.text, "fact", None, "open"))
+    loaded = daily.load_session(store, DAY1)
+    assert card.id not in [c.id for c in loaded.cards]
+    assert loaded.questions and all(card.id not in q.card_ids for q in loaded.questions)
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_an_older_day_read_late_does_not_review_twice(store: SqliteStore, first: int) -> None:
+    days = [DAY1, DAY1 + timedelta(days=1)]  # unread cards are picked again the next day
+    sent = [daily.get_or_create_session(store, d).row.shown_card_ids for d in days]
+    assert sent[0] == sent[1]
+    tap = MORNING + timedelta(days=1)
+    assert daily.mark_session_read(store, days[first], tap)
+    assert daily.mark_session_read(store, days[1 - first], tap + timedelta(minutes=1))
+    assert [store.review_state(c).reps for c in sent[0]] == [1, 1]
+
+
+def test_today_and_due_follow_the_owners_time_zone(store: SqliteStore) -> None:
+    late = datetime(2026, 12, 7, 22, 30, tzinfo=UTC)  # already the 8th in Kyiv
+    assert daily.today(store, late) == DAY1 + timedelta(days=1)
+    mark_read(store, [cid(0), cid(1)], MORNING - timedelta(days=30))
+    for card, due in ((cid(0), "21:30"), (cid(1), "22:30")):  # 23:30 and 00:30 in Kyiv
+        state = store.review_state(card)
+        store.save_review_state(replace(state, due=f"2026-12-07T{due}:00+00:00"))
+    assert daily.stats(store, MORNING).due_today == 1
 
 
 def test_a_day_with_no_cards_is_not_stored(tmp_path: Path) -> None:

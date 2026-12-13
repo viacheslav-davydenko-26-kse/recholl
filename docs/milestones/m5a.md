@@ -30,7 +30,8 @@ What you should see: `401 Unauthorized`. `/health` still returns `{"status":"ok"
 
 ## 4. Decisions made without you
 The six you approved are in `docs/decisions.md` (2026-12-13).
-- A day with no cards isn't stored, so a later sync can still fill it.
+- A day with neither cards nor questions isn't stored, so a later sync can still fill it. A day with a quiz and no cards is stored.
+- Tapping "Read it" on an older day skips cards reviewed since then, so one reading isn't counted twice.
 - A stored day leaves out cards and questions removed, ignored or gone stale since, so an ignored note's text is never shown.
 - `/docs` and `/openapi.json` are off: only `/health` answers without a token.
 - A settings change with one bad value is refused as a whole.
@@ -44,6 +45,9 @@ The six you approved are in `docs/decisions.md` (2026-12-13).
 | 4. Idle memory ≤ 512 MB | not measured yet (PR 3) | — |
 | 5. The token never appears in logs | not built yet (PR 2) | — |
 
+Reviewer (PR 1): the quiz-only day, blocked cards in a stored day, the double review and the missing time-zone test are fixed. Left as they are: malformed JSON gets 422 before the token check (nothing is read or changed), and the zone name `Factory` is accepted (it behaves as UTC).
+
 ## 6. Not done / known risks
 - If a note is renamed between sending the day and "Read it", its new cards get no review from that tap.
+- A day stored before its questions were imported keeps no quiz.
 - The API can't be used by hand until M6 issues tokens (your choice).

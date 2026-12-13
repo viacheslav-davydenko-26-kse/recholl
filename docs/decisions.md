@@ -221,3 +221,10 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **API access before M6:** closed by default. The routes check the `web_token` table; nothing issues tokens until M6 `/web`. `/health` stays open.
 5. **Sync before the daily send (scope):** the daily job pulls the notes first; if that fails it sends from stored notes and logs why. The git wrapper gets a time limit.
 6. **M5a is split into three PRs:** API and shared day logic; bot setup; reminder and single process.
+
+## 2026-12-13: M5a-1 API and the shared day (Claude, cheap to change)
+1. **One module for the day** (`daily.py`), used by the API and the bot. The day and its quiz are stored once chosen; `GET /api/today` never writes.
+2. **A day is stored if it has cards or questions** (all cards read and none due gives a quiz only). With neither, nothing is stored. A day stored before its questions were imported keeps no quiz.
+3. **A stored day is filtered on every load:** cards no longer selectable, and questions that are stale, retired or about such a card, are left out.
+4. **"Read it" counts once per day.** It skips cards reviewed after that day or already today, so tapping an older message doesn't review a card twice.
+5. **`/docs`, `/redoc` and `/openapi.json` are off.**

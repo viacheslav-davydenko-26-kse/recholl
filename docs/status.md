@@ -11,7 +11,7 @@
 | M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
 | M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
-| M5a | in progress | The daily reminder arrives in Telegram | — |
+| M5a | in progress | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | not started | The whole quiz in Telegram | — |
 | M6 | not started | The same day in the browser | — |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
