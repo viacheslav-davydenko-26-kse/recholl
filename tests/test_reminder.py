@@ -267,7 +267,7 @@ def test_card_messages_escape_and_keep_code() -> None:
         "<b>Lists &lt;1&gt; › Intro</b>\n\na &lt; b &amp; c\n"
         "<pre>x = [1]\nprint('&lt;hi&gt;')</pre>\nafter"
     )
-    assert "```" not in plain and "a < b & c" in plain
+    assert "```" not in plain and "a < b & c" in plain and "<pre>" not in plain
 
 
 @pytest.mark.parametrize(

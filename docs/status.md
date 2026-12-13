@@ -22,11 +22,11 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic (#18), (2) bot setup (#19), both merged; (3) reminder and single process (in review). Waiting for one live reminder.
+M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic (#18), (2) bot setup (#19), both merged; (3) reminder and single process (in review). The live reminder arrived on time.
 
 ## Open items for the owner
 - Replace the notes deploy key: its private half was shared in a chat on 2026-12-07 (steps in `docs/dev.md` → "Notes repo", step 1–2; delete the old `recholl-server` deploy key on GitHub).
-- For M5a: make the Docker copy of the deploy key (`docs/dev.md` → "Notes repo"), then check that one reminder arrives on time.
+- For M5a: make the Docker copy of the deploy key (`docs/dev.md` → "Notes repo"), so the server can pull new notes.
 
 ## Last updated
 2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 169 MiB idle in Docker. Part 2 (#19) is merged.

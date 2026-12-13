@@ -74,9 +74,11 @@ PR 3 (details in `docs/decisions.md`, "M5a-3"):
 
 Reviewer (PR 1): the quiz-only day, blocked cards in a stored day, the double review and the missing time-zone test are fixed. Left as they are: malformed JSON gets 422 before the token check (nothing is read or changed), and the zone name `Factory` is accepted (it behaves as UTC).
 
+**Live test (2026-12-13, your bot, Docker):** time set to 12:30 Europe/Kyiv; the reminder was recorded sent at 10:30:00 UTC (12:30:00 Kyiv) with 2 cards. "Read it" was tapped at 10:30:41: one review for each card. After a restart there was still one send. You saw raw Markdown marks in the cards; that is fixed (`tests/test_markdown.py`; all 206 cards of your vault give well-formed messages).
+
 ## 6. Not done / known risks
-- **No real reminder has arrived yet.** The clock test drives the job's own time check, not a real wait. Your one live reminder is the missing check; the 7-day run is M9.
-- The container has no notes until you make the Docker copy of the deploy key.
+- The live test used notes copied into the container by hand. The server pulling them itself in Docker is not checked until you make the Docker copy of the deploy key. The 7-day run is M9.
+- Card formatting covers what your notes use; math and raw HTML in notes show as typed.
 - A sync slower than 40 s (a very large first clone) goes on in the background, and that day's reminder uses the notes already stored.
 
 Reviewer (PR 3): no critical findings. Fixed: a failing send repeated the earlier cards every minute (major), a possible empty message, shutdown during a slow pull, and an empty day blocking notes that arrived later. Not changed: Ctrl+C on the CLI `recholl sync` no longer reaches git, and no test covers a shutdown in the middle of a send.
