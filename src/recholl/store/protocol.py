@@ -78,6 +78,41 @@ class NoteIssueRow:  # design §3 NoteIssue; rows are created by M7
     found_at_commit: str | None = None
 
 
+@dataclass(frozen=True)
+class QuizRow:
+    id: int | None  # None until stored
+    date: str  # YYYY-MM-DD in the owner's time zone
+    question_ids: tuple[str, ...]
+    status: Literal["new", "in_progress", "submitted"] = "new"
+
+
+@dataclass(frozen=True)
+class DailySessionRow:
+    date: str  # YYYY-MM-DD in the owner's time zone
+    shown_card_ids: tuple[str, ...]
+    read_at: str | None = None  # ISO 8601 UTC
+    quiz_id: int | None = None
+
+
+@dataclass(frozen=True)
+class AnswerRow:
+    quiz_id: int
+    question_id: str
+    given: str
+    score: float | None  # None = pending
+    answered_at: str
+    feedback: str | None = None
+    graded_by: str | None = None
+
+
+@dataclass(frozen=True)
+class WebTokenRow:
+    token_hash: str  # sha256 hex; the token itself is never stored
+    created_at: str  # ISO 8601 UTC, as is expires_at
+    expires_at: str
+    revoked: bool = False
+
+
 class Store(Protocol):
     def transaction(self) -> AbstractContextManager[None]:
         """All writes inside commit together or not at all. Never `await` or call the AI
@@ -116,3 +151,18 @@ class Store(Protocol):
     def sync_value(self, key: str) -> str | None: ...
 
     def set_sync_value(self, key: str, value: str) -> None: ...
+
+    def daily_session(self, date: str) -> DailySessionRow | None: ...
+
+    def save_daily_session(self, session: DailySessionRow) -> None: ...
+
+    def quiz(self, quiz_id: int) -> QuizRow | None: ...
+
+    def save_quiz(self, quiz: QuizRow) -> QuizRow:
+        """Insert (id None) or update by id; returns the row with its id."""
+
+    def answers(self) -> list[AnswerRow]: ...
+
+    def web_token(self, token_hash: str) -> WebTokenRow | None: ...
+
+    def save_web_token(self, token: WebTokenRow) -> None: ...

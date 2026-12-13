@@ -1,0 +1,151 @@
+"""The owner's day, settings and statistics. The API and the bot both go through here, so
+they can't disagree. Every "today" is in the owner's time zone."""
+
+import json
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime, time, timedelta
+
+from recholl.api.schemas import (
+    CardOut,
+    QuestionOut,
+    SettingsOut,
+    SettingsPatch,
+    StatsOut,
+    TodayOut,
+)
+from recholl.srs.day import build_day, int_setting, selectable_cards, timezone_of
+from recholl.srs.review import mark_read
+from recholl.store.protocol import CardRow, DailySessionRow, QuestionRow, QuizRow, Store
+
+
+@dataclass(frozen=True)
+class Session:
+    """The stored day, or a preview of it (`stored` False)."""
+
+    row: DailySessionRow
+    cards: list[CardRow]
+    questions: list[QuestionRow]
+    stored: bool
+
+
+def today(store: Store, now: datetime) -> date:
+    return now.astimezone(timezone_of(store)).date()
+
+
+def preview(store: Store, day: date) -> Session:
+    built = build_day(store, day)
+    row = DailySessionRow(day.isoformat(), tuple(c.id for c in built.cards))
+    return Session(row, built.cards, [p.question for p in built.quiz], stored=False)
+
+
+def load_session(store: Store, day: date) -> Session | None:
+    """The stored day. Cards and questions that have since been removed, ignored or made
+    stale are left out: an ignored note's text must not be shown."""
+    row = store.daily_session(day.isoformat())
+    if row is None:
+        return None
+    cards = {c.id: c for c in selectable_cards(store)}
+    quiz = store.quiz(row.quiz_id) if row.quiz_id is not None else None
+    questions = {q.id: q for n in store.notes() for q in store.questions(n.id)}
+    asked = [questions.get(qid) for qid in (quiz.question_ids if quiz else ())]
+    return Session(
+        row,
+        [cards[cid] for cid in row.shown_card_ids if cid in cards],
+        [q for q in asked if q is not None and q.status == "active"],
+        stored=True,
+    )
+
+
+def get_or_create_session(store: Store, day: date) -> Session | None:
+    """The day's cards and quiz, chosen once and then stored. None (and nothing stored) when
+    there is no card to show, so a later sync can still fill the day."""
+    with store.transaction():
+        if existing := load_session(store, day):
+            return existing
+        new = preview(store, day)
+        if not new.cards:
+            return None
+        quiz_id = None
+        if new.questions:
+            ids = tuple(q.id for q in new.questions)
+            quiz_id = store.save_quiz(QuizRow(None, day.isoformat(), ids)).id
+        row = replace(new.row, quiz_id=quiz_id)
+        store.save_daily_session(row)
+        return replace(new, row=row, stored=True)
+
+
+def mark_session_read(store: Store, day: date, now: datetime) -> bool:
+    """ "Read it": one review of each of the day's cards, once. False if the day isn't stored
+    or was already read."""
+    with store.transaction():
+        session = load_session(store, day)
+        if session is None or session.row.read_at is not None:
+            return False
+        mark_read(store, [c.id for c in session.cards], now)
+        read_at = now.astimezone(UTC).isoformat(timespec="seconds")
+        store.save_daily_session(replace(session.row, read_at=read_at))
+        return True
+
+
+def today_out(store: Store, now: datetime) -> TodayOut:
+    """Read-only: the stored day, else a preview."""
+    day = today(store, now)
+    session = load_session(store, day) or preview(store, day)
+    paths = {n.id: n.path for n in store.notes()}
+    return TodayOut(
+        date=day,
+        stored=session.stored,
+        read_at=session.row.read_at,
+        cards=[
+            CardOut(
+                id=c.id,
+                note_path=paths[c.note_id],
+                heading=list(c.heading),
+                text=c.text,
+                words=c.words,
+            )
+            for c in session.cards
+        ],
+        quiz=[
+            QuestionOut(
+                id=q.id,
+                type=q.type,
+                prompt=q.prompt,
+                options=json.loads(q.options) if q.options is not None else None,
+            )
+            for q in session.questions
+        ],
+    )
+
+
+def read_settings(store: Store) -> SettingsOut:
+    return SettingsOut(
+        notify_time=store.setting("notify_time"),
+        timezone=timezone_of(store).key,
+        cards_per_day=int_setting(store, "cards_per_day", 1, 3),
+        questions_per_day=int_setting(store, "questions_per_day", 0, 50),
+        language="uk" if store.setting("language") == "uk" else "en",
+    )
+
+
+def update_settings(store: Store, patch: SettingsPatch) -> SettingsOut:
+    with store.transaction():
+        for key, value in patch.model_dump(exclude_unset=True).items():
+            store.set_setting(key, str(value))
+    return read_settings(store)
+
+
+def stats(store: Store, now: datetime) -> StatsOut:
+    zone = timezone_of(store)
+    end = datetime.combine(today(store, now) + timedelta(days=1), time(), zone)
+    cards = selectable_cards(store)
+    states = [s for c in cards if (s := store.review_state(c.id)) and s.last_review]
+    answers = store.answers()
+    scores = [a.score for a in answers if a.score is not None]
+    return StatsOut(
+        cards_total=len(cards),
+        cards_learned=len(states),
+        due_today=sum(datetime.fromisoformat(s.due) < end for s in states),
+        answers_total=len(answers),
+        accuracy=sum(scores) / len(scores) if scores else None,
+    )

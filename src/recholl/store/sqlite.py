@@ -18,7 +18,17 @@ from importlib import resources
 from pathlib import Path
 
 from recholl.ai.usage import Notice, UsageRow
-from recholl.store.protocol import CardRow, NoteIssueRow, NoteRow, QuestionRow, ReviewState
+from recholl.store.protocol import (
+    AnswerRow,
+    CardRow,
+    DailySessionRow,
+    NoteIssueRow,
+    NoteRow,
+    QuestionRow,
+    QuizRow,
+    ReviewState,
+    WebTokenRow,
+)
 
 DB_FILE = "recholl.sqlite3"
 _MIGRATION = re.compile(r"^(\d{3})_\w+\.sql$")
@@ -295,6 +305,76 @@ class SqliteStore:
             "INSERT INTO sync_state (key, value) VALUES (?, ?)"
             " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             (key, value),
+        )
+
+    # --- the day, the quiz, web tokens (Store) ---
+
+    def daily_session(self, date: str) -> DailySessionRow | None:
+        rows = self._rows(
+            "SELECT date, shown_card_ids, read_at, quiz_id FROM daily_session WHERE date = ?",
+            (date,),
+        )
+        if not rows:
+            return None
+        day, card_ids, read_at, quiz_id = rows[0]
+        return DailySessionRow(day, tuple(json.loads(card_ids)), read_at, quiz_id)
+
+    def save_daily_session(self, session: DailySessionRow) -> None:
+        s = session
+        self._run(
+            "INSERT INTO daily_session (date, shown_card_ids, read_at, quiz_id)"
+            " VALUES (?, ?, ?, ?) ON CONFLICT (date) DO UPDATE SET (shown_card_ids, read_at,"
+            " quiz_id) = (excluded.shown_card_ids, excluded.read_at, excluded.quiz_id)",
+            (s.date, json.dumps(list(s.shown_card_ids)), s.read_at, s.quiz_id),
+        )
+
+    def quiz(self, quiz_id: int) -> QuizRow | None:
+        rows = self._rows(
+            "SELECT id, date, question_ids, status FROM quiz WHERE id = ?", (quiz_id,)
+        )
+        if not rows:
+            return None
+        qid, day, question_ids, status = rows[0]
+        return QuizRow(qid, day, tuple(json.loads(question_ids)), status)
+
+    def save_quiz(self, quiz: QuizRow) -> QuizRow:
+        values = (quiz.date, json.dumps(list(quiz.question_ids)), quiz.status)
+        with self._lock:
+            if quiz.id is None:
+                cur = self._run(
+                    "INSERT INTO quiz (date, question_ids, status) VALUES (?, ?, ?)", values
+                )
+                return QuizRow(cur.lastrowid, quiz.date, quiz.question_ids, quiz.status)
+            self._run(
+                "UPDATE quiz SET date = ?, question_ids = ?, status = ? WHERE id = ?",
+                (*values, quiz.id),
+            )
+            return quiz
+
+    def answers(self) -> list[AnswerRow]:
+        rows = self._rows(
+            "SELECT quiz_id, question_id, given, score, answered_at, feedback, graded_by"
+            " FROM answer ORDER BY rowid"
+        )
+        return [AnswerRow(*r) for r in rows]
+
+    def web_token(self, token_hash: str) -> WebTokenRow | None:
+        rows = self._rows(
+            "SELECT token_hash, created_at, expires_at, revoked FROM web_token"
+            " WHERE token_hash = ?",
+            (token_hash,),
+        )
+        if not rows:
+            return None
+        digest, created, expires, revoked = rows[0]
+        return WebTokenRow(digest, created, expires, bool(revoked))
+
+    def save_web_token(self, token: WebTokenRow) -> None:
+        self._run(
+            "INSERT INTO web_token (token_hash, created_at, expires_at, revoked)"
+            " VALUES (?, ?, ?, ?) ON CONFLICT (token_hash) DO UPDATE SET (expires_at, revoked)"
+            " = (excluded.expires_at, excluded.revoked)",
+            (token.token_hash, token.created_at, token.expires_at, int(token.revoked)),
         )
 
     # --- AI usage (UsageStore) ---

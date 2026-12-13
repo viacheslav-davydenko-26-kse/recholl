@@ -44,7 +44,7 @@ def setting(store: Store, key: str) -> str:
     return store.setting(key) or DEFAULTS[key]
 
 
-def _int_setting(store: Store, key: str, low: int, high: int) -> int:
+def int_setting(store: Store, key: str, low: int, high: int) -> int:
     """A bad stored value falls back to the default (with a warning), then is clamped."""
     raw = setting(store, key)
     try:
@@ -55,7 +55,7 @@ def _int_setting(store: Store, key: str, low: int, high: int) -> int:
     return min(max(value, low), high)
 
 
-def _timezone(store: Store) -> ZoneInfo:
+def timezone_of(store: Store) -> ZoneInfo:
     raw = setting(store, "timezone")
     try:
         return ZoneInfo(raw)
@@ -66,11 +66,11 @@ def _timezone(store: Store) -> ZoneInfo:
 
 def build_day(store: Store, day: date, seed: int = 0) -> Day:
     rng = random.Random(f"{day.isoformat()}#{seed}")
-    tz = _timezone(store)
-    per_day = _int_setting(store, "cards_per_day", 1, 3)  # design §3: range 1–3
-    n_questions = _int_setting(store, "questions_per_day", 0, 50)
+    tz = timezone_of(store)
+    per_day = int_setting(store, "cards_per_day", 1, 3)  # design §3: range 1–3
+    n_questions = int_setting(store, "questions_per_day", 0, 50)
     end = datetime.combine(day + timedelta(days=1), time(), tz).astimezone(UTC)
-    cards = _selectable_cards(store)
+    cards = selectable_cards(store)
     states = {c.id: store.review_state(c.id) for c in cards}
     due = sorted(
         (c for c in cards if _reviewed(states[c.id]) and _due(states[c.id]) < end),
@@ -108,7 +108,7 @@ def build_day(store: Store, day: date, seed: int = 0) -> Day:
     return Day(day, today, quiz, len(due), len(new))
 
 
-def _selectable_cards(store: Store) -> list[CardRow]:
+def selectable_cards(store: Store) -> list[CardRow]:
     """Active cards of active notes, minus those an open NoteIssue points at: the card whose
     text holds the issue's quote, or every card of the note if the quote is in none."""
     issues: dict[str, list[str]] = {}
