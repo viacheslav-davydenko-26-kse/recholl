@@ -29,7 +29,7 @@ M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §
 - For M5a: make the Docker copy of the deploy key (`docs/dev.md` → "Notes repo"), then check that one reminder arrives on time.
 
 ## Last updated
-2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 176 MiB idle in Docker. Part 2 (#19) is merged.
+2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 169 MiB idle in Docker. Part 2 (#19) is merged.
 2026-12-13: M5a part 2: owner-only bot, `/start`, `/settings`, uk/en texts, token masking. Part 1 (#18) is merged.
 2026-12-13: M4b done (#17 merged). M5a started; plan approved.
 2026-12-07: M4b in review: FSRS scheduling (days only) and `build_day`; `recholl today --date` previews any day.
