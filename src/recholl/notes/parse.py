@@ -85,7 +85,7 @@ def _parse_yaml(lines: list[str]) -> dict[str, str | list[str]]:
     return meta
 
 
-def _fence_ids(lines: list[str]) -> list[int | None]:
+def fence_ids(lines: list[str]) -> list[int | None]:
     """For each line, the number of the code fence it belongs to (open/close included)."""
     ids: list[int | None] = []
     fence: tuple[str, int] | None = None  # (char, length) of the open fence
@@ -112,7 +112,7 @@ def _heading_text(raw: str | None) -> str:
 
 
 def _sections(lines: list[str]) -> list[Section]:
-    fences = _fence_ids(lines)
+    fences = fence_ids(lines)
     defs = (REF_DEF.match(line) for line, fence in zip(lines, fences, strict=True) if fence is None)
     refs = {m[1].lower() for m in defs if m}
 

@@ -23,11 +23,11 @@ def row(day: str, cost: str) -> UsageRow:
 def test_schema_has_every_design_table_and_migrating_twice_is_a_no_op(tmp_path: Path) -> None:
     path = tmp_path / DB_FILE
     store = SqliteStore(path)
-    assert store.version == len(migrations()) == 1
+    assert store.version == len(migrations()) == 2
     store.close()
     store = SqliteStore(path)  # reopening runs migrate() again
     names = {r[0] for r in store._rows("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert names == TABLES and store.version == 1
+    assert names == TABLES and store.version == 2
 
 
 def test_spending_and_the_monthly_notice_survive_a_restart(tmp_path: Path) -> None:
@@ -136,14 +136,14 @@ def test_a_failed_migration_leaves_the_previous_version(
     import recholl.store.sqlite as sq
 
     good = sq.migrations()
-    bad = [*good, (2, "CREATE TABLE z (x);\nCREATE TABLE note (x);\n")]
+    bad = [*good, (len(good) + 1, "CREATE TABLE z (x);\nCREATE TABLE note (x);\n")]
     monkeypatch.setattr(sq, "migrations", lambda: bad)
     with pytest.raises(sqlite3.OperationalError, match="already exists"):
         SqliteStore(tmp_path / DB_FILE)
     monkeypatch.setattr(sq, "migrations", lambda: good)
     store = SqliteStore(tmp_path / DB_FILE)
     tables = {r[0] for r in store._rows("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert store.version == 1 and "z" not in tables
+    assert store.version == len(good) and "z" not in tables
 
 
 def test_two_processes_opening_a_new_database_together(tmp_path: Path) -> None:
@@ -163,7 +163,7 @@ def test_two_processes_opening_a_new_database_together(tmp_path: Path) -> None:
             w.start()
         for w in workers:
             w.join()
-        assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 1
+        assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 2
 
 
 def test_grade_eval_script_imports() -> None:

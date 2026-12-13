@@ -26,8 +26,8 @@ def settings(store: AppStore) -> SettingsOut:
 
 
 @router.patch("/settings")
-def change_settings(patch: SettingsPatch, store: AppStore) -> SettingsOut:
-    return daily.update_settings(store, patch)
+def change_settings(patch: SettingsPatch, store: AppStore, at: Now) -> SettingsOut:
+    return daily.update_settings(store, patch, at)
 
 
 @router.get("/stats")

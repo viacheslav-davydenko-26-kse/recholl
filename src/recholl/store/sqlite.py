@@ -311,21 +311,23 @@ class SqliteStore:
 
     def daily_session(self, date: str) -> DailySessionRow | None:
         rows = self._rows(
-            "SELECT date, shown_card_ids, read_at, quiz_id FROM daily_session WHERE date = ?",
+            "SELECT date, shown_card_ids, read_at, quiz_id, sent_at FROM daily_session"
+            " WHERE date = ?",
             (date,),
         )
         if not rows:
             return None
-        day, card_ids, read_at, quiz_id = rows[0]
-        return DailySessionRow(day, tuple(json.loads(card_ids)), read_at, quiz_id)
+        day, card_ids, read_at, quiz_id, sent_at = rows[0]
+        return DailySessionRow(day, tuple(json.loads(card_ids)), read_at, quiz_id, sent_at)
 
     def save_daily_session(self, session: DailySessionRow) -> None:
         s = session
         self._run(
-            "INSERT INTO daily_session (date, shown_card_ids, read_at, quiz_id)"
-            " VALUES (?, ?, ?, ?) ON CONFLICT (date) DO UPDATE SET (shown_card_ids, read_at,"
-            " quiz_id) = (excluded.shown_card_ids, excluded.read_at, excluded.quiz_id)",
-            (s.date, json.dumps(list(s.shown_card_ids)), s.read_at, s.quiz_id),
+            "INSERT INTO daily_session (date, shown_card_ids, read_at, quiz_id, sent_at)"
+            " VALUES (?, ?, ?, ?, ?) ON CONFLICT (date) DO UPDATE SET (shown_card_ids, read_at,"
+            " quiz_id, sent_at) = (excluded.shown_card_ids, excluded.read_at, excluded.quiz_id,"
+            " excluded.sent_at)",
+            (s.date, json.dumps(list(s.shown_card_ids)), s.read_at, s.quiz_id, s.sent_at),
         )
 
     def quiz(self, quiz_id: int) -> QuizRow | None:
@@ -416,6 +418,18 @@ class SqliteStore:
     def notices(self) -> list[Notice]:
         rows = self._rows("SELECT kind, month, text FROM notice ORDER BY created_at, rowid")
         return [Notice(*r) for r in rows]
+
+    def unsent_notices(self) -> list[Notice]:
+        rows = self._rows(
+            "SELECT kind, month, text FROM notice WHERE sent_at IS NULL ORDER BY created_at, rowid"
+        )
+        return [Notice(*r) for r in rows]
+
+    def mark_notice_sent(self, notice: Notice, when: str) -> None:
+        self._run(
+            "UPDATE notice SET sent_at = ? WHERE kind = ? AND month = ?",
+            (when, notice.kind, notice.month),
+        )
 
     def add_notice(self, notice: Notice) -> bool:
         self._outside_transaction()

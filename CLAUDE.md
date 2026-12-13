@@ -5,7 +5,7 @@ Recholl is a self-hosted, single-user, MIT-licensed tool that turns your Markdow
 ## Commands
 - setup: `uv sync` (installs Python 3.12 and all dependencies into `.venv`)
 - checks (lint + tests): `scripts/check.sh`
-- run: `uv run uvicorn recholl.api.app:app --reload` (then `curl localhost:8000/health`)
+- run: `uv run --env-file .env recholl serve` (API, bot and daily reminder; then `curl localhost:8000/health`)
 - docker: `docker compose up -d --build` (stop with `docker compose down`)
 
 ## Hard rules

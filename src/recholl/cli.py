@@ -44,6 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     today.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD (default: today)")
     today.add_argument("--seed", type=int, default=0, help="same date and seed → same day")
     today.add_argument("--json", action="store_true", help="print the day as JSON")
+    serve = sub.add_parser("serve", help="run the API, the bot and the daily reminder")
+    serve.add_argument("--host", default="127.0.0.1", help="address for the API")
+    serve.add_argument("--port", type=int, default=8000, help="port for the API")
     return parser
 
 
@@ -300,6 +303,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_today(args.date, args.seed, args.json)
     if args.command == "sync":
         return cmd_sync(args.no_pull)
+    if args.command == "serve":
+        from recholl.serve import main as serve_main
+
+        return serve_main(args.host, args.port)
     if args.command == "init":
         return cmd_init(args.repo, args.force)
     parser.print_help()

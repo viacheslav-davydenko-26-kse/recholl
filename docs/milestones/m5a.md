@@ -1,23 +1,22 @@
 # M5a: One process with API, bot setup and the daily reminder
 
 > Written for the owner. Plain words first; evidence at the end.
-> M5a is split into three PRs. This report covers PR 1 (API and the shared day logic) and PR 2 (bot setup), and grows with PR 3.
+> Built in three PRs: the API and shared day logic, the bot setup, then the reminder and the single process.
 
 ## 1. What you can do now
-Nothing new by hand yet: the `/api` routes answer 401 until the bot can issue a token (M6). You can check that they are closed:
 ```
-uv run uvicorn recholl.api.app:app
-curl -i localhost:8000/api/today
+docker compose up -d --build
+docker compose logs -f recholl
 ```
-What you should see: `401 Unauthorized`. `/health` still returns `{"status":"ok"}`.
-
-The bot's setup and settings are built and tested against a fake Telegram. Nothing starts it yet: PR 3 adds the single process, so you can't talk to your bot until then.
+Then send `/start` to your bot and pick a time a few minutes ahead. What you should see: your cards arrive at that time, with a "Read it" button under the last one. The server pulls your notes just before, so it needs the Docker copy of the deploy key (`docs/dev.md` → "Notes repo").
 
 ## 2. How it works
+- `recholl serve` runs the API, the bot and the reminder in one process. Without a bot token it serves only the API.
+- Every minute the reminder asks whether today's cards are due and not yet sent. If so, it pulls the notes, picks the day, sends it and records the time. A failed send is retried the next minute.
 - `bot/`: `/start` asks time, time zone and language, and saves all three at the end. `/settings` shows everything and changes one setting at a time. "Read it" counts the day's cards once.
 - The owner check runs before anything else: an update that isn't from you, in your private chat with the bot, is dropped with no reply and no stored state.
 - `i18n.py` holds every text in Ukrainian and English. The bot starts in Ukrainian if your Telegram is set to it, otherwise English.
-- `daily.py` holds the day, settings and statistics. The API uses it now and the bot will use the same functions, so they can't disagree.
+- `daily.py` holds the day, settings and statistics. The API and the bot use the same functions, so they can't disagree.
 - The day is chosen once and stored (cards in `daily_session`, questions in `quiz`), so reading a card doesn't change the quiz.
 - "Read it" counts once per day.
 - `GET /api/today` never writes: it shows the stored day, or a preview marked `stored: false`, without correct answers.
@@ -36,7 +35,12 @@ The bot's setup and settings are built and tested against a fake Telegram. Nothi
 | `src/recholl/i18n.py` | uk and en texts (PR 2) |
 | `src/recholl/ai/redact.py` | masks Telegram tokens in logs (PR 2) |
 | `tests/test_bot.py`, `test_i18n.py`, `test_ai_redact.py` | PR 2 tests |
-| `pyproject.toml`, `uv.lock` | `aiogram` 3.34 (PR 2) |
+| `pyproject.toml`, `uv.lock` | `aiogram` 3.34 (PR 2), `APScheduler` 3.11 (PR 3) |
+| `src/recholl/serve.py`, `cli.py`, `Dockerfile` | `recholl serve`, the single process (PR 3) |
+| `src/recholl/bot/reminder.py`, `bot/cards.py` | the minute job and card messages (PR 3) |
+| `src/recholl/store/migrations/002_reminder.sql` | `daily_session.sent_at` (PR 3) |
+| `src/recholl/sync/git.py` | time limits on git (PR 3) |
+| `tests/test_reminder.py`, `test_serve.py` | PR 3 tests |
 
 ## 4. Decisions made without you
 The six you approved are in `docs/decisions.md` (2026-12-13).
@@ -54,18 +58,26 @@ PR 2:
 
 Reviewer (PR 2): no critical or major findings. All six minor ones and nits are fixed: the language shown before setup, a test for chat ID masking, "Read it" on an unknown day, a double tap, non-ASCII digits in a time, and an old settings button ending a setup.
 
+PR 3 (details in `docs/decisions.md`, "M5a-3"):
+- A time skipped by the spring clock change is sent right after the jump (03:30 → 04:00); a repeated one in autumn is sent once.
+- A server that was down sends later the same day; a time already past today starts tomorrow.
+- Cards are sent with link previews off, and no HTTP access log is kept.
+
 ## 5. Evidence
 | Accept item (from `docs/design.md` §M5a) | Measured value | How measured |
 |---|---|---|
 | 1. A non-owner gets no reply and no state change | 0 Bot API calls; database dump and dialog state unchanged, for a stranger, you in a group, a stranger in a group and a stranger in your chat (messages, commands, buttons; edited messages too) | `tests/test_bot.py::test_a_non_owner_gets_no_reply_and_changes_nothing` (4 cases), `test_a_stranger_cannot_touch_the_owners_setup` |
-| 2. The job fires at `notify_time` ± 1 min, incl. DST | not built yet (PR 3) | — |
+| 2. The job fires at `notify_time` ± 1 min, incl. DST | frozen clock, minute by minute over 3 days, Europe/Kyiv: 09:00 → 07:00 UTC in winter, 06:00 in summer, across both 2027 changes, one send per day; skipped and repeated 03:30 too. The real APScheduler job fires every minute at second 0, grace 60 s | `tests/test_reminder.py::test_accept2_fires_at_notify_time_across_dst` (4 cases), `test_the_job_runs_every_minute_on_the_minute` |
 | 3. Every message key in `uk` and `en` | same keys and placeholders, no empty text, every key the code uses exists and none is unused | `tests/test_i18n.py` |
-| 4. Idle memory ≤ 512 MB | not measured yet (PR 3) | — |
-| 5. The token never appears in logs | token absent from captured logs after a failing Bot API call; an unregistered token in an API URL is masked. Container logs: checked in PR 3 | `test_the_token_stays_out_of_logs_when_a_call_fails`, `test_a_telegram_token_is_masked_even_if_never_registered` |
+| 4. Idle memory ≤ 512 MB (target ≤ 200) | **175.9 MiB** of a 512 MiB limit, bot polling, after 5 min | `docker compose up -d --build`, `docker stats --no-stream` |
+| 5. The token never appears in logs | token absent from captured logs after a failing Bot API call; an unregistered token in an API URL is masked. In the running container's logs: 0 token-shaped strings, 0 occurrences of the chat ID | `test_the_token_stays_out_of_logs_when_a_call_fails`, `test_a_telegram_token_is_masked_even_if_never_registered` |
 
 Reviewer (PR 1): the quiz-only day, blocked cards in a stored day, the double review and the missing time-zone test are fixed. Left as they are: malformed JSON gets 422 before the token check (nothing is read or changed), and the zone name `Factory` is accepted (it behaves as UTC).
 
 ## 6. Not done / known risks
+- **No real reminder has arrived yet.** The clock test drives the job's own time check, not a real wait. Your one live reminder is the missing check; the 7-day run is M9.
+- The container has no notes until you make the Docker copy of the deploy key.
+- If one card of several fails to send, the cards before it are sent again on the retry.
 - If a note is renamed between sending the day and "Read it", its new cards get no review from that tap.
 - A day stored before its questions were imported keeps no quiz.
 - The API can't be used by hand until M6 issues tokens (your choice).

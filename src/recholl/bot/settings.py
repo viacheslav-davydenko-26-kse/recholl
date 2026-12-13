@@ -4,6 +4,8 @@ Callback data is `s:<field>:<value>` during setup, `e:<field>:<value>` when chan
 setting, and `o:<field>` to open one from `/settings`."""
 
 import re
+from collections.abc import Callable
+from datetime import datetime
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
@@ -42,6 +44,9 @@ BUTTON = {
 }
 TIMES = ("07:00", "08:00", "09:00", "18:00", "20:00", "21:00")
 ZONES = ("Europe/Kyiv", "Europe/Warsaw", "Europe/London", "America/New_York")
+
+
+Clock = Callable[[], datetime]
 
 
 class Form(StatesGroup):
@@ -112,7 +117,13 @@ async def _ask(message: Message, state: FSMContext, field: str, lang: str, setup
 
 
 async def _submit(
-    message: Message, state: FSMContext, store: Store, field: str, raw: str, lang: str
+    message: Message,
+    state: FSMContext,
+    store: Store,
+    field: str,
+    raw: str,
+    lang: str,
+    now: datetime,
 ) -> None:
     """Take one value. In setup nothing is saved until the last answer, then all at once."""
     data = await state.get_data()
@@ -128,7 +139,7 @@ async def _submit(
             patch = SettingsPatch.model_validate(
                 patch.model_dump(exclude_unset=True) | {"language": lang}
             )
-        daily.update_settings(store, patch)
+        daily.update_settings(store, patch, now)
         await state.clear()
         lang = language(store, None) if field == "language" else lang
         await message.answer(f"{t(lang, 'saved')}\n\n{summary(store, lang)}")
@@ -140,7 +151,7 @@ async def _submit(
     if missing := [f for f in SETUP if f not in draft]:
         await _ask(message, state, missing[0], lang, setup=True)
         return
-    daily.update_settings(store, SettingsPatch.model_validate(draft))
+    daily.update_settings(store, SettingsPatch.model_validate(draft), now)
     await state.clear()
     await message.answer(f"{t(lang, 'setup_done')}\n\n{summary(store, lang)}")
 
@@ -176,7 +187,7 @@ def router() -> Router:
             await _ask(query.message, state, field, lang, setup=False)
 
     @r.callback_query(F.data.startswith("s:") | F.data.startswith("e:"))
-    async def tapped(query: CallbackQuery, state: FSMContext, store: Store) -> None:
+    async def tapped(query: CallbackQuery, state: FSMContext, store: Store, clock: Clock) -> None:
         kind, field, value = query.data.split(":", 2)
         await query.answer()
         if field not in FIELDS or not isinstance(query.message, Message):
@@ -190,12 +201,13 @@ def router() -> Router:
             return
         if kind == "e" and data.get("setup"):
             return  # an old /settings button during setup
-        await _submit(query.message, state, store, field, value, data.get("lang", lang))
+        lang = data.get("lang", lang)
+        await _submit(query.message, state, store, field, value, lang, clock())
 
     @r.message(Form.value, F.text & ~F.text.startswith("/"))
-    async def typed(message: Message, state: FSMContext, store: Store) -> None:
+    async def typed(message: Message, state: FSMContext, store: Store, clock: Clock) -> None:
         data = await state.get_data()
         lang = data.get("lang") or language(store, message.from_user)
-        await _submit(message, state, store, data["field"], message.text, lang)
+        await _submit(message, state, store, data["field"], message.text, lang, clock())
 
     return r
