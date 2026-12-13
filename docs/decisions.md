@@ -213,3 +213,18 @@ Each entry gives the decision, the options considered, why, and who decided. New
 11. **Determinism:** the seed is `"<date>#<seed>"` for `random.Random`; `build_day` is read-only.
 12. **Settings are checked:** `cards_per_day` is clamped to 1–3 (design §3) and `questions_per_day` to 0–50; a value that isn't a number, or an unknown time zone, falls back to the default with a warning.
 13. **`fsrs>=6.3.4,<7`:** a major release could change scheduling.
+
+## 2026-12-13: M5a plan (owner approved, all recommended options)
+1. **Libraries:** `aiogram` 3.34 and `APScheduler` 3.11 (both approved in design §4). APScheduler 4 is still a pre-release.
+2. **Env keys:** `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID`. Without a token the process serves only the API and warns; with a token but no chat ID it refuses to start the bot.
+3. **Data model:** migration 002 adds `daily_session.sent_at`, so a restart can't send a day twice and M9 has a send log.
+4. **API access before M6:** closed by default. The routes check the `web_token` table; nothing issues tokens until M6 `/web`. `/health` stays open.
+5. **Sync before the daily send (scope):** the daily job pulls the notes first; if that fails it sends from stored notes and logs why. The git wrapper gets a time limit.
+6. **M5a is split into three PRs:** API and shared day logic; bot setup; reminder and single process.
+
+## 2026-12-13: M5a-1 API and the shared day (Claude, cheap to change)
+1. **One module for the day** (`daily.py`), used by the API and the bot. The day and its quiz are stored once chosen; `GET /api/today` never writes.
+2. **A day is stored if it has cards or questions** (all cards read and none due gives a quiz only). With neither, nothing is stored. A day stored before its questions were imported keeps no quiz.
+3. **A stored day is filtered on every load:** cards no longer selectable, and questions that are stale, retired or about such a card, are left out.
+4. **"Read it" counts once per day.** It skips cards reviewed after that day or already today, so tapping an older message doesn't review a card twice.
+5. **`/docs`, `/redoc` and `/openapi.json` are off.**

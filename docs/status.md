@@ -10,8 +10,8 @@
 | M2b | done | Your agent writes the questions (skill, `recholl init`, your 30-question check) | [m2b](milestones/m2b.md) |
 | M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
 | M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
-| M4b | in review (PR open) | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
-| M5a | not started | The daily reminder arrives in Telegram | — |
+| M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
+| M5a | in progress | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | not started | The whole quiz in Telegram | — |
 | M6 | not started | The same day in the browser | — |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
@@ -22,13 +22,14 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-After the M4b PR is merged: M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). Plan first; it needs your bot token and `chat_id`.
+M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic, (2) bot setup, (3) reminder and single process. It needs your bot token and `chat_id` before the Docker check in PR 3.
 
 ## Open items for the owner
 - Replace the notes deploy key: its private half was shared in a chat on 2026-12-07 (steps in `docs/dev.md` → "Notes repo", step 1–2; delete the old `recholl-server` deploy key on GitHub).
-- Before M5a: get a bot token from @BotFather and your `chat_id`.
+- For M5a: put a bot token from @BotFather and your `chat_id` in `.env` (`docs/dev.md` → "Telegram bot").
 
 ## Last updated
+2026-12-13: M4b done (#17 merged). M5a started; plan approved.
 2026-12-07: M4b in review: FSRS scheduling (days only) and `build_day`; `recholl today --date` previews any day.
 2026-12-07: M4a done. M4a-1 (#12), M4a-2 (#13) and M4a-3 (#14) are merged; `/verify M4a` passed on #14. Notes repo setup rewritten step by step in `docs/dev.md`. The deploy key works: the first real `recholl sync` cloned the notes repo (56 notes, 224 cards, 0.16 s).
 2026-12-06: M4a-3 in review: `recholl sync` imports `.recholl/questions/` with the `validate` rules and marks stale ones; all five M4a Accept items have evidence. M4a-2 (#13) is merged.

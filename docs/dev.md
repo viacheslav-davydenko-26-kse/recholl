@@ -57,6 +57,14 @@ sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-no
 ```
 Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
 
+## Telegram bot (M5a)
+1. In Telegram, open **@BotFather**, send `/newbot` and follow the questions. It gives you a token.
+2. Get your numeric chat ID, for example by sending any message to **@userinfobot**.
+3. Put both in `.env` as `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID`. Don't paste them into a chat or an issue. If the token leaks, send `/revoke` to @BotFather.
+4. Open your new bot and press **Start**: a bot can't message you first.
+
+Only one running process can poll with a token, so don't start the bot in two sessions at once.
+
 ## Gotchas
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
