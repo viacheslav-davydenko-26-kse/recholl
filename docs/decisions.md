@@ -228,3 +228,9 @@ Each entry gives the decision, the options considered, why, and who decided. New
 3. **A stored day is filtered on every load:** cards no longer selectable, and questions that are stale, retired or about such a card, are left out.
 4. **"Read it" counts once per day.** It skips cards reviewed after that day or already today, so tapping an older message doesn't review a card twice.
 5. **`/docs`, `/redoc` and `/openapi.json` are off.**
+
+## 2026-12-13: M5a-2 bot setup (Claude, cheap to change)
+1. **Owner check:** an outer middleware on every update, ahead of the dialog state: private chat, and both chat and sender are `OWNER_CHAT_ID`. A negative (group) ID is refused at startup.
+2. **Dialog state in memory** (aiogram's default storage): a restart only means sending `/start` again.
+3. **Setup saves once, at the end** (time, time zone, language). `/settings` changes one value at a time; both validate with the API's `SettingsPatch`.
+4. **Own message catalogs** (`i18n.py`, two dicts), no gettext or Fluent dependency.
