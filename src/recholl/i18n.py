@@ -30,6 +30,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "read_button": "Read it ✓",
         "read_done": "Marked as read.",
         "read_already": "This day is already counted.",
+        "read_unknown": "I have no record of that day.",
     },
     "uk": {
         "welcome": "Привіт! Щодня я надсилаю кілька карток із твоїх нотаток. Спершу три питання.",
@@ -62,6 +63,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "read_button": "Прочитано ✓",
         "read_done": "Позначено як прочитане.",
         "read_already": "Цей день уже враховано.",
+        "read_unknown": "У мене немає запису про цей день.",
     },
 }
 

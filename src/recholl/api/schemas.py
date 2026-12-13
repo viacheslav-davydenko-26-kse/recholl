@@ -47,7 +47,7 @@ class SettingsPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    notify_time: str = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    notify_time: str = Field(default=None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
     timezone: str = None
     cards_per_day: int = Field(default=None, ge=1, le=3, strict=True)
     questions_per_day: int = Field(default=None, ge=0, le=50, strict=True)

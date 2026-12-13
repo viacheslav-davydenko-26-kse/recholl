@@ -162,6 +162,7 @@ def test_settings_defaults_and_changes(store: SqliteStore) -> None:
     [
         {"notify_time": "24:00"},
         {"notify_time": "9:00"},
+        {"notify_time": "0\u0669:0\u0660"},  # not ASCII digits
         {"notify_time": None},
         {"timezone": "Mars/Olympus"},
         {"timezone": "../etc/passwd"},

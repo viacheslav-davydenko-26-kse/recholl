@@ -10,11 +10,18 @@ from pathlib import Path
 import pytest
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import AnswerCallbackQuery, SendMessage, TelegramMethod
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import (
+    AnswerCallbackQuery,
+    EditMessageReplyMarkup,
+    SendMessage,
+    TelegramMethod,
+)
 from aiogram.types import Chat, Message, Update
 from test_srs import DAY1, MORNING, cid, seed_store
 
 from recholl import daily
+from recholl.ai.redact import MASK
 from recholl.bot.app import build_dispatcher
 from recholl.bot.config import BotConfig, BotConfigError
 from recholl.i18n import MESSAGES
@@ -31,11 +38,14 @@ class FakeSession(BaseSession):
         super().__init__()
         self.calls: list[TelegramMethod] = []
         self.fail: Exception | None = None
+        self.not_modified = False
 
     async def make_request(self, bot: Bot, method: TelegramMethod, timeout: int | None = None):
         self.calls.append(method)
         if self.fail:
             raise self.fail
+        if isinstance(method, EditMessageReplyMarkup) and self.not_modified:
+            raise TelegramBadRequest(method=method, message="message is not modified")
         if isinstance(method, SendMessage):
             chat = Chat(id=method.chat_id, type="private")
             return Message(message_id=len(self.calls), date=datetime.now(UTC), chat=chat)
@@ -212,6 +222,24 @@ def test_read_it_counts_once_and_removes_the_button(chat: Chatting) -> None:
     assert isinstance(second[0], AnswerCallbackQuery)
     assert second[0].text == MESSAGES["en"]["read_already"]
     assert [chat.store.review_state(cid(n)).reps for n in (0, 1)] == [1, 1]
+    chat.session.not_modified = True  # Telegram's reply to a double tap
+    chat.tap(f"read:{DAY1}")
+    assert chat.tap("read:2030-01-01")[0].text == MESSAGES["en"]["read_unknown"]
+
+
+def test_before_setup_settings_shows_and_keeps_telegrams_language(chat: Chatting) -> None:
+    assert "Мова: Українська" in texts(chat.say("/settings", lang="uk"))[0]
+    chat.tap("e:cards_per_day:3", lang="uk")
+    assert chat.store.setting("language") == "uk"
+
+
+def test_an_old_settings_button_does_not_end_the_setup(chat: Chatting) -> None:
+    chat.say("/start")
+    chat.say("09:00")
+    assert len(chat.tap("o:cards_per_day")) == 1  # only the tap ack
+    chat.tap("s:timezone:Europe/Kyiv")
+    chat.tap("s:language:en")
+    assert chat.store.setting("notify_time") == "09:00"
 
 
 def test_the_token_stays_out_of_logs_when_a_call_fails(
@@ -224,7 +252,9 @@ def test_the_token_stays_out_of_logs_when_a_call_fails(
             chat.say("/settings")
         except ConnectionError:
             logging.getLogger("aiogram.event").exception("update failed")
+        logging.getLogger("aiogram.event").error("chat %s not found", OWNER)
     assert "update failed" in caplog.text and TOKEN not in caplog.text
+    assert str(OWNER) not in caplog.text and MASK in caplog.text
 
 
 def test_bot_config() -> None:

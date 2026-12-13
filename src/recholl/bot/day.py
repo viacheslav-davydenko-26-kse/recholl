@@ -1,9 +1,11 @@
 """The "Read it" button under the day's cards."""
 
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import date, datetime
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from recholl import daily
@@ -30,9 +32,13 @@ def router() -> Router:
         except ValueError:
             await query.answer()
             return
-        counted = daily.mark_session_read(store, day, clock())
-        await query.answer(t(lang, "read_done" if counted else "read_already"))
+        if daily.mark_session_read(store, day, clock()):
+            answer = "read_done"
+        else:
+            answer = "read_already" if store.daily_session(day.isoformat()) else "read_unknown"
+        await query.answer(t(lang, answer))
         if isinstance(query.message, Message):
-            await query.message.edit_reply_markup(reply_markup=None)
+            with suppress(TelegramBadRequest):  # a double tap: the button is gone already
+                await query.message.edit_reply_markup(reply_markup=None)
 
     return r

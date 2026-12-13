@@ -84,7 +84,7 @@ def _options(field: str, lang: str, prefix: str) -> InlineKeyboardMarkup:
 def parse(field: str, raw: str) -> SettingsPatch:
     """A typed or tapped value as a settings change. Raises ValueError."""
     value: str | int = raw.strip()
-    if field == "notify_time" and re.fullmatch(r"\d:\d\d", value):
+    if field == "notify_time" and re.fullmatch(r"[0-9]:[0-9]{2}", value):
         value = "0" + value
     if field in ("cards_per_day", "questions_per_day"):
         value = int(value)
@@ -100,7 +100,7 @@ def summary(store: Store, lang: str) -> str:
         timezone=s.timezone,
         cards=s.cards_per_day,
         questions=s.questions_per_day,
-        language=t(s.language, "language_name"),
+        language=t(lang, "language_name"),  # the saved one, else Telegram's
     )
 
 
@@ -123,6 +123,11 @@ async def _submit(
         await message.answer(t(lang, BAD[field]))
         return
     if not setup:
+        if store.setting("language") is None and field != "language":
+            # Keep the language in use, so the reminder speaks it too.
+            patch = SettingsPatch.model_validate(
+                patch.model_dump(exclude_unset=True) | {"language": lang}
+            )
         daily.update_settings(store, patch)
         await state.clear()
         lang = language(store, None) if field == "language" else lang
@@ -163,6 +168,8 @@ def router() -> Router:
     async def open_field(query: CallbackQuery, state: FSMContext, store: Store) -> None:
         field = query.data.removeprefix("o:")
         await query.answer()
+        if (await state.get_data()).get("setup"):
+            return  # an old /settings button during setup
         if field in FIELDS and isinstance(query.message, Message):
             await state.clear()
             lang = language(store, query.from_user)

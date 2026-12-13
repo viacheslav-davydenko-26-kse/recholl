@@ -23,7 +23,7 @@ def used_keys() -> set[str]:
                 for part in ast.walk(node.args[1]):  # also `"a" if x else "b"`
                     if isinstance(part, ast.Constant) and isinstance(part.value, str):
                         keys.add(part.value)
-    return keys
+    return keys | {"read_done", "read_already", "read_unknown"}  # picked in bot/day.py
 
 
 def test_both_languages_have_the_same_keys_and_placeholders() -> None:

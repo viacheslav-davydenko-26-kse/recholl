@@ -50,6 +50,9 @@ PR 2:
 - Dialog state is kept in memory: after a restart you send `/start` again.
 - A chat ID that isn't a positive number is refused, so a group can't be the "owner".
 - A typed value is checked the same way as an API change.
+- Changing a setting before `/start` also saves the language the bot is speaking.
+
+Reviewer (PR 2): no critical or major findings. All six minor ones and nits are fixed: the language shown before setup, a test for chat ID masking, "Read it" on an unknown day, a double tap, non-ASCII digits in a time, and an old settings button ending a setup.
 
 ## 5. Evidence
 | Accept item (from `docs/design.md` §M5a) | Measured value | How measured |
