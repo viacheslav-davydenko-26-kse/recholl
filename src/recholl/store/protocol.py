@@ -5,6 +5,8 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from recholl.ai.usage import Notice
+
 NoteStatus = Literal["active", "ignored", "deleted"]
 CardStatus = Literal["active", "gone"]
 QuestionStatus = Literal["active", "stale", "retired"]
@@ -92,6 +94,7 @@ class DailySessionRow:
     shown_card_ids: tuple[str, ...]
     read_at: str | None = None  # ISO 8601 UTC
     quiz_id: int | None = None
+    sent_at: str | None = None  # ISO 8601 UTC: the reminder went out
 
 
 @dataclass(frozen=True)
@@ -162,6 +165,13 @@ class Store(Protocol):
         """Insert (id None) or update by id; returns the row with its id."""
 
     def answers(self) -> list[AnswerRow]: ...
+
+    def notices(self) -> list[Notice]: ...
+
+    def unsent_notices(self) -> list[Notice]:
+        """Owner notices (e.g. budget reached) not yet delivered."""
+
+    def mark_notice_sent(self, notice: Notice, when: str) -> None: ...
 
     def web_token(self, token_hash: str) -> WebTokenRow | None: ...
 

@@ -234,3 +234,13 @@ Each entry gives the decision, the options considered, why, and who decided. New
 2. **Dialog state in memory** (aiogram's default storage): a restart only means sending `/start` again.
 3. **Setup saves once, at the end** (time, time zone, language). `/settings` changes one value at a time; both validate with the API's `SettingsPatch`.
 4. **Own message catalogs** (`i18n.py`, two dicts), no gettext or Fluent dependency.
+
+## 2026-12-13: M5a-3 reminder and single process (Claude, cheap to change)
+1. **A minute tick, not a job per time:** APScheduler runs `tick` at second 0 of every minute; `daily.due_day` compares the owner's wall clock with `notify_time`. A time skipped by a DST change is sent right after the jump, a repeated one once. APScheduler 3 cron triggers at local times are never used.
+2. **Missed and moved times:** a server that was down sends later the same day. A time (or zone) changed to one already past today starts tomorrow (`notify_set_at` setting).
+3. **A send is recorded after it succeeds** (`daily_session.sent_at`), so a failure is retried every minute. Delivered messages are counted (`sync_state.reminder_progress`), so a retry resumes where it stopped. A day with no cards gets one short message; its empty row only records the send, so notes that arrive later still fill the day.
+4. **Sync once per day before the send**, in a thread; on failure the stored notes are sent. The send waits at most 40 s for it, so it stays on time. Git time limits: 30 s pull/fetch, 300 s clone, 60 s other; the whole process group is stopped, also on shutdown. Compose: `init: true`, `stop_grace_period: 30s`.
+5. **Cards:** each day starts with a header message with the date, so it stands apart from earlier days in the chat (owner, live test). Markdown is turned into Telegram HTML (`bot/markdown.py`, no dependency): headings, bold, italic, code, links, lists, quotes and callouts; tables as `<pre>`; the live test showed raw marks. Code as `<pre>`, link previews off (Telegram would fetch links from notes), split at 3800 characters, plain text if Telegram rejects the HTML.
+6. **Unsent owner notices** (AI budget) go out on the same tick.
+7. **No uvicorn access log:** its formatter fails on records the secret filter has rewritten (confirmed: `TypeError`), and M6 request lines will carry tokens.
+8. **The bot failing stops the process**, so Docker restarts it.

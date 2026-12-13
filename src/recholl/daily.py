@@ -32,6 +32,37 @@ def today(store: Store, now: datetime) -> date:
     return now.astimezone(timezone_of(store)).date()
 
 
+def due_day(store: Store, now: datetime) -> date | None:
+    """Today, if its reminder is due and not sent. The clock compared is the owner's wall
+    clock: a time skipped by a DST change is due right after the jump, a repeated one at its
+    first pass. A server that was down sends later the same day. A time that had already
+    passed when it was set starts tomorrow."""
+    at = store.setting("notify_time")
+    if not at:
+        return None
+    zone = timezone_of(store)
+    local = now.astimezone(zone).replace(tzinfo=None)
+    due = datetime.combine(local.date(), time.fromisoformat(at))
+    if local < due:
+        return None
+    if changed := store.setting("notify_set_at"):
+        if due < datetime.fromisoformat(changed).astimezone(zone).replace(tzinfo=None):
+            return None
+    row = store.daily_session(due.date().isoformat())
+    if row is not None and row.sent_at is not None:
+        return None
+    return due.date()
+
+
+def mark_sent(store: Store, day: date, now: datetime) -> str:
+    """Record the send; a day with nothing to show gets an empty row for it."""
+    stamp = now.astimezone(UTC).isoformat(timespec="seconds")
+    with store.transaction():
+        row = store.daily_session(day.isoformat()) or DailySessionRow(day.isoformat(), ())
+        store.save_daily_session(replace(row, sent_at=stamp))
+    return stamp
+
+
 def preview(store: Store, day: date) -> Session:
     built = build_day(store, day)
     row = DailySessionRow(day.isoformat(), tuple(c.id for c in built.cards))
@@ -42,8 +73,8 @@ def load_session(store: Store, day: date) -> Session | None:
     """The stored day. Cards and questions that have since been removed, ignored or made
     stale are left out: an ignored note's text must not be shown."""
     row = store.daily_session(day.isoformat())
-    if row is None:
-        return None
+    if row is None or (not row.shown_card_ids and row.quiz_id is None):
+        return None  # an empty row only records that the reminder went out
     cards = {c.id: c for c in selectable_cards(store)}
     quiz = store.quiz(row.quiz_id) if row.quiz_id is not None else None
     questions = {q.id: q for n in store.notes() for q in store.questions(n.id)}
@@ -74,7 +105,8 @@ def get_or_create_session(store: Store, day: date) -> Session | None:
         if new.questions:
             ids = tuple(q.id for q in new.questions)
             quiz_id = store.save_quiz(QuizRow(None, day.isoformat(), ids)).id
-        row = replace(new.row, quiz_id=quiz_id)
+        old = store.daily_session(day.isoformat())
+        row = replace(new.row, quiz_id=quiz_id, sent_at=old.sent_at if old else None)
         store.save_daily_session(row)
         return replace(new, row=row, stored=True)
 
@@ -144,9 +176,11 @@ def read_settings(store: Store) -> SettingsOut:
     )
 
 
-def update_settings(store: Store, patch: SettingsPatch) -> SettingsOut:
+def update_settings(store: Store, patch: SettingsPatch, now: datetime) -> SettingsOut:
     with store.transaction():
         for key, value in patch.model_dump(exclude_unset=True).items():
+            if key in ("notify_time", "timezone") and store.setting(key) != str(value):
+                store.set_setting("notify_set_at", now.astimezone(UTC).isoformat())
             store.set_setting(key, str(value))
     return read_settings(store)
 

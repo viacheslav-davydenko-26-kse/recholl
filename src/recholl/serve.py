@@ -1,0 +1,132 @@
+"""`recholl serve`: the API, the bot and the reminder in one process, on one asyncio loop."""
+
+import asyncio
+import logging
+import signal
+import sys
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+import uvicorn
+from aiogram import Bot
+
+from recholl.ai.redact import install_logging_redaction
+from recholl.api.app import create_app
+from recholl.bot.app import build_dispatcher
+from recholl.bot.config import BotConfig, BotConfigError
+from recholl.bot.reminder import Reminder, build_scheduler
+from recholl.store.protocol import Store
+from recholl.store.sqlite import SqliteStore
+from recholl.sync import git
+from recholl.sync.run import SyncConfig, fetch, sync
+
+log = logging.getLogger("recholl.serve")
+
+
+def sync_job(store: Store) -> Callable[[], None] | None:
+    """Pull and import the notes, or None when no notes repo is set."""
+    cfg = SyncConfig.from_env()
+    if not cfg.repo_url:
+        return None
+
+    def run() -> None:
+        fetch(cfg)
+        report = sync(store, cfg.notes_dir)
+        for problem in report.problems:
+            log.warning("sync: %s", problem)
+        log.info("sync: %s", report.summary())
+
+    return run
+
+
+def build_server(store: Store, host: str, port: int) -> uvicorn.Server:
+    # No access log: its formatter needs the record arguments the secret filter clears, and
+    # request lines will carry web tokens (M6). log_config=None: uvicorn logs like the rest.
+    config = uvicorn.Config(
+        create_app(store), host=host, port=port, access_log=False, log_config=None
+    )
+    return uvicorn.Server(config)
+
+
+async def run(
+    server: uvicorn.Server,
+    store: Store,
+    bot: Bot | None,
+    owner_chat_id: int = 0,
+    sync_notes: Callable[[], None] | None = None,
+) -> int:
+    """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1)."""
+
+    def stop(*_: object) -> None:
+        server.should_exit = True
+
+    # uvicorn handles these while serving and raises them again when done: without our own
+    # handler underneath, that would kill the process before the bot and scheduler stop.
+    previous = {s: signal.signal(s, stop) for s in (signal.SIGINT, signal.SIGTERM)}
+    api = asyncio.create_task(server.serve())
+    tasks = [api]
+    reminder = scheduler = polling = None
+    try:
+        if bot is not None:
+            clock = lambda: datetime.now(UTC)  # noqa: E731
+            dp = build_dispatcher(store, owner_chat_id, clock)
+            reminder = Reminder(store, bot, owner_chat_id, clock, sync_notes)
+            scheduler = build_scheduler(reminder)
+            scheduler.start()
+            polling = asyncio.create_task(
+                dp.start_polling(bot, handle_signals=False, close_bot_session=False)
+            )
+            tasks.append(polling)
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        failed = api not in done
+        if failed:
+            log.error("the bot stopped", exc_info=polling.exception())
+        return int(failed or not server.started)
+    finally:
+        server.should_exit = True
+        git.stop_all()  # a slow pull must not hold up the shutdown
+        if scheduler is not None:
+            scheduler.pause()
+            try:  # let a send in progress finish and be recorded
+                await asyncio.wait_for(reminder.busy.acquire(), timeout=8)
+            except TimeoutError:
+                log.warning("stopping while the reminder is still being sent")
+            scheduler.shutdown(wait=False)
+        if polling is not None and not polling.done():
+            try:
+                await asyncio.wait_for(dp.stop_polling(), timeout=5)
+            except (RuntimeError, TimeoutError):  # not started yet, or stuck
+                polling.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        if bot is not None:
+            await bot.session.close()
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def main(host: str, port: int) -> int:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)  # else two lines every minute
+    install_logging_redaction()
+    try:
+        config = BotConfig.from_env()
+    except BotConfigError as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    store = SqliteStore.open_default()
+    try:
+        if config is None:
+            log.warning("TELEGRAM_BOT_TOKEN is not set: serving the API only, no bot or reminder")
+        return asyncio.run(
+            run(
+                build_server(store, host, port),
+                store,
+                Bot(config.token) if config else None,
+                config.owner_chat_id if config else 0,
+                sync_job(store),
+            )
+        )
+    finally:
+        store.close()

@@ -51,7 +51,7 @@ The first run clones the repo; later runs pull. Expect one line like `commit=…
 - `NOTES_DEPLOY_KEY_PATH is not set`: sync refuses an ssh URL without its key. It never falls back to your own ssh keys, which can usually push.
 - `Host key verification failed`: GitHub's host key changed since the first contact (kept in `data/known_hosts`). Check GitHub's published keys before you delete that file.
 
-**Docker (later, from M5a):** the container user (uid 10001) must own its own copy of the key. Compose can't change a secret's owner outside Swarm, and ssh refuses a key that others can read:
+**Docker:** the container user (uid 10001) must own its own copy of the key. Compose can't change a secret's owner outside Swarm, and ssh refuses a key that others can read:
 ```
 sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-notes-key.docker
 ```
@@ -64,6 +64,13 @@ Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/rech
 4. Open your new bot and press **Start**: a bot can't message you first.
 
 Only one running process can poll with a token, so don't start the bot in two sessions at once.
+
+## Running the server (M5a)
+- Docker: `docker compose up -d --build`, then `docker compose logs -f recholl`. Without Docker: `uv run --env-file .env recholl serve`.
+- In the bot send `/start`. The reminder goes out at your time; the server pulls the notes just before.
+- To try it now, pick a time a few minutes ahead: a time already past today starts tomorrow.
+- Never run `docker compose config` or `docker inspect` where someone can see the output: both print the secrets from `.env`.
+- To work on the API alone: `uv run uvicorn recholl.api.app:app --reload`.
 
 ## Gotchas
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.

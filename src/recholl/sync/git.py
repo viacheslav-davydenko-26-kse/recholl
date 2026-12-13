@@ -7,8 +7,10 @@ passed to ssh by path: its contents are never read, logged or put in an error.
 
 import os
 import shlex
+import signal
 import subprocess
 import unicodedata
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,6 +32,9 @@ FORBIDDEN_OPTIONS = (
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # Remote URL schemes git may use: no `ext::` (runs a program) or other helpers.
 ALLOWED_PROTOCOLS = "ssh:https:file"
+# Seconds. A hung command must not hold up the daily reminder; a first clone may be slow.
+TIMEOUTS = {"clone": 300.0, "pull": 30.0, "fetch": 30.0}
+DEFAULT_TIMEOUT = 60.0
 
 
 @dataclass(frozen=True)
@@ -68,7 +73,9 @@ def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
     env |= {"GIT_ALLOW_PROTOCOL": ALLOWED_PROTOCOLS} | (ssh.env() if ssh else {})
     argv = ["git", "-C", str(repo), "-c", "core.quotepath=off", *args]
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, env=env, check=False)
+        proc = _run_limited(argv, env, TIMEOUTS.get(args[0], DEFAULT_TIMEOUT))
+    except subprocess.TimeoutExpired as exc:  # its text holds the command line: don't keep it
+        raise GitError(f"git {args[0]} timed out after {exc.timeout:g} s") from None
     except OSError as exc:
         raise GitError(f"can't run git: {exc}") from exc
     if proc.returncode != 0:
@@ -78,6 +85,46 @@ def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
             first = first.replace(str(ssh.key), "<deploy key>")
         raise GitError(f"git {args[0]} failed: {first}")
     return proc.stdout
+
+
+_running: set[subprocess.Popen] = set()
+
+
+def _signal(proc: subprocess.Popen, sig: int) -> None:
+    with suppress(ProcessLookupError):  # already gone
+        os.killpg(proc.pid, sig)
+
+
+def stop_all() -> None:
+    """End every git command now running (server shutdown): its caller gets a GitError."""
+    for proc in list(_running):
+        _signal(proc, signal.SIGTERM)
+
+
+def _run_limited(argv: list[str], env: dict[str, str], timeout: float):
+    """`subprocess.run` with a time limit that also ends git's children (ssh), which would
+    otherwise keep the output pipes open. SIGTERM first, so clone removes its half-made copy."""
+    with subprocess.Popen(
+        argv,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        start_new_session=True,  # its own process group
+    ) as proc:
+        _running.add(proc)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except BaseException:
+            _signal(proc, signal.SIGTERM)
+            try:
+                proc.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                _signal(proc, signal.SIGKILL)
+            raise
+        finally:
+            _running.discard(proc)
+    return subprocess.CompletedProcess(argv, proc.returncode, out, err)
 
 
 def clone(url: str, dest: Path, ssh: Ssh | None = None) -> None:
