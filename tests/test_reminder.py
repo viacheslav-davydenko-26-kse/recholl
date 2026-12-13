@@ -112,8 +112,9 @@ def test_the_day_is_sent_once_even_after_a_restart(store: SqliteStore, tmp_path:
     job, session = reminder(store, Clock())
     asyncio.run(job.tick())
     messages = sent(session)
-    assert [m.chat_id for m in messages] == [OWNER, OWNER]
-    assert messages[0].reply_markup is None
+    assert [m.chat_id for m in messages] == [OWNER, OWNER, OWNER]
+    assert messages[0].text == MESSAGES["en"]["day_header"].format(date="07.12.2026")
+    assert [m.reply_markup for m in messages[:-1]] == [None, None]
     button = messages[-1].reply_markup.inline_keyboard[0][0]
     assert button.callback_data == f"read:{DAY1}"
     assert all(m.link_preview_options.is_disabled and m.parse_mode == "HTML" for m in messages)
@@ -180,10 +181,10 @@ def test_a_send_that_keeps_failing_does_not_repeat_earlier_cards(store: SqliteSt
     for _ in range(5):
         with pytest.raises(ConnectionError):
             asyncio.run(job.tick())
-    assert len(sent(session)) == 1  # the first card, once
+    assert len(sent(session)) == 2  # the header and the first card, once
     session.broken = False
     asyncio.run(job.tick())
-    assert len(sent(session)) == 2 and sent(session)[-1].reply_markup is not None
+    assert len(sent(session)) == 3 and sent(session)[-1].reply_markup is not None
     assert store.daily_session(DAY1.isoformat()).sent_at
 
 
@@ -197,7 +198,7 @@ def test_a_slow_sync_does_not_delay_the_reminder(
 
     async def go() -> None:
         await job.tick()
-        assert len(sent(session)) == 2 and not release.is_set()
+        assert len(sent(session)) == 3 and not release.is_set()
         release.set()
 
     asyncio.run(go())
@@ -212,7 +213,7 @@ def test_a_failed_sync_still_sends_the_stored_notes(
     set_up(store, "09:00")
     job, session = reminder(store, Clock(), sync=broken)
     asyncio.run(job.tick())
-    assert len(sent(session)) == 2 and "offline" in caplog.text
+    assert len(sent(session)) == 3 and "offline" in caplog.text
 
 
 def test_notes_are_synced_before_the_day_is_built(tmp_path: Path) -> None:
@@ -220,7 +221,7 @@ def test_notes_are_synced_before_the_day_is_built(tmp_path: Path) -> None:
     set_up(store, "09:00")
     job, session = reminder(store, Clock(), sync=lambda: seed_store(tmp_path / "empty.sqlite3"))
     asyncio.run(job.tick())
-    assert len(sent(session)) == 2
+    assert len(sent(session)) == 3
 
 
 def test_a_day_without_cards_says_so_once(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -256,7 +257,7 @@ def test_a_card_telegram_cannot_parse_is_sent_plain(store: SqliteStore) -> None:
     session = Picky()
     job = Reminder(store, Bot(TOKEN, session=session), OWNER, Clock())
     asyncio.run(job.tick())
-    assert len(sent(session)) == 2 and store.daily_session(DAY1.isoformat()).sent_at
+    assert len(sent(session)) == 3 and store.daily_session(DAY1.isoformat()).sent_at
     assert store.review_state(cid(0)) is None  # sending is not reading
 
 

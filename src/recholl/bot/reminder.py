@@ -82,7 +82,9 @@ class Reminder:
             await self._send(t(lang, "no_cards"))
             return
         notes = {n.id: n for n in self.store.notes()}
-        messages = []
+        # A line between the earlier days' cards in the chat and today's.
+        header = t(lang, "day_header", date=f"{day:%d.%m.%Y}")
+        messages = [(header, header)]
         for card in session.cards:
             note = notes[card.note_id]
             title = note.title or PurePosixPath(note.path).stem
