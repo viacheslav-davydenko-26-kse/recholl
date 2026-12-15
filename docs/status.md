@@ -11,7 +11,7 @@
 | M3 | done | AI grades open answers and never overspends: 9 of 10 grades match yours, about $0.006 a month | [m3](milestones/m3.md) |
 | M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
-| M5a | in review (PR open) | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
+| M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | not started | The whole quiz in Telegram | — |
 | M6 | not started | The same day in the browser | — |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
@@ -22,13 +22,14 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5a, one process with API, bot setup and the daily reminder (`docs/design.md` §M5a). The plan is approved, in three PRs: (1) API and the shared day logic (#18), (2) bot setup (#19), both merged; (3) reminder and single process (in review). The live reminder arrived on time.
+M5b, the quiz in the bot (`docs/design.md` §M5b). Write the plan first.
 
 ## Open items for the owner
 - Replace the notes deploy key: its private half was shared in a chat on 2026-12-07 (steps in `docs/dev.md` → "Notes repo", step 1–2; delete the old `recholl-server` deploy key on GitHub).
 - For M5a: make the Docker copy of the deploy key (`docs/dev.md` → "Notes repo"), so the server can pull new notes.
 
 ## Last updated
+2026-12-15: M5a done (#18, #19, #20 merged). `/verify M5a`: all five Accept items met; idle memory 200.2 MiB in Docker (target 200, limit 512).
 2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 169 MiB idle in Docker. Part 2 (#19) is merged.
 2026-12-13: M5a part 2: owner-only bot, `/start`, `/settings`, uk/en texts, token masking. Part 1 (#18) is merged.
 2026-12-13: M4b done (#17 merged). M5a started; plan approved.
