@@ -25,10 +25,10 @@ States: not started · in progress · in review (PR open) · done · blocked.
 M5b, the quiz in the bot (`docs/design.md` §M5b). Write the plan first.
 
 ## Open items for the owner
-- Replace the notes deploy key: its private half was shared in a chat on 2026-12-07 (steps in `docs/dev.md` → "Notes repo", step 1–2; delete the old `recholl-server` deploy key on GitHub).
-- For M5a: make the Docker copy of the deploy key (`docs/dev.md` → "Notes repo"), so the server can pull new notes.
+None.
 
 ## Last updated
+2026-12-15: Owner replaced the notes deploy key and made its Docker copy; both open items closed.
 2026-12-15: M5a done (#18, #19, #20 merged). `/verify M5a`: all five Accept items met; idle memory 200.2 MiB in Docker (target 200, limit 512).
 2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 169 MiB idle in Docker. Part 2 (#19) is merged.
 2026-12-13: M5a part 2: owner-only bot, `/start`, `/settings`, uk/en texts, token masking. Part 1 (#18) is merged.
