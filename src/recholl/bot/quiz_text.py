@@ -26,6 +26,11 @@ def _mark(score: float | None) -> str:
     return "✅" if score >= GOOD_AT else "🟡" if score >= HARD_AT else "❌"
 
 
+def _grade(title: str, item: Item, lang: str) -> list[tuple[str, str]]:
+    score = t(lang, "quiz_score", score=round(item.answer.score * 100))
+    return section(title, f"{score}\n{item.answer.feedback or ''}".strip(), markdown=False)
+
+
 def result_parts(item: Item, number: int, lang: str) -> list[tuple[str, str]]:
     question, answer = item.question, item.answer
     assert answer is not None
@@ -35,7 +40,9 @@ def result_parts(item: Item, number: int, lang: str) -> list[tuple[str, str]]:
     is_open = question.type == "open"
     parts = section(title, question.prompt)
     parts += section(t(lang, "quiz_your_answer"), answer.given, markdown=not is_open)
-    if is_open and answer.score is None:
+    if is_open and answer.score is not None:
+        parts += _grade(t(lang, "quiz_feedback"), item, lang)
+    elif is_open:
         parts += section(t(lang, "quiz_not_graded"), "")
     if is_open or answer.score != 1:
         label = t(lang, "quiz_reference") if is_open else t(lang, "quiz_correct")
@@ -55,4 +62,16 @@ def result_messages(quiz: Quiz, lang: str) -> list[tuple[str, str]]:
     )
     for number, item in enumerate(answered, 1):
         parts += result_parts(item, number, lang)
+    return pack(parts)
+
+
+def grade_messages(quiz: Quiz, graded: tuple[str, ...], lang: str) -> list[tuple[str, str]]:
+    """The grades that have just arrived; the rest of the results is in the chat already."""
+    date = ".".join(reversed(quiz.row.date.split("-")))
+    parts = section(t(lang, "quiz_grades", date=date), "")
+    answered = [i for i in quiz.items if i.answer is not None]
+    for number, item in enumerate(answered, 1):
+        if item.question.id in graded:
+            title = f"{_mark(item.answer.score)} {t(lang, 'quiz_result', number=number)}"
+            parts += _grade(title, item, lang)
     return pack(parts)

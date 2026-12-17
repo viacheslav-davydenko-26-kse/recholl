@@ -2,10 +2,13 @@
 
 Callback data (Telegram allows 64 bytes) holds numbers only, never note text:
 `qs:<quiz>` start, `qa:<quiz>:<question>:<option>:<options check>` a choice,
-`qc:` / `qe:<quiz>:<question>:<message>` confirm or edit a typed answer, `qx:<quiz>` submit."""
+`qc:` / `qe:<quiz>:<question>:<message>` confirm or edit a typed answer, `qx:<quiz>` submit,
+`qg:<quiz>` grade again."""
 
+import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
@@ -17,11 +20,14 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from recholl import quiz
-from recholl.bot.quiz_text import question_messages, result_messages
+from recholl.ai.adapter import Adapter
+from recholl.bot.quiz_text import grade_messages, question_messages, result_messages
 from recholl.bot.send import keyboard, send, send_all
 from recholl.bot.settings import language
 from recholl.i18n import t
 from recholl.store.protocol import QuestionRow, Store
+
+log = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
 NUM = "([0-9]{1,15})"
@@ -72,9 +78,43 @@ async def send_step(bot: Bot, chat: int, store: Store, quiz_id: int, lang: str) 
     await send_all(bot, chat, question_messages(now, item, lang), markup)
 
 
-async def send_results(bot: Bot, chat: int, store: Store, quiz_id: int, lang: str) -> None:
+async def send_results(
+    bot: Bot, chat: int, store: Store, quiz_id: int, lang: str, retry: bool = False
+) -> None:
+    """`retry`: offer to grade what isn't graded yet."""
     if (done := quiz.load(store, quiz_id)) is not None:
-        await send_all(bot, chat, result_messages(done, lang))
+        offer = retry and any(i.to_grade for i in done.items)
+        await send_all(bot, chat, result_messages(done, lang), _again(quiz_id, lang, offer))
+
+
+def _again(quiz_id: int, lang: str, offer: bool = True) -> InlineKeyboardMarkup | None:
+    return keyboard((t(lang, "button_grade_again"), f"qg:{quiz_id}")) if offer else None
+
+
+async def grade(
+    bot: Bot,
+    chat: int,
+    store: Store,
+    adapter: Adapter | None,
+    quiz_id: int,
+    lang: str,
+    clock: Clock,
+) -> None:
+    """Grade the open answers in a thread, so the bot and the reminder go on meanwhile."""
+    now = quiz.load(store, quiz_id)
+    if adapter is None or now is None or not any(i.to_grade for i in now.items):
+        return
+    await send(bot, chat, t(lang, "quiz_grading"))
+    try:
+        done = await asyncio.to_thread(quiz.grade_pending, store, adapter, quiz_id, clock)
+    except Exception:  # the answers are stored: say so instead of going quiet
+        log.exception("grading failed")
+        done = quiz.Grading(failure="error")
+    if done.graded:
+        await send_all(bot, chat, grade_messages(quiz.load(store, quiz_id), done.graded, lang))
+    if done.failure in ("budget", "error"):
+        text = t(lang, "quiz_grade_budget" if done.failure == "budget" else "quiz_grade_error")
+        await send(bot, chat, text, _again(quiz_id, lang))
 
 
 async def _buttons(query: CallbackQuery, markup: InlineKeyboardMarkup | None = None) -> None:
@@ -102,7 +142,13 @@ def router() -> Router:
 
     @r.callback_query(F.data.regexp(f"^qs:{NUM}$").as_("m"))
     async def start(
-        query: CallbackQuery, m: Match, bot: Bot, store: Store, state: FSMContext
+        query: CallbackQuery,
+        m: Match,
+        bot: Bot,
+        store: Store,
+        state: FSMContext,
+        clock: Clock,
+        adapter: Adapter | None,
     ) -> None:
         lang, quiz_id, chat = language(store, query.from_user), int(m[1]), query.from_user.id
         started = quiz.start(store, quiz_id)
@@ -115,7 +161,9 @@ def router() -> Router:
             await _leave_settings(state)
             await send_step(bot, chat, store, quiz_id, lang)
         elif started.status == "submitted":
-            await send_results(bot, chat, store, quiz_id, lang)
+            await send_results(bot, chat, store, quiz_id, lang, retry=adapter is not None)
+        for old in started.closed:  # last: the new quiz doesn't wait for the AI
+            await grade(bot, chat, store, adapter, old, lang, clock)
 
     @r.callback_query(F.data.regexp(f"^qa:{NUM}:{NUM}:{NUM}:([0-9a-f]{{8}})$").as_("m"))
     async def choose(
@@ -196,18 +244,40 @@ def router() -> Router:
             await send_step(bot, chat, store, quiz_id, lang)
 
     @r.callback_query(F.data.regexp(f"^qx:{NUM}$").as_("m"))
-    async def submit(query: CallbackQuery, m: Match, bot: Bot, store: Store) -> None:
+    async def submit(
+        query: CallbackQuery,
+        m: Match,
+        bot: Bot,
+        store: Store,
+        clock: Clock,
+        adapter: Adapter | None,
+    ) -> None:
         lang, quiz_id = language(store, query.from_user), int(m[1])
         result = quiz.submit(store, quiz_id)
         if result == "submitted":
             await query.answer()
             await _buttons(query)
             await send_results(bot, query.from_user.id, store, quiz_id, lang)
+            await grade(bot, query.from_user.id, store, adapter, quiz_id, lang, clock)
             return
         toast = t(lang, "quiz_submitted") if result == "already" else t(lang, TOAST[result])
         await query.answer(toast)
         if result == "unfinished":
             await send_step(bot, query.from_user.id, store, quiz_id, lang)
+
+    @r.callback_query(F.data.regexp(f"^qg:{NUM}$").as_("m"))
+    async def grade_again(
+        query: CallbackQuery,
+        m: Match,
+        bot: Bot,
+        store: Store,
+        clock: Clock,
+        adapter: Adapter | None,
+    ) -> None:
+        lang = language(store, query.from_user)
+        await query.answer(None if adapter else t(lang, "quiz_no_ai"))
+        await _buttons(query)
+        await grade(bot, query.from_user.id, store, adapter, int(m[1]), lang, clock)
 
     return r
 

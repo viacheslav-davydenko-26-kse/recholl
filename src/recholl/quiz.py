@@ -6,14 +6,23 @@ restart loses nothing. A choice is scored when it is given, and its review is wr
 same transaction; an open answer is stored with no score until it is graded (owner, M5b)."""
 
 import json
+import logging
 import random
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 
+from recholl.ai.adapter import Adapter, AiError, BudgetExceeded
+from recholl.grading import GradingInput, grade
 from recholl.srs.day import selectable_cards
 from recholl.srs.review import record_answer
 from recholl.store.protocol import AnswerRow, QuestionRow, QuizRow, Store
+
+log = logging.getLogger(__name__)
+_grading: set[int] = set()  # quizzes being graded now
+_grading_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -21,6 +30,13 @@ class Item:
     number: int  # place in the stored quiz; it never changes
     question: QuestionRow
     answer: AnswerRow | None
+
+    @property
+    def to_grade(self) -> bool:
+        """An open answer without a score. An ignored note's question has no text left, so it
+        can't be graded (and nothing of it is sent)."""
+        pending = self.answer is not None and self.answer.score is None
+        return pending and self.question.type == "open" and bool(self.question.prompt)
 
 
 @dataclass(frozen=True)
@@ -41,6 +57,12 @@ class Quiz:
 class Started:
     status: Literal["open", "submitted", "expired", "empty", "unknown"]
     closed: tuple[int, ...] = ()  # older unfinished quizzes this start has submitted
+
+
+@dataclass(frozen=True)
+class Grading:
+    graded: tuple[str, ...] = ()  # question IDs graded by this call
+    failure: Literal["budget", "error", "busy"] | None = None
 
 
 def shown_options(day: str, question: QuestionRow) -> list[str]:
@@ -144,3 +166,50 @@ def submit(store: Store, quiz_id: int) -> Literal["submitted", "already", "unfin
             return "unfinished"
         store.save_quiz(replace(quiz.row, status="submitted"))
         return "submitted"
+
+
+def grade_pending(
+    store: Store, adapter: Adapter, quiz_id: int, clock: Callable[[], datetime]
+) -> Grading:
+    """Grade a submitted quiz's open answers with the AI. Blocks: run it in a thread. One
+    quiz is graded by one caller at a time, so a repeated tap makes no second paid call. What
+    can't be graded keeps `score` null, for a later try."""
+    with _grading_lock:
+        if quiz_id in _grading:
+            return Grading(failure="busy")
+        _grading.add(quiz_id)
+    try:
+        return _grade_pending(store, adapter, quiz_id, clock)
+    finally:
+        with _grading_lock:
+            _grading.discard(quiz_id)
+
+
+def _grade_pending(
+    store: Store, adapter: Adapter, quiz_id: int, clock: Callable[[], datetime]
+) -> Grading:
+    quiz = load(store, quiz_id)
+    if quiz is None or quiz.row.status != "submitted":
+        return Grading()
+    graded: list[str] = []
+    failure: Literal["budget", "error"] | None = None
+    for item in quiz.items:
+        question = store.question(item.question.id)  # a sync may have wiped it meanwhile
+        if question is None or not replace(item, question=question).to_grade:
+            continue
+        rubric = tuple((r["points"], r["criterion"]) for r in json.loads(question.rubric or "[]"))
+        case = GradingInput(question.prompt, question.correct, rubric, question.language)
+        try:
+            done = grade(adapter, case, item.answer.given)  # never inside a transaction
+        except BudgetExceeded:
+            failure = "budget"
+            break
+        except AiError as exc:
+            log.warning("an open answer could not be graded: %s", exc)
+            failure = "error"
+            continue
+        with store.transaction():  # the score and its review, together and once
+            if store.set_grade(quiz_id, question.id, done.score, done.feedback, adapter.model):
+                record_answer(store, list(question.card_ids), done.score, clock())
+                graded.append(question.id)
+    return Grading(tuple(graded), failure)

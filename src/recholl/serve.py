@@ -10,6 +10,9 @@ from datetime import UTC, datetime
 import uvicorn
 from aiogram import Bot
 
+from recholl.ai.adapter import Adapter, AiError
+from recholl.ai.config import AiConfig
+from recholl.ai.factory import build_adapter
 from recholl.ai.redact import install_logging_redaction
 from recholl.api.app import create_app
 from recholl.bot.app import build_dispatcher
@@ -54,6 +57,7 @@ async def run(
     bot: Bot | None,
     owner_chat_id: int = 0,
     sync_notes: Callable[[], None] | None = None,
+    adapter: Adapter | None = None,
 ) -> int:
     """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1)."""
 
@@ -69,7 +73,7 @@ async def run(
     try:
         if bot is not None:
             clock = lambda: datetime.now(UTC)  # noqa: E731
-            dp = build_dispatcher(store, owner_chat_id, clock)
+            dp = build_dispatcher(store, owner_chat_id, clock, adapter)
             reminder = Reminder(store, bot, owner_chat_id, clock, sync_notes)
             scheduler = build_scheduler(reminder)
             scheduler.start()
@@ -112,13 +116,16 @@ def main(host: str, port: int) -> int:
     install_logging_redaction()
     try:
         config = BotConfig.from_env()
-    except BotConfigError as exc:
+        ai = AiConfig.from_env()
+    except (BotConfigError, AiError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
     store = SqliteStore.open_default()
     try:
         if config is None:
             log.warning("TELEGRAM_BOT_TOKEN is not set: serving the API only, no bot or reminder")
+        if not ai.enabled:
+            log.info("no AI key: open answers show the reference answer and stay ungraded")
         return asyncio.run(
             run(
                 build_server(store, host, port),
@@ -126,6 +133,7 @@ def main(host: str, port: int) -> int:
                 Bot(config.token) if config else None,
                 config.owner_chat_id if config else 0,
                 sync_job(store),
+                build_adapter(ai, store) if ai.enabled else None,
             )
         )
     finally:

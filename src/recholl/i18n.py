@@ -64,6 +64,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "quiz_why": "Why",
         "quiz_not_graded": "Not graded yet",
         "quiz_removed": "This question was removed.",
+        "quiz_grading": "Grading your open answers…",
+        "quiz_grades": "Grades for {date}",
+        "quiz_score": "Score: {score}%",
+        "quiz_feedback": "Feedback",
+        "quiz_grade_budget": "This month's AI budget is used up, so some open answers are "
+        "not graded. They are saved.",
+        "quiz_grade_error": "The AI didn't answer, so some open answers are not graded. "
+        "They are saved.",
+        "quiz_no_ai": "No AI key is set.",
+        "button_grade_again": "Grade again",
     },
     "uk": {
         "welcome": "Привіт! Щодня я надсилаю кілька карток із твоїх нотаток. Спершу три питання.",
@@ -130,6 +140,16 @@ MESSAGES: dict[str, dict[str, str]] = {
         "quiz_why": "Чому",
         "quiz_not_graded": "Ще не оцінено",
         "quiz_removed": "Це питання видалено.",
+        "quiz_grading": "Оцінюю відкриті відповіді…",
+        "quiz_grades": "Оцінки за {date}",
+        "quiz_score": "Оцінка: {score}%",
+        "quiz_feedback": "Коментар",
+        "quiz_grade_budget": "Місячний бюджет на ШІ вичерпано, тому деякі відкриті відповіді "
+        "не оцінено. Вони збережені.",
+        "quiz_grade_error": "ШІ не відповів, тому деякі відкриті відповіді не оцінено. "
+        "Вони збережені.",
+        "quiz_no_ai": "Ключ ШІ не задано.",
+        "button_grade_again": "Оцінити ще раз",
     },
 }
 

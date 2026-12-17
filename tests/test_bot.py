@@ -60,11 +60,11 @@ class FakeSession(BaseSession):
 
 
 class Chatting:
-    def __init__(self, store: SqliteStore, now: datetime = MORNING) -> None:
+    def __init__(self, store: SqliteStore, now: datetime = MORNING, adapter=None) -> None:
         self.store = store
         self.session = FakeSession()
         self.bot = Bot(TOKEN, session=self.session)
-        self.dp = build_dispatcher(store, OWNER, clock=lambda: now)
+        self.dp = build_dispatcher(store, OWNER, clock=lambda: now, adapter=adapter)
         self.ids = count(1)
 
     def _feed(self, update: dict) -> list[TelegramMethod]:
@@ -136,7 +136,7 @@ def test_a_non_owner_gets_no_reply_and_changes_nothing(
     question = chat.store.question(chat.store.quiz(1).question_ids[0])
     before = snapshot(chat.store)
     calls = []
-    for data in ("qs:1", f"qa:1:0:0:{_check(question)}", "qc:1:0:1", "qe:1:0:1", "qx:1"):
+    for data in ("qs:1", f"qa:1:0:0:{_check(question)}", "qc:1:0:1", "qe:1:0:1", "qx:1", "qg:1"):
         calls += chat.tap(data, user=user, chat=where)
     for text in ("/start", "/settings", "09:00", "hello"):
         calls += chat.say(text, user=user, chat=where)

@@ -21,7 +21,8 @@ def used_keys() -> set[str]:
     for path in SRC.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "t":
-                for part in ast.walk(node.args[1]):  # also `"a" if x else "b"`
+                key = node.args[1]  # also `"a" if x else "b"`
+                for part in (key.body, key.orelse) if isinstance(key, ast.IfExp) else [key]:
                     if isinstance(part, ast.Constant) and isinstance(part.value, str):
                         keys.add(part.value)
     return keys | {"read_done", "read_already", "read_unknown"}  # picked in bot/day.py
