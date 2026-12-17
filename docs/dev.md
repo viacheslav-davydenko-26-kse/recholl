@@ -82,6 +82,7 @@ Only one running process can poll with a token, so don't start the bot in two se
 Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spending: see "Running with the AI key".
 
 ## Gotchas
+- **Stacked PRs: merging one puts it into its base branch, not into `main`.** GitHub moves the next PR's base to `main` only when the merged branch is deleted. M5b's #24 to #28 were all "merged", but only #23 reached `main`. After each merge, delete the branch and check that the next PR says "into `main`"; at the end, check `git diff origin/main <last branch>` is empty.
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
 - **A local test repo owned by another user is refused** by git (`detected dubious ownership`), e.g. a host folder mounted into the container (uid 10001). Real remotes (ssh/https) aren't affected; for a local check, copy the repo into the volume and `chown` it to 10001.
