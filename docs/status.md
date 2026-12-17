@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5b part 3: wire the quiz into the bot. Then AI grading (part 4), `/stats` and the report (part 5).
+M5b part 4: AI grading of open answers. Then `/stats` and the report (part 5).
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-17: M5b part 3: the whole quiz in the chat, also on a day without cards. Open answers show the reference answer; AI grading is part 4. Part 2 is #24.
 2026-12-17: M5b part 2: quiz questions and results as Telegram messages, not wired to the bot yet. Part 1 is #23.
 2026-12-17: M5b started; plan approved. Part 1: `quiz.py`, the quiz logic shared by the bot and the web (no AI yet).
 2026-12-15: Owner replaced the notes deploy key and made its Docker copy; both open items closed.

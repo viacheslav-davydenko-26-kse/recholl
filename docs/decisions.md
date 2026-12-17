@@ -259,3 +259,9 @@ Each entry gives the decision, the options considered, why, and who decided. New
 ## 2026-12-17: M5b-1 quiz logic (Claude, cheap to change)
 1. **Options are shuffled when shown** (`quiz.shown_options`, seeded by date and question, so the bot and the API agree). The agent wrote the right option first in all 486 choice questions.
 2. **`_outside_transaction` checks under the store's lock.** Without it, a sync writing in another thread made recording a paid call fail.
+
+## 2026-12-17: M5b-3 the quiz in the chat (Claude, cheap to change)
+1. **Options are listed in the text and the buttons hold numbers,** because a button cuts a long option off.
+2. **A button carries a short check of the question's options.** If a sync changed them since, the tap saves nothing and the question is asked again.
+3. **Typed text is an answer only while an open question is the current one.** An open `/settings` question takes it first; tapping in the quiz closes that question.
+4. **The quiz is offered again when "Read it" is tapped again,** so a failed send can't hide it. A real double tap can show the offer twice; starting twice is harmless.

@@ -14,6 +14,7 @@ from apscheduler.triggers.cron import CronTrigger
 from recholl import daily
 from recholl.bot.cards import card_messages
 from recholl.bot.day import read_keyboard
+from recholl.bot.quiz import start_keyboard
 from recholl.bot.send import send, send_html
 from recholl.i18n import t
 from recholl.store.protocol import Store
@@ -67,7 +68,9 @@ class Reminder:
         lang = "uk" if self.store.setting("language") == "uk" else "en"
         session = daily.get_or_create_session(self.store, day)
         if session is None or not session.cards:
-            await send(self.bot, self.chat, t(lang, "no_cards"))
+            markup = start_keyboard(self.store, session.row.quiz_id if session else None, lang)
+            text = t(lang, "no_cards_quiz" if markup else "no_cards")
+            await send(self.bot, self.chat, text, markup)
             return
         notes = {n.id: n for n in self.store.notes()}
         # A line between the earlier days' cards in the chat and today's.

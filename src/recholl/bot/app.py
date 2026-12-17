@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from aiogram import Dispatcher, F, Router
 from aiogram.types import Message
 
-from recholl.bot import day, settings
+from recholl.bot import day, quiz, settings
 from recholl.bot.owner import OwnerOnly
 from recholl.i18n import t
 from recholl.store.protocol import Store
@@ -30,5 +30,5 @@ def build_dispatcher(
     # The owner check runs first, so a stranger's update never reaches the dialog state.
     dp.update.outer_middleware(OwnerOnly(owner_chat_id))
     dp.update.outer_middleware(dp.fsm)
-    dp.include_routers(settings.router(), day.router(), _fallback())
+    dp.include_routers(settings.router(), day.router(), quiz.router(), _fallback())
     return dp

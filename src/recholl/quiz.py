@@ -71,6 +71,14 @@ def load(store: Store, quiz_id: int) -> Quiz | None:
         return Quiz(row, items)
 
 
+def to_ask(store: Store, quiz_id: int) -> int:
+    """How many questions are left to answer; 0 if the quiz is over or can't be started."""
+    quiz = load(store, quiz_id)
+    if quiz is None or (quiz.row.status == "new" and store.quizzes()[-1].id != quiz_id):
+        return 0
+    return len(quiz.items) - quiz.answered
+
+
 def start(store: Store, quiz_id: int) -> Started:
     """Start or continue. Only the newest quiz can be started, so missed days don't pile up;
     starting it submits any older unfinished one."""
