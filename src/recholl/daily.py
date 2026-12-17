@@ -1,7 +1,6 @@
 """The owner's day, settings and statistics. The API and the bot both go through here, so
 they can't disagree. Every "today" is in the owner's time zone."""
 
-import json
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -13,6 +12,7 @@ from recholl.api.schemas import (
     StatsOut,
     TodayOut,
 )
+from recholl.quiz import shown_options
 from recholl.srs.day import build_day, int_setting, selectable_cards, timezone_of
 from recholl.srs.review import mark_read
 from recholl.store.protocol import CardRow, DailySessionRow, QuestionRow, QuizRow, Store
@@ -159,7 +159,7 @@ def today_out(store: Store, now: datetime) -> TodayOut:
                 id=q.id,
                 type=q.type,
                 prompt=q.prompt,
-                options=json.loads(q.options) if q.options is not None else None,
+                options=shown_options(day.isoformat(), q) if q.options is not None else None,
             )
             for q in session.questions
         ],

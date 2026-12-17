@@ -155,9 +155,12 @@ class SqliteStore:
 
     def _outside_transaction(self) -> None:
         """AI spending must commit on its own: inside a transaction a rollback would erase
-        a call that was paid for. Raise before the call (the guard reads `spent` first)."""
-        if self._depth:
-            raise RuntimeError("AI usage can't be read or written inside a store transaction")
+        a call that was paid for. Raise before the call (the guard reads `spent` first).
+        Under the lock, so another thread's transaction is waited for, not mistaken for ours:
+        raising then would lose the record of a paid call."""
+        with self._lock:
+            if self._depth:
+                raise RuntimeError("AI usage can't be read or written inside a store transaction")
 
     def _run(self, sql: str, args: tuple = ()) -> sqlite3.Cursor:
         with self._lock:
@@ -227,7 +230,11 @@ class SqliteStore:
         rows = self._rows(
             f"SELECT {_QUESTION} FROM question WHERE note_id = ? ORDER BY rowid", (note_id,)
         )
-        return [QuestionRow(r[0], r[1], tuple(json.loads(r[2])), *r[3:]) for r in rows]
+        return [_question(r) for r in rows]
+
+    def question(self, question_id: str) -> QuestionRow | None:
+        rows = self._rows(f"SELECT {_QUESTION} FROM question WHERE id = ?", (question_id,))
+        return _question(rows[0]) if rows else None
 
     def save_question(self, question: QuestionRow) -> None:
         q = question
@@ -334,10 +341,11 @@ class SqliteStore:
         rows = self._rows(
             "SELECT id, date, question_ids, status FROM quiz WHERE id = ?", (quiz_id,)
         )
-        if not rows:
-            return None
-        qid, day, question_ids, status = rows[0]
-        return QuizRow(qid, day, tuple(json.loads(question_ids)), status)
+        return _quiz(rows[0]) if rows else None
+
+    def quizzes(self) -> list[QuizRow]:
+        rows = self._rows("SELECT id, date, question_ids, status FROM quiz ORDER BY date, id")
+        return [_quiz(r) for r in rows]
 
     def save_quiz(self, quiz: QuizRow) -> QuizRow:
         values = (quiz.date, json.dumps(list(quiz.question_ids)), quiz.status)
@@ -353,12 +361,32 @@ class SqliteStore:
             )
             return quiz
 
-    def answers(self) -> list[AnswerRow]:
+    def answers(self, quiz_id: int | None = None) -> list[AnswerRow]:
         rows = self._rows(
-            "SELECT quiz_id, question_id, given, score, answered_at, feedback, graded_by"
-            " FROM answer ORDER BY rowid"
+            f"SELECT {_ANSWER} FROM answer WHERE ? IS NULL OR quiz_id = ? ORDER BY rowid",
+            (quiz_id, quiz_id),
         )
         return [AnswerRow(*r) for r in rows]
+
+    def save_answer(self, answer: AnswerRow) -> bool:
+        a = answer
+        values = (a.quiz_id, a.question_id, a.given, a.score, a.answered_at, a.feedback)
+        cur = self._run(
+            f"INSERT INTO answer ({_ANSWER}) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (quiz_id, question_id) DO NOTHING",
+            (*values, a.graded_by),
+        )
+        return cur.rowcount == 1
+
+    def set_grade(
+        self, quiz_id: int, question_id: str, score: float, feedback: str, graded_by: str
+    ) -> bool:
+        cur = self._run(
+            "UPDATE answer SET score = ?, feedback = ?, graded_by = ?"
+            " WHERE quiz_id = ? AND question_id = ? AND score IS NULL",
+            (score, feedback, graded_by, quiz_id, question_id),
+        )
+        return cur.rowcount == 1
 
     def web_token(self, token_hash: str) -> WebTokenRow | None:
         rows = self._rows(
@@ -449,7 +477,17 @@ _QUESTION = (
     " generated_by, source_commit, card_hashes, status"
 )
 _ISSUE = "id, note_path, line, quote, kind, suggestion, status, found_at_commit"
+_ANSWER = "quiz_id, question_id, given, score, answered_at, feedback, graded_by"
 _REVIEW = "card_id, due, stability, difficulty, reps, lapses, last_review"
+
+
+def _question(row: tuple) -> QuestionRow:
+    return QuestionRow(row[0], row[1], tuple(json.loads(row[2])), *row[3:])
+
+
+def _quiz(row: tuple) -> QuizRow:
+    quiz_id, day, question_ids, status = row
+    return QuizRow(quiz_id, day, tuple(json.loads(question_ids)), status)
 
 
 def _card(row: tuple) -> CardRow:

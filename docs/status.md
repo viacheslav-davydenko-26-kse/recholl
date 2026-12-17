@@ -12,7 +12,7 @@
 | M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
 | M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
-| M5b | not started | The whole quiz in Telegram | — |
+| M5b | in progress | The whole quiz in Telegram | — |
 | M6 | not started | The same day in the browser | — |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
 | M8a | not started | The server can generate questions itself | — |
@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5b, the quiz in the bot (`docs/design.md` §M5b). Write the plan first.
+M5b part 2: the quiz in the bot, on top of `quiz.py` (part 1). Then AI grading (part 3), `/stats` and the report (part 4).
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-17: M5b started; plan approved. Part 1: `quiz.py`, the quiz logic shared by the bot and the web (no AI yet).
 2026-12-15: Owner replaced the notes deploy key and made its Docker copy; both open items closed.
 2026-12-15: M5a done (#18, #19, #20 merged). `/verify M5a`: all five Accept items met; idle memory 200.2 MiB in Docker (target 200, limit 512).
 2026-12-13: M5a part 3: `recholl serve` and the daily reminder. 169 MiB idle in Docker. Part 2 (#19) is merged.
