@@ -11,7 +11,14 @@ import pytest
 from recholl.cli import main
 from recholl.srs.day import MAX_DAY_WORDS, build_day
 from recholl.srs.review import mark_read, rating, record_answer
-from recholl.store.protocol import CardRow, NoteIssueRow, NoteRow, QuestionRow
+from recholl.store.protocol import (
+    AnswerRow,
+    CardRow,
+    NoteIssueRow,
+    NoteRow,
+    QuestionRow,
+    QuizRow,
+)
 from recholl.store.sqlite import SqliteStore
 
 DAY1 = date(2026, 12, 7)
@@ -269,3 +276,24 @@ def test_each_of_todays_cards_gets_a_question_even_when_much_is_due(tmp_path: Pa
     for card in d.cards:
         assert any(card.id in p.question.card_ids for p in d.quiz)
     assert sum(p.pool == "today" for p in d.quiz) == len(d.cards)
+
+
+def test_least_recently_answered_questions_come_first(store: SqliteStore) -> None:
+    """Cards 0 and 1 are today's. Their first picks go round all 3 choice questions."""
+
+    def first_choices() -> list[str]:  # the same date and seed: only the answers move it on
+        quiz = [p.question for p in build_day(store, DAY1).quiz]
+        return sorted(q.id for q in quiz if q.type == "choice" and q.card_ids[0] in today)
+
+    today = {cid(0)}
+    store.set_setting("cards_per_day", "1")
+    store.set_setting("questions_per_day", "2")  # one of them on today's card
+    seen = []
+    for n in range(6):
+        picked = first_choices()
+        assert len(picked) == 1 and picked == first_choices()
+        seen += picked
+        quiz = store.save_quiz(QuizRow(None, DAY1.isoformat(), ()))
+        at = (MORNING + timedelta(days=n)).isoformat()
+        store.save_answer(AnswerRow(quiz.id, picked[0], "a", 1.0, at))
+    assert len(set(seen[:3])) == 3 and seen[3:] == seen[:3]

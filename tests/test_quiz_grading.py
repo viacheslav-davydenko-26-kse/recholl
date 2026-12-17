@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import threading
 from dataclasses import replace
 from datetime import timedelta
@@ -10,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from aiogram.types import Update
+from test_api import AUTH, add_token, client
 from test_bot import Chatting, texts
 from test_bot_quiz import begin, buttons, finish
 from test_reminder import Clock, reminder, sent, set_up
@@ -241,3 +243,21 @@ def test_bad_ai_settings_stop_the_start(
     monkeypatch.setenv("AI_MONTHLY_BUDGET_USD", "lots")
     assert serve.main("127.0.0.1", 0) == 2
     assert "AI_MONTHLY_BUDGET_USD" in capsys.readouterr().err
+
+
+def test_accept4_stats_equal_the_api(store: SqliteStore, provider: FakeProvider) -> None:
+    chat = chatting(store, provider)
+    assert EN["stats_none"] in texts(chat.say("/stats"))[0]
+    _, submit = to_submit(chat)
+    chat.tap(submit)
+    add_token(store)
+    api = client(store).get("/api/stats", headers=AUTH).json()
+    shown = [int(n) for n in re.findall(r"[0-9]+", texts(chat.say("/stats"))[0])]
+    assert shown == [
+        api["cards_learned"],
+        api["cards_total"],
+        api["due_today"],
+        api["answers_total"],
+        round(api["accuracy"] * 100),
+    ]
+    assert api["answers_total"] == 10 and api["cards_learned"] == 2

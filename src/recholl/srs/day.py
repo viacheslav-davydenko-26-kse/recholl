@@ -7,7 +7,8 @@ volume, the oldest due first (decision 5).
 Quiz: `questions_per_day` questions, about 80 % choice / 20 % open: one on each of today's
 cards first, then due cards, more on today's cards (at most half in all), new cards, and
 other reviewed cards only when those run out (owner, 2026-12-07). Only `active` questions
-whose cards are all selectable.
+whose cards are all selectable. Within a card, questions never answered come first, then the
+one answered longest ago.
 
 Same store, date and seed → the same day.
 """
@@ -104,7 +105,8 @@ def build_day(store: Store, day: date, seed: int = 0) -> Day:
         for q in store.questions(note.id)
         if q.status == "active" and set(q.card_ids) <= ids
     ]
-    quiz = _quiz(questions, pools, n_questions, rng)
+    asked = {a.question_id: a.answered_at for a in store.answers()}  # oldest first: last wins
+    quiz = _quiz(questions, pools, n_questions, rng, asked)
     return Day(day, today, quiz, len(due), len(new))
 
 
@@ -138,7 +140,11 @@ def _due(state: ReviewState | None) -> datetime:
 
 
 def _quiz(
-    questions: list[QuestionRow], pools: dict[str, list[str]], total: int, rng: random.Random
+    questions: list[QuestionRow],
+    pools: dict[str, list[str]],
+    total: int,
+    rng: random.Random,
+    asked: dict[str, str],
 ) -> list[Pick]:
     """Fill the choice and open quotas pool by pool. First one question for each of today's
     cards (so each gets an answer), then due, more of today's (at most half the quiz in
@@ -149,7 +155,9 @@ def _quiz(
     stages = [("today", min(len(pools["today"]), half)), ("due", total), ("today", half)]
     stages += [("new", total), ("other", total)]
     today = set(pools["today"])
-    ordered = {name: _round_robin(questions, cids, today, rng) for name, cids in pools.items()}
+    ordered = {
+        name: _round_robin(questions, cids, today, rng, asked) for name, cids in pools.items()
+    }
     picked: list[Pick] = []
     used: set[str] = set()
     # First pass keeps the type quotas; the second fills what one type couldn't supply.
@@ -170,10 +178,15 @@ def _quiz(
 
 
 def _round_robin(
-    questions: list[QuestionRow], card_ids: list[str], today: set[str], rng: random.Random
+    questions: list[QuestionRow],
+    card_ids: list[str],
+    today: set[str],
+    rng: random.Random,
+    asked: dict[str, str],
 ) -> list[QuestionRow]:
     """Questions keyed to a card in `card_ids`, one per card in card order, then a second per
-    card, and so on: the quiz spreads over cards. Seeded order within a card. A question is
+    card, and so on: the quiz spreads over cards. Within a card: least recently answered
+    first (`asked`: question -> when), in seeded order where equal. A question is
     keyed to its first card on today's list if it has one (so it counts against today's
     half), otherwise to its first card."""
     by_card: dict[str, list[QuestionRow]] = {cid: [] for cid in card_ids}
@@ -184,6 +197,7 @@ def _round_robin(
     for qs in by_card.values():
         qs.sort(key=lambda q: q.id)
         rng.shuffle(qs)
+        qs.sort(key=lambda q: asked.get(q.id, ""))  # stable
     out = []
     for i in range(max((len(qs) for qs in by_card.values()), default=0)):
         out += [qs[i] for qs in by_card.values() if i < len(qs)]

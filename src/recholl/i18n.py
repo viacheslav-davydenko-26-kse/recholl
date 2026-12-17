@@ -25,7 +25,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_language": "Language",
         "button_cards": "Cards",
         "button_questions": "Questions",
-        "help": "/start: set up the daily cards\n/settings: see or change settings",
+        "help": "/start: set up the daily cards\n/settings: see or change settings\n"
+        "/stats: your progress",
+        "stats": "Cards learned: {learned} of {cards}\nDue today: {due}\n"
+        "Answers: {answers}\nAccuracy: {accuracy}",
+        "stats_none": "no graded answers yet",
         "start_again": "That setup has expired. Send /start again.",
         "read_button": "Read it ✓",
         "no_cards": "No new cards to read today.",
@@ -101,7 +105,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_cards": "Картки",
         "button_questions": "Питання",
         "help": "/start: налаштувати щоденні картки\n"
-        "/settings: переглянути або змінити налаштування",
+        "/settings: переглянути або змінити налаштування\n"
+        "/stats: твій прогрес",
+        "stats": "Вивчено карток: {learned} з {cards}\nНа сьогодні: {due}\n"
+        "Відповідей: {answers}\nТочність: {accuracy}",
+        "stats_none": "ще немає оцінених відповідей",
         "start_again": "Це налаштування вже неактуальне. Надішли /start ще раз.",
         "read_button": "Прочитано ✓",
         "no_cards": "Сьогодні нових карток для читання немає.",
