@@ -136,6 +136,9 @@ class Store(Protocol):
 
     def questions(self, note_id: int) -> list[QuestionRow]: ...
 
+    def question(self, question_id: str) -> QuestionRow | None:
+        """Any status: a retired question keeps its row, so an old answer can be shown."""
+
     def save_question(self, question: QuestionRow) -> None: ...
 
     def review_state(self, card_id: str) -> ReviewState | None: ...
@@ -164,7 +167,19 @@ class Store(Protocol):
     def save_quiz(self, quiz: QuizRow) -> QuizRow:
         """Insert (id None) or update by id; returns the row with its id."""
 
-    def answers(self) -> list[AnswerRow]: ...
+    def quizzes(self) -> list[QuizRow]:
+        """Oldest first."""
+
+    def answers(self, quiz_id: int | None = None) -> list[AnswerRow]:
+        """All answers, or those of one quiz, in the order they were given."""
+
+    def save_answer(self, answer: AnswerRow) -> bool:
+        """Insert unless the quiz already has an answer to that question. True if stored."""
+
+    def set_grade(
+        self, quiz_id: int, question_id: str, score: float, feedback: str, graded_by: str
+    ) -> bool:
+        """Grade a pending answer. False (and no change) if it already has a score."""
 
     def notices(self) -> list[Notice]: ...
 

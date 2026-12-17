@@ -244,3 +244,18 @@ Each entry gives the decision, the options considered, why, and who decided. New
 6. **Unsent owner notices** (AI budget) go out on the same tick.
 7. **No uvicorn access log:** its formatter fails on records the secret filter has rewritten (confirmed: `TypeError`), and M6 request lines will carry tokens.
 8. **The bot failing stops the process**, so Docker restarts it.
+
+## 2026-12-17: M5b plan (owner approved)
+1. **A choice is scored and applied to FSRS at the tap; an open answer when it is graded, after submit.** Right or wrong is shown only at submit. The first tap is final.
+   - Options: everything at submit (an unfinished quiz would teach nothing); everything at once (waiting for the AI mid-quiz).
+   - Why: it fits both "applied at once" (M4b) and "submit → results" (§M5b). Reviews already made can't be cleanly undone.
+2. **The place in the quiz is the first question without an answer**, read from the database; no migration. An open answer not yet confirmed is kept in memory only.
+3. **Starting a newer quiz submits the older unfinished one;** its unanswered questions are dropped. Only the newest quiz can be started. A question that goes stale is skipped; an answer already given stays.
+4. **A failed or refused grading keeps the answer with `score = null`** and offers "Grade again"; there are no automatic paid retries.
+5. **"Least recently asked" ordering comes now** (M4b put it off until quizzes exist).
+6. **The quiz HTTP routes come in M6.** `quiz.py` is the shared quiz API they will wrap.
+7. **M5b is split into four PRs:** quiz logic; the quiz in the bot; AI grading; `/stats`, ordering and docs.
+
+## 2026-12-17: M5b-1 quiz logic (Claude, cheap to change)
+1. **Options are shuffled when shown** (`quiz.shown_options`, seeded by date and question, so the bot and the API agree). The agent wrote the right option first in all 486 choice questions.
+2. **`_outside_transaction` checks under the store's lock.** Without it, a sync writing in another thread made recording a paid call fail.

@@ -37,7 +37,7 @@ def seed_store(
                 store.save_question(
                     QuestionRow(
                         f"q_{n:08x}{k:08x}", note.id, (c,), qtype, f"prompt {n}.{k}",
-                        "[]" if qtype == "choice" else None, "a", "e",
+                        '["a", "b", "c"]' if qtype == "choice" else None, "a", "e",
                         None if qtype == "choice" else "[]", "uk", "t", "0" * 40,
                         json.dumps({c: "h" * 64}), "active",
                     )
