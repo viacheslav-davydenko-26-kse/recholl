@@ -12,7 +12,7 @@
 | M4a | done | Server pulls the notes repo and keeps progress through renames | [m4a](milestones/m4a.md) |
 | M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
 | M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
-| M5b | in progress | The whole quiz in Telegram | — |
+| M5b | in review | The whole quiz in Telegram | [m5b](milestones/m5b.md) |
 | M6 | not started | The same day in the browser | — |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
 | M8a | not started | The server can generate questions itself | — |
@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5b part 5: `/stats`, "least recently asked" ordering and the report.
+Owner: merge #23 to #27 in order and run the M5b live test (steps in `docs/dev.md` → "Trying the quiz"). Then M6, the Today web page: write the plan first.
 
 ## Open items for the owner
-None.
+- M5b live test on the phone.
 
 ## Last updated
+2026-12-17: M5b in review: part 5 adds `/stats`, least-recently-answered ordering and the report. Part 4 is #26.
 2026-12-17: M5b part 4: open answers are graded by the AI after submit, without blocking the bot. Part 3 is #25.
 2026-12-17: M5b part 3: the whole quiz in the chat, also on a day without cards. Open answers show the reference answer; AI grading is part 4. Part 2 is #24.
 2026-12-17: M5b part 2: quiz questions and results as Telegram messages, not wired to the bot yet. Part 1 is #23.

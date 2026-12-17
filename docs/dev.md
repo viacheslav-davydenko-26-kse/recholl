@@ -72,6 +72,15 @@ Only one running process can poll with a token, so don't start the bot in two se
 - Never run `docker compose config` or `docker inspect` where someone can see the output: both print the secrets from `.env`.
 - To work on the API alone: `uv run uvicorn recholl.api.app:app --reload`.
 
+## Trying the quiz (M5b)
+1. `docker compose up -d --build`. With a new data volume, send `/start` and pick a time a few minutes ahead.
+2. When the cards arrive, tap "Read it", then "Start quiz".
+3. Answer a few questions and double-tap one. Run `docker compose restart`, then carry on from the same question.
+4. On an open question: type, tap Edit, type again, tap Confirm.
+5. Submit. The choice results arrive at once, the grades a few seconds later. Then send `/stats`.
+
+Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spending: see "Running with the AI key".
+
 ## Gotchas
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.

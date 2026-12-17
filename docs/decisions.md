@@ -271,3 +271,7 @@ Each entry gives the decision, the options considered, why, and who decided. New
 2. **One grading per quiz at a time** (`quiz.grade_pending`); a second caller is turned away without a call. The score and its FSRS review are one transaction, and only an answer with no score gets one.
 3. **The first budget refusal stops the round; another AI error goes on to the next answer.**
 4. **The AI is on when a key is set,** or an `openai_compat` base URL (Ollama needs no key). Invalid `AI_*` settings stop `recholl serve` at the start, as bad bot settings do.
+
+## 2026-12-17: M5b-5 stats and ordering (Claude, cheap to change)
+1. **`/stats` prints `daily.stats`,** the function behind `GET /api/stats`; accuracy is a rounded percent.
+2. **"Least recently asked" means answered:** within a card, never-answered questions first, then the one answered longest ago; ties keep the seeded order. A question shown but not answered doesn't count.
