@@ -71,7 +71,7 @@ Idle memory in Docker: **177.5 MiB** of 512, bot polling, AI key set (2026-12-17
 | Nits: "answered (0)", a test that could hang | fixed |
 | Nit: an answer over 4096 characters | answered: see §6 |
 
-**Live test on your phone:** not done yet. M5b stays "in review" until it is.
+**Live test (2026-12-17, your phone, your bot, Docker):** you reported that everything works. The server's database agrees: one quiz of 10 questions, submitted, with 10 answers and no duplicates (8 choices, 2 open answers graded by `claude-haiku-5-5`, none left ungraded). The two gradings cost $0.0002 in total. Memory after the quiz: 185.9 MiB of 512.
 
 ## 6. Not done / known risks
 - If the server is killed during an AI call, the call may be billed without being recorded (a fraction of a cent). The answer stays and can be graded again.
