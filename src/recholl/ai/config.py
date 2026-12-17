@@ -23,6 +23,11 @@ class AiConfig:
     price_in: Decimal | None = None  # USD per MTok, for models not in the built-in table
     price_out: Decimal | None = None
 
+    @property
+    def enabled(self) -> bool:
+        """A key is set, or a local OpenAI-compatible server that needs none (Ollama)."""
+        return bool(self.api_key or (self.provider == "openai_compat" and self.base_url))
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "AiConfig":
         env = os.environ if env is None else env

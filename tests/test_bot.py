@@ -20,10 +20,11 @@ from aiogram.methods import (
 from aiogram.types import Chat, Message, Update
 from test_srs import DAY1, MORNING, cid, seed_store
 
-from recholl import daily
+from recholl import daily, quiz
 from recholl.ai.redact import MASK
 from recholl.bot.app import build_dispatcher
 from recholl.bot.config import BotConfig, BotConfigError
+from recholl.bot.quiz import _check
 from recholl.i18n import MESSAGES
 from recholl.store.sqlite import SqliteStore
 
@@ -39,11 +40,14 @@ class FakeSession(BaseSession):
         self.calls: list[TelegramMethod] = []
         self.fail: Exception | None = None
         self.not_modified = False
+        self.refuse = lambda method: False  # which calls Telegram turns down
 
     async def make_request(self, bot: Bot, method: TelegramMethod, timeout: int | None = None):
         self.calls.append(method)
         if self.fail:
             raise self.fail
+        if self.refuse(method):
+            raise TelegramBadRequest(method=method, message="query is too old")
         if isinstance(method, EditMessageReplyMarkup) and self.not_modified:
             raise TelegramBadRequest(method=method, message="message is not modified")
         if isinstance(method, SendMessage):
@@ -59,11 +63,11 @@ class FakeSession(BaseSession):
 
 
 class Chatting:
-    def __init__(self, store: SqliteStore, now: datetime = MORNING) -> None:
+    def __init__(self, store: SqliteStore, now: datetime = MORNING, adapter=None) -> None:
         self.store = store
         self.session = FakeSession()
         self.bot = Bot(TOKEN, session=self.session)
-        self.dp = build_dispatcher(store, OWNER, clock=lambda: now)
+        self.dp = build_dispatcher(store, OWNER, clock=lambda: now, adapter=adapter)
         self.ids = count(1)
 
     def _feed(self, update: dict) -> list[TelegramMethod]:
@@ -131,8 +135,12 @@ def test_a_non_owner_gets_no_reply_and_changes_nothing(
     chat: Chatting, user: int, where: int
 ) -> None:
     daily.get_or_create_session(chat.store, DAY1)
+    quiz.start(chat.store, 1)
+    question = chat.store.question(chat.store.quiz(1).question_ids[0])
     before = snapshot(chat.store)
     calls = []
+    for data in ("qs:1", f"qa:1:0:0:{_check(question)}", "qc:1:0:1", "qe:1:0:1", "qx:1", "qg:1"):
+        calls += chat.tap(data, user=user, chat=where)
     for text in ("/start", "/settings", "09:00", "hello"):
         calls += chat.say(text, user=user, chat=where)
     for data in (f"read:{DAY1}", "s:notify_time:09:00", "e:cards_per_day:3", "o:language"):
@@ -217,7 +225,9 @@ def test_a_typed_value_is_checked(chat: Chatting) -> None:
 def test_read_it_counts_once_and_removes_the_button(chat: Chatting) -> None:
     daily.get_or_create_session(chat.store, DAY1)
     first = chat.tap(f"read:{DAY1}")
-    assert first[0].text == MESSAGES["en"]["read_done"] and first[1].reply_markup is None
+    assert first[0].text == MESSAGES["en"]["read_done"]
+    assert first[1].text == MESSAGES["en"]["quiz_offer"]
+    assert isinstance(first[2], EditMessageReplyMarkup) and first[2].reply_markup is None
     second = chat.tap(f"read:{DAY1}")
     assert isinstance(second[0], AnswerCallbackQuery)
     assert second[0].text == MESSAGES["en"]["read_already"]

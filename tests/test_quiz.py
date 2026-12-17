@@ -204,3 +204,14 @@ def test_a_paid_call_is_recorded_while_another_thread_writes(store: SqliteStore)
     assert errors == [] and len(store.usage_rows()) == 1
     with store.transaction(), pytest.raises(RuntimeError):  # in the same thread: still refused
         store.spent("2026-12")
+
+
+def test_a_question_on_a_removed_card_is_not_asked(store: SqliteStore) -> None:
+    qid = new_quiz(store)
+    quiz.start(store, qid)
+    question = quiz.load(store, qid).next.question
+    card = next(c for c in store.cards(question.note_id) if c.id == question.card_ids[0])
+    store.save_card(replace(card, status="gone"))
+    assert question.card_ids[0] not in {
+        c for i in quiz.load(store, qid).items for c in i.question.card_ids
+    }

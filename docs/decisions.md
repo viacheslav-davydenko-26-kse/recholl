@@ -254,8 +254,32 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **A failed or refused grading keeps the answer with `score = null`** and offers "Grade again"; there are no automatic paid retries.
 5. **"Least recently asked" ordering comes now** (M4b put it off until quizzes exist).
 6. **The quiz HTTP routes come in M6.** `quiz.py` is the shared quiz API they will wrap.
-7. **M5b is split into four PRs:** quiz logic; the quiz in the bot; AI grading; `/stats`, ordering and docs.
+7. **M5b is split into five PRs** (four planned; the bot part went over about 400 lines): quiz logic; quiz messages; the quiz in the bot; AI grading; `/stats`, ordering and docs.
 
 ## 2026-12-17: M5b-1 quiz logic (Claude, cheap to change)
 1. **Options are shuffled when shown** (`quiz.shown_options`, seeded by date and question, so the bot and the API agree). The agent wrote the right option first in all 486 choice questions.
 2. **`_outside_transaction` checks under the store's lock.** Without it, a sync writing in another thread made recording a paid call fail.
+
+## 2026-12-17: M5b-3 the quiz in the chat (Claude, cheap to change)
+1. **Options are listed in the text and the buttons hold numbers,** because a button cuts a long option off.
+2. **A button carries a short check of the question's options.** If a sync changed them since, the tap saves nothing and the question is asked again.
+3. **Typed text is an answer only while an open question is the current one.** An open `/settings` question takes it first; tapping in the quiz closes that question.
+4. **The quiz is offered again when "Read it" is tapped again,** so a failed send can't hide it. A real double tap can show the offer twice; starting twice is harmless.
+
+## 2026-12-17: M5b-4 AI grading (Claude, cheap to change)
+1. **Choice results first, grades after:** the AI is asked in a worker thread once the results are in the chat. Closing an older quiz grades it after the new one's first question.
+2. **One grading per quiz at a time** (`quiz.grade_pending`); a second caller is turned away without a call. The score and its FSRS review are one transaction, and only an answer with no score gets one.
+3. **The first budget refusal stops the round; another AI error goes on to the next answer.**
+4. **The AI is on when a key is set,** or an `openai_compat` base URL (Ollama needs no key). Invalid `AI_*` settings stop `recholl serve` at the start, as bad bot settings do.
+
+## 2026-12-17: M5b-5 stats and ordering (Claude, cheap to change)
+1. **`/stats` prints `daily.stats`,** the function behind `GET /api/stats`; accuracy is a rounded percent.
+2. **"Least recently asked" means answered:** within a card, never-answered questions first, then the one answered longest ago; ties keep the seeded order. A question shown but not answered doesn't count.
+
+## 2026-12-17: M5b review fixes (Claude, cheap to change)
+1. **A lost Telegram message never stops the next step.** Replies to taps and status messages are best effort. If the results can't be sent, the grading still runs and a "Show results" button is offered.
+2. **Typed text counts only for the open question last shown.** If a sync changed the current question, or after a restart, the bot asks the current question again instead of guessing.
+3. **A text corrected in Telegram before Confirm is saved as corrected.**
+4. **Options are shown as typed,** except for code in backticks, so `__init__` and `init` can't look alike.
+5. **An answer may start with "/".** Only the bot's own commands are taken as commands.
+6. **A model without a price stops `recholl serve` at the start,** because the budget guard would refuse every call.
