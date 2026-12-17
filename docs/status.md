@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge #23 to #27 in order and run the M5b live test (steps in `docs/dev.md` → "Trying the quiz"). Then M6, the Today web page: write the plan first.
+Owner: merge #23 to #28 in order and run the M5b live test (steps in `docs/dev.md` → "Trying the quiz"). Then M6, the Today web page: write the plan first.
 
 ## Open items for the owner
 - M5b live test on the phone.
 
 ## Last updated
+2026-12-17: M5b review findings fixed (the PR after #27): lost messages, text typed for a changed question, corrected texts.
 2026-12-17: M5b in review: part 5 adds `/stats`, least-recently-answered ordering and the report. Part 4 is #26.
 2026-12-17: M5b part 4: open answers are graded by the AI after submit, without blocking the bot. Part 3 is #25.
 2026-12-17: M5b part 3: the whole quiz in the chat, also on a day without cards. Open answers show the reference answer; AI grading is part 4. Part 2 is #24.

@@ -78,6 +78,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "They are saved.",
         "quiz_no_ai": "No AI key is set.",
         "button_grade_again": "Grade again",
+        "quiz_ask_again": "I can't tell which question that answers. Here is the current one.",
+        "quiz_results_failed": "I couldn't send the results. They are saved.",
+        "button_results": "Show results",
     },
     "uk": {
         "welcome": "Привіт! Щодня я надсилаю кілька карток із твоїх нотаток. Спершу три питання.",
@@ -158,6 +161,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Вони збережені.",
         "quiz_no_ai": "Ключ ШІ не задано.",
         "button_grade_again": "Оцінити ще раз",
+        "quiz_ask_again": "Не знаю, на яке це питання. Ось поточне.",
+        "quiz_results_failed": "Не вдалося надіслати результати. Вони збережені.",
+        "button_results": "Показати результати",
     },
 }
 

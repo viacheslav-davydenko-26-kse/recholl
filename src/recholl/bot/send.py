@@ -1,10 +1,17 @@
 """Sending one message to the owner, with plain text as the fallback."""
 
 import logging
+from collections.abc import Awaitable
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    LinkPreviewOptions,
+    Message,
+)
 
 log = logging.getLogger(__name__)
 
@@ -13,6 +20,27 @@ def keyboard(*buttons: tuple[str, str]) -> InlineKeyboardMarkup:
     """One row of (text, callback data)."""
     row = [InlineKeyboardButton(text=text, callback_data=data) for text, data in buttons]
     return InlineKeyboardMarkup(inline_keyboard=[row])
+
+
+async def attempt(call: Awaitable[object]) -> bool:
+    """Do a Telegram call that the next steps must not depend on. False if it failed."""
+    try:
+        await call
+        return True
+    except (TelegramAPIError, OSError) as exc:
+        log.warning("a Telegram call failed: %s", exc)
+        return False
+
+
+async def toast(query: CallbackQuery, text: str | None = None) -> None:
+    """Best effort: Telegram refuses answers to old taps, and the tap still counts."""
+    await attempt(query.answer(text))
+
+
+async def set_buttons(query: CallbackQuery, markup: InlineKeyboardMarkup | None = None) -> None:
+    """Best effort too: after a double tap Telegram says "not modified"."""
+    if isinstance(query.message, Message):
+        await attempt(query.message.edit_reply_markup(reply_markup=markup))
 
 
 async def send(

@@ -13,6 +13,7 @@ from aiogram import Bot
 from recholl.ai.adapter import Adapter, AiError
 from recholl.ai.config import AiConfig
 from recholl.ai.factory import build_adapter
+from recholl.ai.pricing import price_for
 from recholl.ai.redact import install_logging_redaction
 from recholl.api.app import create_app
 from recholl.bot.app import build_dispatcher
@@ -124,7 +125,14 @@ def main(host: str, port: int) -> int:
     try:
         if config is None:
             log.warning("TELEGRAM_BOT_TOKEN is not set: serving the API only, no bot or reminder")
-        if not ai.enabled:
+        adapter = build_adapter(ai, store) if ai.enabled else None
+        if adapter is not None:
+            try:  # without a price the guard refuses every call: say so now, not in each quiz
+                price_for(adapter.model, adapter.prices)
+            except AiError as exc:
+                print(f"recholl: {exc}", file=sys.stderr)
+                return 2
+        else:
             log.info("no AI key: open answers show the reference answer and stay ungraded")
         return asyncio.run(
             run(
@@ -133,7 +141,7 @@ def main(host: str, port: int) -> int:
                 Bot(config.token) if config else None,
                 config.owner_chat_id if config else 0,
                 sync_job(store),
-                build_adapter(ai, store) if ai.enabled else None,
+                adapter,
             )
         )
     finally:

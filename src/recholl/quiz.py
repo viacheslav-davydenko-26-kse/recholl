@@ -197,19 +197,37 @@ def _grade_pending(
         question = store.question(item.question.id)  # a sync may have wiped it meanwhile
         if question is None or not replace(item, question=question).to_grade:
             continue
-        rubric = tuple((r["points"], r["criterion"]) for r in json.loads(question.rubric or "[]"))
-        case = GradingInput(question.prompt, question.correct, rubric, question.language)
         try:
-            done = grade(adapter, case, item.answer.given)  # never inside a transaction
+            if _grade_one(store, adapter, quiz_id, question, item.answer.given, clock):
+                graded.append(question.id)
         except BudgetExceeded:
             failure = "budget"
             break
         except AiError as exc:
             log.warning("an open answer could not be graded: %s", exc)
             failure = "error"
-            continue
-        with store.transaction():  # the score and its review, together and once
-            if store.set_grade(quiz_id, question.id, done.score, done.feedback, adapter.model):
-                record_answer(store, list(question.card_ids), done.score, clock())
-                graded.append(question.id)
+        except Exception:  # one odd answer must not hide or block the others' grades
+            log.exception("an open answer could not be graded")
+            failure = "error"
     return Grading(tuple(graded), failure)
+
+
+def _grade_one(
+    store: Store,
+    adapter: Adapter,
+    quiz_id: int,
+    question: QuestionRow,
+    given: str,
+    clock: Callable[[], datetime],
+) -> bool:
+    rubric = tuple((r["points"], r["criterion"]) for r in json.loads(question.rubric or "[]"))
+    case = GradingInput(question.prompt, question.correct, rubric, question.language)
+    done = grade(adapter, case, given)  # never inside a transaction
+    with store.transaction():  # the score and its review, together and once
+        now = store.question(question.id)
+        # If its note was ignored during the call, the feedback about it isn't kept.
+        feedback = done.feedback if now and now.prompt else ""
+        if not store.set_grade(quiz_id, question.id, done.score, feedback, adapter.model):
+            return False
+        record_answer(store, list(question.card_ids), done.score, clock())
+        return True

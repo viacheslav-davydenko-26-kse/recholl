@@ -1,5 +1,6 @@
 """M5b: questions and results as Telegram messages."""
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -57,3 +58,17 @@ def test_pack_joins_small_messages_within_the_limit() -> None:
     assert len(packed) == 3 and all(len(plain) <= LIMIT for _, plain in packed)
     assert sum(plain.count("x") for _, plain in packed) == 10
     assert pack([]) == []
+
+
+def test_options_are_shown_as_typed_except_code(tmp_path: Path) -> None:
+    store = seed_store(tmp_path / "db.sqlite3")
+    quiz_id = daily.get_or_create_session(store, DAY1).row.quiz_id
+    quiz.start(store, quiz_id)
+    options = ["__init__", "init", "*args*", "`x < 1`", "a[0](b) == ~~c~~"]
+    for item in (now := quiz.load(store, quiz_id)).items:
+        if item.question.type == "choice":
+            question = replace(item.question, options=json.dumps(options))
+            [(html, plain)] = question_messages(now, replace(item, question=question), "en")
+            lines = plain.split("\n")[-5:]
+            assert sorted(x[3:] for x in lines) == sorted(o.strip("`") for o in options)
+            assert "<code>x &lt; 1</code>" in html

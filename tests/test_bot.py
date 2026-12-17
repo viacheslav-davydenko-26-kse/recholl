@@ -40,11 +40,14 @@ class FakeSession(BaseSession):
         self.calls: list[TelegramMethod] = []
         self.fail: Exception | None = None
         self.not_modified = False
+        self.refuse = lambda method: False  # which calls Telegram turns down
 
     async def make_request(self, bot: Bot, method: TelegramMethod, timeout: int | None = None):
         self.calls.append(method)
         if self.fail:
             raise self.fail
+        if self.refuse(method):
+            raise TelegramBadRequest(method=method, message="query is too old")
         if isinstance(method, EditMessageReplyMarkup) and self.not_modified:
             raise TelegramBadRequest(method=method, message="message is not modified")
         if isinstance(method, SendMessage):

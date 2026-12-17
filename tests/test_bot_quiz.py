@@ -9,8 +9,8 @@ from html import unescape
 from pathlib import Path
 
 import pytest
-from aiogram.methods import EditMessageReplyMarkup, SendMessage
-from test_bot import Chatting, texts
+from aiogram.methods import AnswerCallbackQuery, EditMessageReplyMarkup, SendMessage
+from test_bot import OWNER, Chatting, texts
 from test_reminder import Clock, reminder, sent, set_up
 from test_srs import DAY1, MORNING, seed_store
 
@@ -237,3 +237,89 @@ def test_long_texts_fit_telegrams_limits(chat: Chatting, filler: str) -> None:
         markup = getattr(call, "reply_markup", None)
         for button in markup.inline_keyboard[0] if markup else []:
             assert len(button.callback_data.encode()) <= 64
+
+
+def test_typing_twice_keeps_only_the_newer_text(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    to_open(chat, quiz_id, calls)
+    count = len(chat.store.answers(quiz_id))
+    old = buttons(chat.say("first"))[0].callback_data
+    new = buttons(chat.say("second"))[0].callback_data
+    assert chat.tap(old)[0].text == EN["quiz_newer_text"]
+    assert len(chat.store.answers(quiz_id)) == count
+    chat.tap(new)
+    assert chat.store.answers(quiz_id)[-1].given == "second"
+
+
+def test_a_text_corrected_in_telegram_is_what_confirm_saves(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    to_open(chat, quiz_id, calls)
+    confirm = buttons(chat.say("a tpyo"))[0].callback_data
+    message = chat._message("a typo", OWNER, OWNER, "private", "en")
+    message["message_id"] = int(confirm.split(":")[-1])
+    chat._feed({"edited_message": message | {"edit_date": 2}})
+    chat.tap(confirm)
+    assert chat.store.answers(quiz_id)[-1].given == "a typo"
+    assert "edited_message" in chat.dp.resolve_used_update_types()  # polling asks for them
+
+
+@pytest.mark.parametrize("after", ["open", "choice"])
+def test_a_typed_answer_never_goes_to_a_question_not_shown(chat: Chatting, after: str) -> None:
+    """A sync makes the question in the chat stale before the answer is typed."""
+    quiz_id, calls = begin(chat)
+    to_open(chat, quiz_id, calls)
+    shown = quiz.load(chat.store, quiz_id).next
+    ids = list(chat.store.quiz(quiz_id).question_ids)
+    done, rest = ids[: shown.number + 1], ids[shown.number + 1 :]
+    rest.sort(key=lambda i: chat.store.question(i).type != after)  # the wanted type is next
+    chat.store.save_quiz(replace(chat.store.quiz(quiz_id), question_ids=(*done, *rest)))
+    chat.store.save_question(replace(shown.question, status="stale"))
+    count = len(chat.store.answers(quiz_id))
+    calls = chat.say("the answer to the old question")
+    now = quiz.load(chat.store, quiz_id).next
+    assert texts(calls)[0] == EN["quiz_ask_again"] and now.question.prompt in texts(calls)[1]
+    assert len(chat.store.answers(quiz_id)) == count and now.question.type == after
+
+
+def test_confirm_closes_an_open_setting(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    to_open(chat, quiz_id, calls)
+    confirm = buttons(chat.say("x"))[0].callback_data
+    chat.tap("o:questions_per_day")
+    chat.tap(confirm)
+    chat.say("42")
+    assert daily.read_settings(chat.store).questions_per_day == 10
+
+
+def test_an_answer_may_start_with_a_slash(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    to_open(chat, quiz_id, calls)
+    assert texts(chat.say("/etc/passwd lists users")) == [EN["quiz_confirm"]]
+    assert texts(chat.say("/help")) == [EN["help"]]
+    assert texts(chat.say("/stats"))[0].startswith("Cards learned")
+
+
+def test_an_old_tap_still_counts_when_telegram_refuses_the_reply(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    chat.session.refuse = lambda c: isinstance(c, AnswerCallbackQuery)
+    calls, _ = finish(chat, calls)
+    assert "Results for" in texts(chat.tap(buttons(calls)[0].callback_data))[0]
+
+
+def test_the_quiz_is_offered_again_until_it_is_over(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    read = f"read:{DAY1}"
+    assert texts(chat.tap(read)) == [EN["quiz_offer"]]  # e.g. the first offer never arrived
+    daily.get_or_create_session(chat.store, DAY1 + timedelta(days=1))
+    assert texts(chat.tap(read)) == [EN["quiz_offer"]]  # begun: it can still be finished
+    chat.store.save_quiz(replace(chat.store.quiz(quiz_id), status="new"))
+    assert texts(chat.tap(read)) == []  # never begun, and a newer day has come
+
+
+def test_a_quiz_whose_questions_all_went_stale_can_be_closed(chat: Chatting) -> None:
+    quiz_id, calls = begin(chat)
+    for question_id in chat.store.quiz(quiz_id).question_ids:
+        chat.store.save_question(replace(chat.store.question(question_id), status="stale"))
+    calls = chat.tap(f"qs:{quiz_id}")
+    assert texts(calls) == [EN["quiz_empty"]]
+    assert "0 of 0" in texts(chat.tap(buttons(calls)[0].callback_data))[0]

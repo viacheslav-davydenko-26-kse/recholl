@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from aiogram.methods import AnswerCallbackQuery, EditMessageReplyMarkup
 from aiogram.types import Update
 from test_api import AUTH, add_token, client
 from test_bot import Chatting, texts
@@ -17,14 +18,19 @@ from test_bot_quiz import begin, buttons, finish
 from test_reminder import Clock, reminder, sent, set_up
 from test_srs import DAY1, MORNING, seed_store
 
-from recholl import quiz, serve
-from recholl.ai.adapter import AiError, Completion, Request
+from recholl import daily, quiz, serve
+from recholl.ai.adapter import AiError, BudgetExceeded, Completion, Request
 from recholl.ai.guard import GuardedAdapter
 from recholl.ai.pricing import DEFAULT_MODEL
 from recholl.i18n import MESSAGES
 from recholl.store.sqlite import SqliteStore
 
 EN = MESSAGES["en"]
+LOCAL = {
+    "AI_PROVIDER": "openai_compat",
+    "AI_BASE_URL": "http://localhost:11434/v1",
+    "AI_MODEL": "llama",
+}
 
 
 class FakeProvider:
@@ -37,9 +43,14 @@ class FakeProvider:
         self.requests: list[Request] = []
         self.fail = 0  # how many of the next calls fail
         self.gate: threading.Event | None = None
+        self.called = threading.Event()
+        self.during = lambda: None  # what else happens while the first call runs
 
     def complete(self, request: Request) -> Completion:
         self.requests.append(request)
+        self.called.set()
+        if len(self.requests) == 1:
+            self.during()
         if self.gate:
             assert self.gate.wait(10)
         if self.fail:
@@ -104,8 +115,7 @@ def test_two_gradings_at_once_pay_once(store: SqliteStore, provider: FakeProvide
     args = (store, provider, quiz_id, lambda: MORNING)
     first = threading.Thread(target=lambda: got.append(quiz.grade_pending(*args)))
     first.start()
-    while not provider.requests:
-        pass
+    assert provider.called.wait(5)
     assert quiz.grade_pending(*args) == quiz.Grading(failure="busy")
     provider.gate.set()
     first.join()
@@ -149,7 +159,8 @@ def test_an_unexpected_error_is_told_too(store: SqliteStore, provider: FakeProvi
     quiz_id, submit = to_submit(chat)
     question = store.question(open_rows(store, quiz_id)[0].question_id)
     store.save_question(replace(question, rubric='[{"broken": 1}]'))
-    assert texts(chat.tap(submit))[-1] == EN["quiz_grade_error"]
+    said = texts(chat.tap(submit))
+    assert said[-1] == EN["quiz_grade_error"] and said[-2].count("Score: 50%") == 1
 
 
 def test_an_ignored_notes_question_is_not_sent_to_the_ai(
@@ -215,7 +226,7 @@ def test_grading_does_not_freeze_the_bot_or_the_reminder(
     [
         ({}, False),
         ({"AI_API_KEY": "k" * 20}, True),
-        ({"AI_PROVIDER": "openai_compat", "AI_BASE_URL": "http://localhost:11434/v1"}, True),
+        (LOCAL | {"AI_PRICE_IN_PER_MTOK": "0", "AI_PRICE_OUT_PER_MTOK": "0"}, True),
         ({"AI_PROVIDER": "openai_compat"}, False),
     ],
 )
@@ -240,9 +251,15 @@ def test_serve_uses_the_ai_only_when_it_is_set_up(
 def test_bad_ai_settings_stop_the_start(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.setenv("AI_MONTHLY_BUDGET_USD", "lots")
     assert serve.main("127.0.0.1", 0) == 2
     assert "AI_MONTHLY_BUDGET_USD" in capsys.readouterr().err
+    monkeypatch.delenv("AI_MONTHLY_BUDGET_USD")
+    for name, value in LOCAL.items():  # a model without a price could never be called
+        monkeypatch.setenv(name, value)
+    assert serve.main("127.0.0.1", 0) == 2
+    assert "AI_PRICE_IN_PER_MTOK" in capsys.readouterr().err
 
 
 def test_accept4_stats_equal_the_api(store: SqliteStore, provider: FakeProvider) -> None:
@@ -261,3 +278,74 @@ def test_accept4_stats_equal_the_api(store: SqliteStore, provider: FakeProvider)
         round(api["accuracy"] * 100),
     ]
     assert api["answers_total"] == 10 and api["cards_learned"] == 2
+
+
+@pytest.mark.parametrize("lost", ["answer", "results", "grading"])
+def test_a_lost_message_does_not_stop_the_grading(
+    store: SqliteStore, provider: FakeProvider, lost: str
+) -> None:
+    chat = chatting(store, provider)
+    quiz_id, submit = to_submit(chat)
+    chat.session.refuse = {
+        "answer": lambda c: isinstance(c, AnswerCallbackQuery),
+        "results": lambda c: "Results for" in (getattr(c, "text", None) or ""),
+        "grading": lambda c: getattr(c, "text", None) == EN["quiz_grading"],
+    }[lost]
+    calls = chat.tap(submit)
+    assert [a.score for a in open_rows(store, quiz_id)] == [0.5, 0.5]
+    assert "Score: 50%" in texts(calls)[-1]
+    chat.session.refuse = lambda c: False
+    if lost == "results":
+        way_back = next(c for c in calls if getattr(c, "text", "") == EN["quiz_results_failed"])
+        data = way_back.reply_markup.inline_keyboard[0][0].callback_data
+        assert "Results for" in texts(chat.tap(data))[0]
+        assert not any(isinstance(c, EditMessageReplyMarkup) for c in calls)  # Submit stays
+        assert "Results for" in texts(chat.tap(submit))[0]
+    assert texts(chat.tap(submit)) == [] and len(provider.requests) == 2
+
+
+def test_lost_results_of_the_older_quiz_stop_nothing(
+    store: SqliteStore, provider: FakeProvider
+) -> None:
+    chat = chatting(store, provider)
+    old, _ = to_submit(chat)
+    day = DAY1 + timedelta(days=1)
+    new = daily.get_or_create_session(store, day).row.quiz_id
+    chat.session.refuse = lambda c: "Results for" in (getattr(c, "text", None) or "")
+    calls = chat.tap(f"qs:{new}")
+    said = texts(calls)
+    assert EN["quiz_results_failed"] in said and any("Question 1 of 10" in s for s in said)
+    assert [a.score for a in open_rows(store, old)] == [0.5, 0.5]
+
+
+def test_the_budget_stops_the_round_at_the_first_refusal(store: SqliteStore) -> None:
+    class Refusing(FakeProvider):
+        def complete(self, request: Request) -> Completion:
+            self.requests.append(request)
+            raise BudgetExceeded("used up")
+
+    provider = Refusing()
+    quiz_id, _ = to_submit(Chatting(store))
+    quiz.submit(store, quiz_id)
+    done = quiz.grade_pending(store, provider, quiz_id, lambda: MORNING)
+    assert done == quiz.Grading(failure="budget") and len(provider.requests) == 1
+
+
+def test_a_note_ignored_during_the_grading(store: SqliteStore, provider: FakeProvider) -> None:
+    """Both questions lose their text while the first one is at the AI."""
+    chat = chatting(store, provider)
+    quiz_id, submit = to_submit(chat)
+    ids = [a.question_id for a in open_rows(store, quiz_id)]
+
+    def ignore() -> None:
+        for question_id in ids:
+            question = store.question(question_id)
+            store.save_question(replace(question, prompt="", correct="", rubric=None))
+
+    provider.during = ignore
+    said = "\n".join(texts(chat.tap(submit)))
+    assert len(provider.requests) == 1 and "Half" not in said
+    assert [(a.score, a.feedback or "") for a in open_rows(store, quiz_id)] == [
+        (0.5, ""),
+        (None, ""),
+    ]

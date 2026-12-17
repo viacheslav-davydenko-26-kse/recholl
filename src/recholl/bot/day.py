@@ -1,18 +1,16 @@
 """The "Read it" button under the day's cards, and `/stats`."""
 
 from collections.abc import Callable
-from contextlib import suppress
 from datetime import date, datetime
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from recholl import daily
 from recholl.api.schemas import StatsOut
 from recholl.bot.quiz import start_keyboard
-from recholl.bot.send import keyboard, send
+from recholl.bot.send import keyboard, send, set_buttons, toast
 from recholl.bot.settings import language
 from recholl.i18n import t
 from recholl.store.protocol import Store
@@ -56,12 +54,10 @@ def router() -> Router:
         first = daily.mark_session_read(store, day, clock())
         row = store.daily_session(day.isoformat())
         answer = "read_done" if first else "read_already" if row else "read_unknown"
-        await query.answer(t(lang, answer))
+        await toast(query, t(lang, answer))
         # Before the button goes: if this fails, tapping it again offers the quiz again.
         if markup := start_keyboard(store, row.quiz_id if row else None, lang):
             await send(bot, query.from_user.id, t(lang, "quiz_offer"), markup)
-        if isinstance(query.message, Message):
-            with suppress(TelegramBadRequest):  # a double tap: the button is gone already
-                await query.message.edit_reply_markup(reply_markup=None)
+        await set_buttons(query)
 
     return r
