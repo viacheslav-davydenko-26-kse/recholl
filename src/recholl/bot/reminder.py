@@ -8,14 +8,13 @@ from datetime import date, datetime
 from pathlib import PurePosixPath
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardMarkup, LinkPreviewOptions
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from recholl import daily
 from recholl.bot.cards import card_messages
 from recholl.bot.day import read_keyboard
+from recholl.bot.send import send, send_html
 from recholl.i18n import t
 from recholl.store.protocol import Store
 
@@ -64,22 +63,11 @@ class Reminder:
         if not done:
             log.warning("sync is slow, sending the stored notes")
 
-    async def _send(
-        self, text: str, keyboard: InlineKeyboardMarkup | None = None, **kwargs
-    ) -> None:
-        await self.bot.send_message(
-            self.chat,
-            text,
-            reply_markup=keyboard,
-            link_preview_options=LinkPreviewOptions(is_disabled=True),  # no fetches of links
-            **kwargs,
-        )
-
     async def _send_day(self, day: date) -> None:
         lang = "uk" if self.store.setting("language") == "uk" else "en"
         session = daily.get_or_create_session(self.store, day)
         if session is None or not session.cards:
-            await self._send(t(lang, "no_cards"))
+            await send(self.bot, self.chat, t(lang, "no_cards"))
             return
         notes = {n.id: n for n in self.store.notes()}
         # A line between the earlier days' cards in the chat and today's.
@@ -94,11 +82,7 @@ class Reminder:
             if i <= delivered:  # sent before a failure: don't repeat it every minute
                 continue
             keyboard = read_keyboard(day, lang) if i == len(messages) else None
-            try:
-                await self._send(html, keyboard, parse_mode="HTML")
-            except TelegramBadRequest as exc:  # one odd card must not block the day
-                log.warning("sending a card as plain text: %s", exc.message)
-                await self._send(plain, keyboard)
+            await send_html(self.bot, self.chat, html, plain, keyboard)
             self.store.set_sync_value(PROGRESS, f"{day.isoformat()} {i}")
 
     def _delivered(self, day: date) -> int:
@@ -107,7 +91,7 @@ class Reminder:
 
     async def _send_notices(self) -> None:
         for notice in self.store.unsent_notices():
-            await self._send(notice.text)
+            await send(self.bot, self.chat, notice.text)
             self.store.mark_notice_sent(notice, self.clock().isoformat(timespec="seconds"))
 
 

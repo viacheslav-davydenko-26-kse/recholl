@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M5b part 2: the quiz in the bot, on top of `quiz.py` (part 1). Then AI grading (part 3), `/stats` and the report (part 4).
+M5b part 3: wire the quiz into the bot. Then AI grading (part 4), `/stats` and the report (part 5).
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-17: M5b part 2: quiz questions and results as Telegram messages, not wired to the bot yet. Part 1 is #23.
 2026-12-17: M5b started; plan approved. Part 1: `quiz.py`, the quiz logic shared by the bot and the web (no AI yet).
 2026-12-15: Owner replaced the notes deploy key and made its Docker copy; both open items closed.
 2026-12-15: M5a done (#18, #19, #20 merged). `/verify M5a`: all five Accept items met; idle memory 200.2 MiB in Docker (target 200, limit 512).

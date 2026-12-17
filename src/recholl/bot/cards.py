@@ -171,3 +171,28 @@ def card_messages(title: str, heading: tuple[str, ...], text: str) -> list[tuple
     bodies = [body for c in chunks if _plain(body := _html(c)).strip()] or [""]
     bodies[0] = f"<b>{head}</b>\n\n{bodies[0]}".rstrip()
     return [(body, _plain(body)) for body in bodies]
+
+
+def section(title: str, text: str, markdown: bool = True) -> list[tuple[str, str]]:
+    """A bold title with its text right under it, as `card_messages` does for a card. With
+    `markdown` off the text is shown as typed (the owner's own words)."""
+    if markdown:
+        return [
+            (html.replace("</b>\n\n", "</b>\n", 1) if i == 0 else html, plain)
+            for i, (html, plain) in enumerate(card_messages(title, (), text))
+        ]
+    pieces = _cut(text, LIMIT)
+    html = [escape(p, False) for p in pieces]
+    html[0] = f"<b>{escape(title, False)}</b>\n{html[0]}"
+    return [(h, _plain(h)) for h in html]
+
+
+def pack(parts: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Join small messages into as few as fit the limit."""
+    out: list[tuple[str, str]] = []
+    for html, plain in parts:
+        if out and _units(out[-1][1]) + _units(plain) + 2 <= LIMIT:
+            html, plain = f"{out[-1][0]}\n\n{html}", f"{out[-1][1]}\n\n{plain}"
+            out.pop()
+        out.append((html, plain))
+    return out

@@ -254,7 +254,7 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **A failed or refused grading keeps the answer with `score = null`** and offers "Grade again"; there are no automatic paid retries.
 5. **"Least recently asked" ordering comes now** (M4b put it off until quizzes exist).
 6. **The quiz HTTP routes come in M6.** `quiz.py` is the shared quiz API they will wrap.
-7. **M5b is split into four PRs:** quiz logic; the quiz in the bot; AI grading; `/stats`, ordering and docs.
+7. **M5b is split into five PRs** (four planned; the bot part went over about 400 lines): quiz logic; quiz messages; the quiz in the bot; AI grading; `/stats`, ordering and docs.
 
 ## 2026-12-17: M5b-1 quiz logic (Claude, cheap to change)
 1. **Options are shuffled when shown** (`quiz.shown_options`, seeded by date and question, so the bot and the API agree). The agent wrote the right option first in all 486 choice questions.
