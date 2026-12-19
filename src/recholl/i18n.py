@@ -26,7 +26,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_cards": "Cards",
         "button_questions": "Questions",
         "help": "/start: set up the daily cards\n/settings: see or change settings\n"
-        "/stats: your progress",
+        "/stats: your progress\n/web: a link to the Today page in the browser\n"
+        "/web revoke: turn off all such links",
+        "web_link": "Your link to the Today page:\n{link}\n\n"
+        "It works until {until}. Anyone with this link can open your day, so keep it to "
+        "yourself. /web revoke turns off all links.",
+        "web_revoked": "Links turned off: {count}. Send /web for a new one.",
+        "web_usage": "/web: a link to the Today page\n/web revoke: turn off all links",
         "stats": "Cards learned: {learned} of {cards}\nDue today: {due}\n"
         "Answers: {answers}\nAccuracy: {accuracy}",
         "stats_none": "no graded answers yet",
@@ -109,7 +115,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_questions": "Питання",
         "help": "/start: налаштувати щоденні картки\n"
         "/settings: переглянути або змінити налаштування\n"
-        "/stats: твій прогрес",
+        "/stats: твій прогрес\n/web: посилання на сторінку «Сьогодні» в браузері\n"
+        "/web revoke: вимкнути всі такі посилання",
+        "web_link": "Твоє посилання на сторінку «Сьогодні»:\n{link}\n\n"
+        "Воно діє до {until}. Будь-хто з цим посиланням може відкрити твій день, тож не "
+        "передавай його нікому. /web revoke вимикає всі посилання.",
+        "web_revoked": "Вимкнено посилань: {count}. Надішли /web, щоб отримати нове.",
+        "web_usage": "/web: посилання на сторінку «Сьогодні»\n/web revoke: вимкнути всі посилання",
         "stats": "Вивчено карток: {learned} з {cards}\nНа сьогодні: {due}\n"
         "Відповідей: {answers}\nТочність: {accuracy}",
         "stats_none": "ще немає оцінених відповідей",

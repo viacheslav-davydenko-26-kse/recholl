@@ -17,7 +17,7 @@ from recholl.ai.pricing import price_for
 from recholl.ai.redact import install_logging_redaction
 from recholl.api.app import create_app
 from recholl.bot.app import build_dispatcher
-from recholl.bot.config import BotConfig, BotConfigError
+from recholl.bot.config import DEFAULT_WEB_BASE_URL, BotConfig, BotConfigError, web_base_url
 from recholl.bot.reminder import Reminder, build_scheduler
 from recholl.store.protocol import Store
 from recholl.store.sqlite import SqliteStore
@@ -44,12 +44,20 @@ def sync_job(store: Store) -> Callable[[], None] | None:
 
 
 def build_server(
-    store: Store, host: str, port: int, adapter: Adapter | None = None
+    store: Store,
+    host: str,
+    port: int,
+    adapter: Adapter | None = None,
+    base_url: str = DEFAULT_WEB_BASE_URL,
 ) -> uvicorn.Server:
     # No access log: its formatter needs the record arguments the secret filter clears, and
     # request lines will carry web tokens (M6). log_config=None: uvicorn logs like the rest.
     config = uvicorn.Config(
-        create_app(store, adapter=adapter), host=host, port=port, access_log=False, log_config=None
+        create_app(store, adapter=adapter, web_base_url=base_url),
+        host=host,
+        port=port,
+        access_log=False,
+        log_config=None,
     )
     return uvicorn.Server(config)
 
@@ -61,6 +69,7 @@ async def run(
     owner_chat_id: int = 0,
     sync_notes: Callable[[], None] | None = None,
     adapter: Adapter | None = None,
+    base_url: str = DEFAULT_WEB_BASE_URL,
 ) -> int:
     """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1)."""
 
@@ -76,7 +85,7 @@ async def run(
     try:
         if bot is not None:
             clock = lambda: datetime.now(UTC)  # noqa: E731
-            dp = build_dispatcher(store, owner_chat_id, clock, adapter)
+            dp = build_dispatcher(store, owner_chat_id, clock, adapter, base_url)
             reminder = Reminder(store, bot, owner_chat_id, clock, sync_notes)
             scheduler = build_scheduler(reminder)
             scheduler.start()
@@ -119,6 +128,7 @@ def main(host: str, port: int) -> int:
     install_logging_redaction()
     try:
         config = BotConfig.from_env()
+        base_url = web_base_url()
         ai = AiConfig.from_env()
     except (BotConfigError, AiError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
@@ -138,12 +148,13 @@ def main(host: str, port: int) -> int:
             log.info("no AI key: open answers show the reference answer and stay ungraded")
         return asyncio.run(
             run(
-                build_server(store, host, port, adapter),
+                build_server(store, host, port, adapter, base_url),
                 store,
                 Bot(config.token) if config else None,
                 config.owner_chat_id if config else 0,
                 sync_job(store),
                 adapter,
+                base_url=base_url,
             )
         )
     finally:
