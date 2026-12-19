@@ -90,6 +90,8 @@ def test_an_answer_twice_or_to_a_wrong_question(store: SqliteStore) -> None:
     wrong = {"question_id": "nope", "given": "x"}
     assert api.post(f"/api/quiz/{quiz_id}/answer", json=wrong).json()["result"] == "changed"
     assert api.post(f"/api/quiz/{quiz_id}/answer", json=body | {"given": ""}).status_code == 422
+    blank = body | {"given": " \n "}
+    assert api.post(f"/api/quiz/{quiz_id}/answer", json=blank).status_code == 422
     assert api.get("/api/quiz/999").status_code == 404
 
 
@@ -156,3 +158,22 @@ def test_accept2_started_in_the_bot_and_finished_on_the_web(store: SqliteStore) 
     assert (
         str(page["answers_total"]) in shown and quiz.load(store, quiz_id).row.status == "submitted"
     )
+
+
+def test_a_reserved_grading_shows_as_running(store: SqliteStore) -> None:
+    """The submit route claims the grading before it answers, so the first poll can't offer
+    "Grade again" while the background task is still to start."""
+    provider = FakeProvider(score=1.0)
+    api = web(store, GuardedAdapter(provider, store, Decimal("2")))
+    quiz_id = api.post("/api/today").json()["quiz_id"]
+    answer_all(api, quiz_id)
+    quiz.submit(store, quiz_id)
+    assert quiz.reserve_grading(quiz_id)
+    try:
+        results = api.get(f"/api/quiz/{quiz_id}/results").json()
+        assert results["grading"] and not results["can_grade"]
+        assert api.post(f"/api/quiz/{quiz_id}/grade").json() == {"status": "busy"}
+        assert not quiz.reserve_grading(quiz_id)
+    finally:
+        quiz._grading.discard(quiz_id)
+    assert provider.requests == []

@@ -56,7 +56,9 @@ def _grade_later(
     done = quiz.load(store, quiz_id)
     if ai is None or done is None or not any(i.to_grade for i in done.items):
         return False
-    tasks.add_task(quiz.grade_pending, store, ai, quiz_id, at)
+    if not quiz.reserve_grading(quiz_id):  # held from now, so the page sees `grading`
+        return True  # someone else is grading it already
+    tasks.add_task(quiz.grade_pending, store, ai, quiz_id, at, reserved=True)
     return True
 
 

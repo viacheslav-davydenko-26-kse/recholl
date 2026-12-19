@@ -108,6 +108,13 @@ class AnswerIn(BaseModel):
     question_id: str = Field(min_length=1, max_length=200)
     given: str = Field(min_length=1, max_length=4000)  # the option's text, or the typed answer
 
+    @field_validator("given")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("an answer can't be empty")
+        return value
+
 
 class AnswerOut(BaseModel):
     result: Literal["saved", "already", "closed", "changed"]

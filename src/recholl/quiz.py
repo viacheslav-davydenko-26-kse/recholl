@@ -168,16 +168,29 @@ def submit(store: Store, quiz_id: int) -> Literal["submitted", "already", "unfin
         return "submitted"
 
 
+def reserve_grading(quiz_id: int) -> bool:
+    """Claim the quiz's grading now, for a `grade_pending(..., reserved=True)` that runs
+    later: `is_grading` is true from this moment. False if someone has it already."""
+    with _grading_lock:
+        if quiz_id in _grading:
+            return False
+        _grading.add(quiz_id)
+        return True
+
+
 def grade_pending(
-    store: Store, adapter: Adapter, quiz_id: int, clock: Callable[[], datetime]
+    store: Store,
+    adapter: Adapter,
+    quiz_id: int,
+    clock: Callable[[], datetime],
+    reserved: bool = False,
 ) -> Grading:
     """Grade a submitted quiz's open answers with the AI. Blocks: run it in a thread. One
     quiz is graded by one caller at a time, so a repeated tap makes no second paid call. What
-    can't be graded keeps `score` null, for a later try."""
-    with _grading_lock:
-        if quiz_id in _grading:
-            return Grading(failure="busy")
-        _grading.add(quiz_id)
+    can't be graded keeps `score` null, for a later try. `reserved`: the caller already
+    holds `reserve_grading`."""
+    if not reserved and not reserve_grading(quiz_id):
+        return Grading(failure="busy")
     try:
         return _grade_pending(store, adapter, quiz_id, clock)
     finally:
