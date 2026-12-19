@@ -63,7 +63,7 @@ def test_today_is_a_preview_until_stored_and_hides_answers(store: SqliteStore) -
     assert (out["date"], out["stored"]) == (DAY1.isoformat(), False)
     assert len(out["cards"]) == 2 and len(out["quiz"]) == 10
     assert store.daily_session(out["date"]) is None  # GET wrote nothing
-    assert set(out["quiz"][0]) == {"id", "type", "prompt", "prompt_html", "options"}
+    assert set(out["quiz"][0]) == {"id", "type", "prompt", "prompt_html", "options", "options_html"}
 
     daily.get_or_create_session(store, DAY1)
     stored = api.get("/api/today", headers=AUTH).json()

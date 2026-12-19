@@ -61,7 +61,8 @@ def results_out(store: Store, quiz_id: int, can_grade_ai: bool) -> ResultsOut | 
                 mark=_mark(answer.score),
                 feedback=answer.feedback if is_open else None,
                 correct=question.correct,
-                correct_html=markdown_html(question.correct) if is_open else "",
+                given_html="" if is_open else markdown_html(answer.given),
+                correct_html=markdown_html(question.correct),
                 explanation_html=markdown_html(question.explanation),
             )
         )

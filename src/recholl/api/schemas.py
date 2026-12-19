@@ -25,7 +25,8 @@ class QuestionOut(BaseModel):
     type: Literal["choice", "open"]
     prompt: str
     prompt_html: str
-    options: list[str] | None = None  # choice only, in the order to show them
+    options: list[str] | None = None  # choice only, in the order to show them; send one back
+    options_html: list[str] | None = None  # the same options, for showing
 
 
 class TodayOut(BaseModel):
@@ -131,12 +132,13 @@ class ResultItem(BaseModel):
     type: Literal["choice", "open"]
     removed: bool  # its note was ignored since: no texts are shown
     prompt_html: str = ""
-    given: str = ""  # shown as typed (plain text)
+    given: str = ""  # open: shown as typed (plain text)
+    given_html: str = ""  # choice: the option given, for showing
     score: float | None = None
     mark: Literal["right", "partial", "wrong", "pending"]
     feedback: str | None = None
     correct: str = ""  # choice: the right option; open: the reference answer (Markdown)
-    correct_html: str = ""
+    correct_html: str = ""  # `correct`, for showing
     explanation_html: str = ""
 
 

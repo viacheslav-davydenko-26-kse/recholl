@@ -73,7 +73,12 @@ function question(quiz, note) {
   if (step.type === "choice") {
     nodes.push(el("p", "muted", T.choice_hint));
     const options = el("div", "options");
-    options.append(...step.options.map((text) => button(text, () => send(text), "option")));
+    const choices = step.options.map((text, i) => ({ text, html: step.options_html[i] }));
+    for (const option of choices) {
+      const node = button("", () => send(option.text), "option");
+      node.append(rich("", option.html));
+      options.append(node);
+    }
     nodes.push(options);
   } else {
     const box = el("textarea");

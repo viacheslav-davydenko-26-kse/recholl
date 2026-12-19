@@ -107,13 +107,14 @@ function resultItem(item) {
   }
   head.append(el("span", `mark ${item.mark}`, MARKS()[item.mark]));
   box.append(head, rich("prompt", item.prompt_html));
-  box.append(el("h4", "", T.your_answer), el("p", "given", item.given));
+  const given = item.type === "open" ? el("p", "given", item.given) : rich("given", item.given_html);
+  box.append(el("h4", "", T.your_answer), given);
   if (item.type === "open" && item.score !== null) {
     box.append(el("p", "", fmt(T.score, { score: Math.round(item.score * 100) })));
   }
   if (item.feedback) box.append(el("h4", "", T.feedback), el("p", "given", item.feedback));
   if (item.type === "choice") {
-    box.append(el("h4", "", T.correct), el("p", "given", item.correct));
+    box.append(el("h4", "", T.correct), rich("given", item.correct_html));
   } else {
     box.append(el("h4", "", T.reference), rich("", item.correct_html));
   }

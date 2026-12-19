@@ -165,12 +165,14 @@ def today_out(store: Store, now: datetime) -> TodayOut:
 
 def question_out(day: str, q: QuestionRow) -> QuestionOut:
     """A question as the API shows it before it is answered: no right answer."""
+    options = shown_options(day, q) if q.options is not None else None
     return QuestionOut(
         id=q.id,
         type=q.type,
         prompt=q.prompt,
         prompt_html=markdown_html(q.prompt),
-        options=shown_options(day, q) if q.options is not None else None,
+        options=options,
+        options_html=[markdown_html(o) for o in options] if options is not None else None,
     )
 
 
