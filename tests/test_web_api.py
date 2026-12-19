@@ -13,6 +13,7 @@ from test_srs import DAY1, MORNING, seed_store
 
 from recholl import daily, quiz
 from recholl.ai.guard import GuardedAdapter
+from recholl.api import routes
 from recholl.api.app import create_app
 from recholl.api.web_auth import COOKIE
 from recholl.bot.day import stats_text
@@ -175,5 +176,66 @@ def test_a_reserved_grading_shows_as_running(store: SqliteStore) -> None:
         assert api.post(f"/api/quiz/{quiz_id}/grade").json() == {"status": "busy"}
         assert not quiz.reserve_grading(quiz_id)
     finally:
-        quiz._grading.discard(quiz_id)
+        quiz._grading.pop(quiz_id, None)
     assert provider.requests == []
+
+
+def test_results_of_an_unknown_quiz_are_404(store: SqliteStore) -> None:
+    assert web(store).get("/api/quiz/999/results").status_code == 404
+
+
+def test_a_claim_that_never_ran_expires(store: SqliteStore, monkeypatch) -> None:
+    """The client left before the response went out, so the background task never ran."""
+    assert quiz.reserve_grading(41)
+    try:
+        assert quiz.is_grading(41) and not quiz.reserve_grading(41)
+        monkeypatch.setattr(quiz, "STALE_AFTER", 0.0)
+        assert not quiz.is_grading(41) and quiz.reserve_grading(41)
+    finally:
+        quiz._grading.pop(41, None)
+
+
+def test_one_failing_grading_does_not_block_the_next(store: SqliteStore, monkeypatch) -> None:
+    """Starting a quiz may queue several gradings; the first raising must not stop the rest
+    or keep its claim."""
+    calls = []
+
+    def grade(_store, _ai, quiz_id, _at, reserved=False):
+        calls.append(quiz_id)
+        quiz._grading.pop(quiz_id, None)
+        if quiz_id == 1:
+            raise RuntimeError("store gone")
+
+    monkeypatch.setattr(quiz, "grade_pending", grade)
+    for quiz_id in (1, 2):
+        assert quiz.reserve_grading(quiz_id)
+        routes._grade_reserved(store, object(), quiz_id, lambda: MORNING)
+    assert calls == [1, 2] and not quiz.is_grading(1) and not quiz.is_grading(2)
+
+
+def test_the_page_is_told_why_grading_stopped(store: SqliteStore) -> None:
+    provider = FakeProvider(score=1.0)
+    provider.fail = 10
+    api = web(store, GuardedAdapter(provider, store, Decimal("2")))
+    quiz_id = api.post("/api/today").json()["quiz_id"]
+    answer_all(api, quiz_id)
+    api.post(f"/api/quiz/{quiz_id}/submit")
+    results = api.get(f"/api/quiz/{quiz_id}/results").json()
+    assert results["failure"] == "error" and results["can_grade"]
+    provider.fail = 0
+    assert api.post(f"/api/quiz/{quiz_id}/grade").json() == {"status": "started"}
+    results = api.get(f"/api/quiz/{quiz_id}/results").json()
+    assert results["failure"] is None and not results["can_grade"]
+
+
+def test_accuracy_is_rounded_once_for_the_bot_and_the_page(store: SqliteStore) -> None:
+    """1 of 8 right is 12.5 %: Python and JavaScript round that differently, so the server
+    rounds it and both show its number."""
+    out = daily.stats(store, MORNING).model_copy(update={"accuracy": 0.125})
+    out = out.model_copy(update={"accuracy_percent": daily.percent(0.125)})
+    assert out.accuracy_percent == 12 and "Accuracy: 12%" in stats_text(out, "en")
+
+
+def test_pages_cannot_be_framed(store: SqliteStore) -> None:
+    api = TestClient(create_app(store, clock=lambda: MORNING))
+    assert api.get("/login").headers["x-frame-options"] == "DENY"

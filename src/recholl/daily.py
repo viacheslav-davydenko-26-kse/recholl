@@ -207,5 +207,11 @@ def stats(store: Store, now: datetime) -> StatsOut:
         cards_learned=len(states),
         due_today=sum(datetime.fromisoformat(s.due) < end for s in states),
         answers_total=len(answers),
-        accuracy=sum(scores) / len(scores) if scores else None,
+        accuracy=(accuracy := sum(scores) / len(scores) if scores else None),
+        accuracy_percent=percent(accuracy),
     )
+
+
+def percent(share: float | None) -> int | None:
+    """A share as a whole percent, rounded the one way the bot and the page both show."""
+    return None if share is None else int(f"{share * 100:.0f}")

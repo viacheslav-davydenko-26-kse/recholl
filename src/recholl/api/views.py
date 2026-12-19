@@ -4,8 +4,7 @@ here scores, orders or closes a quiz."""
 from recholl import quiz
 from recholl.api.schemas import HistoryItem, HistoryOut, QuizOut, ResultItem, ResultsOut
 from recholl.bot.cards import markdown_html
-from recholl.daily import question_out
-from recholl.srs.review import GOOD_AT, HARD_AT
+from recholl.daily import percent, question_out
 from recholl.store.protocol import Store
 
 
@@ -14,7 +13,6 @@ def quiz_out(store: Store, quiz_id: int) -> QuizOut | None:
     if done is None:
         return None
     row = done.row
-    newest = store.quizzes()[-1].id == quiz_id
     step = done.next if row.status != "submitted" else None
     return QuizOut(
         id=quiz_id,
@@ -22,16 +20,10 @@ def quiz_out(store: Store, quiz_id: int) -> QuizOut | None:
         status=row.status,
         total=len(done.items),
         answered=done.answered,
-        startable=row.status != "submitted" and (row.status == "in_progress" or newest),
+        startable=quiz.startable(store, row),
         next=question_out(row.date, step.question) if step else None,
         number=done.answered + 1 if step else None,
     )
-
-
-def _mark(score: float | None) -> str:
-    if score is None:
-        return "pending"
-    return "right" if score >= GOOD_AT else "partial" if score >= HARD_AT else "wrong"
 
 
 def results_out(store: Store, quiz_id: int, can_grade_ai: bool) -> ResultsOut | None:
@@ -40,7 +32,7 @@ def results_out(store: Store, quiz_id: int, can_grade_ai: bool) -> ResultsOut | 
     if done is None or done.row.status != "submitted":
         return None
     answered = [i for i in done.items if i.answer is not None]
-    choice = [i for i in answered if i.question.type == "choice"]
+    right, choice_total = quiz.choice_right(done)
     items = []
     for number, item in enumerate(answered, 1):
         question, answer = item.question, item.answer
@@ -58,7 +50,7 @@ def results_out(store: Store, quiz_id: int, can_grade_ai: bool) -> ResultsOut | 
                 prompt_html=markdown_html(question.prompt),
                 given=answer.given,
                 score=answer.score,
-                mark=_mark(answer.score),
+                mark=quiz.mark(answer.score),
                 feedback=answer.feedback if is_open else None,
                 correct=question.correct,
                 given_html="" if is_open else markdown_html(answer.given),
@@ -70,11 +62,12 @@ def results_out(store: Store, quiz_id: int, can_grade_ai: bool) -> ResultsOut | 
     return ResultsOut(
         id=quiz_id,
         date=done.row.date,
-        right=sum(i.answer.score == 1 for i in choice),
-        choice_total=len(choice),
+        right=right,
+        choice_total=choice_total,
         items=items,
         grading=grading,
         can_grade=can_grade_ai and not grading and any(i.to_grade for i in done.items),
+        failure=None if grading else quiz.last_failure(quiz_id),
     )
 
 
@@ -85,7 +78,7 @@ def history_out(store: Store, limit: int = 60) -> HistoryOut:
         if done is None:
             continue
         answers = [i for i in done.items if i.answer is not None]
-        choice = [i for i in answers if i.question.type == "choice"]
+        right, choice_total = quiz.choice_right(done)
         scores = [i.answer.score for i in answers if i.answer.score is not None]
         days.append(
             HistoryItem(
@@ -94,9 +87,10 @@ def history_out(store: Store, limit: int = 60) -> HistoryOut:
                 status=row.status,
                 total=len(done.items),
                 answered=len(answers),
-                right=sum(i.answer.score == 1 for i in choice),
-                choice_total=len(choice),
-                accuracy=sum(scores) / len(scores) if scores else None,
+                right=right,
+                choice_total=choice_total,
+                accuracy=(accuracy := sum(scores) / len(scores) if scores else None),
+                accuracy_percent=percent(accuracy),
             )
         )
     return HistoryOut(days=days)

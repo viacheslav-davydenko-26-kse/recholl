@@ -168,7 +168,7 @@ def test_bad_settings_are_refused_whole(store: SqliteStore, bad: dict) -> None:
 def test_stats(store: SqliteStore) -> None:
     add_token(store)
     empty = {"cards_total": 20, "cards_learned": 0, "due_today": 0}
-    empty |= {"answers_total": 0, "accuracy": None}
+    empty |= {"answers_total": 0, "accuracy": None, "accuracy_percent": None}
     assert client(store).get("/api/stats", headers=AUTH).json() == empty
 
     session = daily.get_or_create_session(store, DAY1)
@@ -188,4 +188,5 @@ def test_stats(store: SqliteStore) -> None:
         "due_today": 2,
         "answers_total": 3,
         "accuracy": 0.5,
+        "accuracy_percent": 50,
     }

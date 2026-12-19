@@ -55,8 +55,6 @@ export function button(text, onClick, cls = "") {
 
 export const fmt = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => String(values[k]));
 
-export const percent = (x) => `${Math.round(x * 100)}%`;
-
 export function busy(on) {
   for (const b of screen().querySelectorAll("button, textarea")) b.disabled = on;
 }
@@ -139,6 +137,7 @@ export async function showResults(box, quizId, expectGrading = false) {
     const waiting = r.grading || (expectGrading && pending && tries < 3);
     if (waiting && tries < 60) view.push(el("p", "notice", T.grading));
     if (waiting && tries >= 60) view.push(el("p", "notice", T.grading_slow));
+    if (r.failure && !waiting) view.push(el("p", "notice", r.failure === "budget" ? T.grade_budget : T.grade_error));
     if (r.can_grade && !waiting) view.push(button(T.grade_again, regrade));
     view.push(...r.items.map(resultItem));
     box.replaceChildren(...view);

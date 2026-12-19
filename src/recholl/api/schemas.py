@@ -74,6 +74,7 @@ class StatsOut(BaseModel):
     due_today: int
     answers_total: int
     accuracy: float | None  # mean score of graded answers; None before the first
+    accuracy_percent: int | None  # `accuracy` rounded as the bot shows it
 
 
 # --- M6: the quiz, history and the web page. Thin views of `recholl.quiz`. ---
@@ -160,6 +161,7 @@ class ResultsOut(BaseModel):
     items: list[ResultItem]
     grading: bool  # grading runs now; poll again
     can_grade: bool  # some open answers are ungraded and an AI key is set
+    failure: Literal["budget", "error"] | None = None  # why the last grading round stopped
 
 
 class GradeOut(BaseModel):
@@ -175,6 +177,7 @@ class HistoryItem(BaseModel):
     right: int  # choice questions right
     choice_total: int
     accuracy: float | None  # mean score of graded answers
+    accuracy_percent: int | None  # rounded once here, so the bot and the page agree
 
 
 class HistoryOut(BaseModel):

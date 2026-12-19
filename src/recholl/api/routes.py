@@ -2,6 +2,7 @@
 `recholl.quiz`, so the bot and the web page take the same quiz."""
 
 import datetime as dt
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated
@@ -31,6 +32,7 @@ from recholl.api.web_auth import get_store, now, require_token
 from recholl.i18n import MESSAGES
 from recholl.store.protocol import Store
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 AppStore = Annotated[Store, Depends(get_store)]
 Now = Annotated[datetime, Depends(now)]
@@ -58,8 +60,18 @@ def _grade_later(
         return False
     if not quiz.reserve_grading(quiz_id):  # held from now, so the page sees `grading`
         return True  # someone else is grading it already
-    tasks.add_task(quiz.grade_pending, store, ai, quiz_id, at, reserved=True)
+    tasks.add_task(_grade_reserved, store, ai, quiz_id, at)
     return True
+
+
+def _grade_reserved(store: Store, ai: Adapter, quiz_id: int, at: Callable) -> None:
+    """A background task. One that raises must not stop the next quiz's task; `grade_pending`
+    releases the claim. A task that never runs (the client left before the response was sent)
+    leaves a claim that expires (`quiz.STALE_AFTER`)."""
+    try:
+        quiz.grade_pending(store, ai, quiz_id, at, reserved=True)
+    except Exception:
+        log.exception("grading after a web submit failed")
 
 
 @router.get("/today")
@@ -118,6 +130,8 @@ def submit(
 
 @router.get("/quiz/{quiz_id}/results")
 def results(quiz_id: int, store: AppStore, ai: AppAdapter) -> ResultsOut:
+    if quiz.load(store, quiz_id) is None:
+        raise HTTPException(404, "no such quiz")
     if (out := results_out(store, quiz_id, ai is not None)) is None:
         raise HTTPException(409, "the quiz is not submitted")
     return out

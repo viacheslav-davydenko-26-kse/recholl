@@ -9,6 +9,7 @@ import json
 import logging
 import random
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -17,12 +18,18 @@ from typing import Literal
 from recholl.ai.adapter import Adapter, AiError, BudgetExceeded
 from recholl.grading import GradingInput, grade
 from recholl.srs.day import selectable_cards
-from recholl.srs.review import record_answer
+from recholl.srs.review import GOOD_AT, HARD_AT, record_answer
 from recholl.store.protocol import AnswerRow, QuestionRow, QuizRow, Store
 
 log = logging.getLogger(__name__)
-_grading: set[int] = set()  # quizzes being graded now
+# Quizzes being graded now, or claimed for a grading still to start: when it was claimed
+# (monotonic). A claim older than STALE_AFTER is free again, so a grading that never ran
+# (a lost background task) can't block the quiz until a restart.
+_grading: dict[int, float] = {}
+_failures: dict[int, str] = {}  # the last grading round's failure, per quiz (memory only)
 _grading_lock = threading.Lock()
+STALE_AFTER = 15 * 60.0  # seconds; a round of a few AI calls with retries takes far less
+Mark = Literal["right", "partial", "wrong", "pending"]
 
 
 @dataclass(frozen=True)
@@ -168,14 +175,26 @@ def submit(store: Store, quiz_id: int) -> Literal["submitted", "already", "unfin
         return "submitted"
 
 
+def _held(quiz_id: int) -> bool:
+    """Call with `_grading_lock` held."""
+    since = _grading.get(quiz_id)
+    return since is not None and time.monotonic() - since < STALE_AFTER
+
+
 def reserve_grading(quiz_id: int) -> bool:
     """Claim the quiz's grading now, for a `grade_pending(..., reserved=True)` that runs
     later: `is_grading` is true from this moment. False if someone has it already."""
     with _grading_lock:
-        if quiz_id in _grading:
+        if _held(quiz_id):
             return False
-        _grading.add(quiz_id)
+        _grading[quiz_id] = time.monotonic()
         return True
+
+
+def last_failure(quiz_id: int) -> Literal["budget", "error"] | None:
+    """Why the last grading round left answers ungraded, until the next round starts."""
+    with _grading_lock:
+        return _failures.get(quiz_id)  # type: ignore[return-value]
 
 
 def grade_pending(
@@ -191,17 +210,43 @@ def grade_pending(
     holds `reserve_grading`."""
     if not reserved and not reserve_grading(quiz_id):
         return Grading(failure="busy")
+    with _grading_lock:
+        _grading[quiz_id] = time.monotonic()  # the round starts now
+        _failures.pop(quiz_id, None)
+    done = Grading(failure="error")  # kept if the round raises
     try:
-        return _grade_pending(store, adapter, quiz_id, clock)
+        done = _grade_pending(store, adapter, quiz_id, clock)
+        return done
     finally:
         with _grading_lock:
-            _grading.discard(quiz_id)
+            _grading.pop(quiz_id, None)
+            if done.failure in ("budget", "error"):
+                _failures[quiz_id] = done.failure
 
 
 def is_grading(quiz_id: int) -> bool:
     """Whether `grade_pending` is running for this quiz now (the web page polls this)."""
     with _grading_lock:
-        return quiz_id in _grading
+        return _held(quiz_id)
+
+
+def startable(store: Store, row: QuizRow) -> bool:
+    """`start` would open it: in progress, or new and the newest quiz."""
+    if row.status == "in_progress":
+        return True
+    return row.status == "new" and store.quizzes()[-1].id == row.id
+
+
+def mark(score: float | None) -> Mark:
+    if score is None:
+        return "pending"
+    return "right" if score >= GOOD_AT else "partial" if score >= HARD_AT else "wrong"
+
+
+def choice_right(quiz: Quiz) -> tuple[int, int]:
+    """(choice questions answered right, choice questions answered)."""
+    choice = [i for i in quiz.items if i.answer is not None and i.question.type == "choice"]
+    return sum(i.answer.score == 1 for i in choice), len(choice)
 
 
 def _grade_pending(

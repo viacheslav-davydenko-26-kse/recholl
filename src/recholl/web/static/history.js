@@ -1,5 +1,5 @@
 // The History page: the same statistics as the bot's /stats, then the days, newest first.
-import { T, api, boot, button, el, failed, fmt, percent, screen, showResults } from "./app.js";
+import { T, api, boot, button, el, failed, fmt, screen, showResults } from "./app.js";
 
 boot(async () => {
   const [stats, history] = await Promise.all([
@@ -10,7 +10,7 @@ boot(async () => {
     [T.stats_learned, fmt(T.of, { part: stats.cards_learned, whole: stats.cards_total })],
     [T.stats_due, stats.due_today],
     [T.stats_answers, stats.answers_total],
-    [T.stats_accuracy, stats.accuracy === null ? T.stats_none : percent(stats.accuracy)],
+    [T.stats_accuracy, stats.accuracy_percent === null ? T.stats_none : `${stats.accuracy_percent}%`],
   ];
   const table = el("dl", "stats");
   for (const [name, value] of rows) table.append(el("dt", "", name), el("dd", "", value));
@@ -27,8 +27,8 @@ boot(async () => {
     if (d.choice_total) {
       box.append(el("p", "", fmt(T.right, { right: d.right, total: d.choice_total })));
     }
-    if (d.accuracy !== null) {
-      box.append(el("p", "", `${T.stats_accuracy}: ${percent(d.accuracy)}`));
+    if (d.accuracy_percent !== null) {
+      box.append(el("p", "", `${T.stats_accuracy}: ${d.accuracy_percent}%`));
     }
     if (d.status === "submitted") {
       let details = null;

@@ -16,7 +16,13 @@ from recholl.store.protocol import Store
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PAGES = ("today", "history")  # need a token; `/login` doesn't
-NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+# No framing: a meta CSP can't say `frame-ancestors`. A Mini App (Telegram Web shows it in a
+# frame) will need this relaxed for Telegram's origin.
+NO_STORE = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+}
 DENIED = """<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Recholl</title></head>
 <body><p>This link has expired or was revoked. Send /web to the bot for a new one.</p>

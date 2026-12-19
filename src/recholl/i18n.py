@@ -129,6 +129,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "page_grading_slow": "Grading is taking long. Open this page again later.",
         "page_grade_again": "Grade again",
         "page_grade_nothing": "Nothing is left to grade.",
+        "page_grade_budget": "This month's AI budget is used up, so some open answers are not "
+        "graded. They are saved.",
+        "page_grade_error": "The AI did not answer, so some open answers are not graded. "
+        "They are saved.",
         "page_no_ai": "No AI key is set.",
         "page_stats_title": "Statistics",
         "page_stats_learned": "Cards learned",
@@ -275,6 +279,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "page_grading_slow": "Оцінювання триває довго. Відкрий цю сторінку пізніше.",
         "page_grade_again": "Оцінити ще раз",
         "page_grade_nothing": "Нічого оцінювати.",
+        "page_grade_budget": "Бюджет ШІ на цей місяць вичерпано, тому деякі відкриті відповіді "
+        "не оцінено. Вони збережені.",
+        "page_grade_error": "ШІ не відповів, тому деякі відкриті відповіді не оцінено. "
+        "Вони збережені.",
         "page_no_ai": "Ключ ШІ не задано.",
         "page_stats_title": "Статистика",
         "page_stats_learned": "Вивчено карток",

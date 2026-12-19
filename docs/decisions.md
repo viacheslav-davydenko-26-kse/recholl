@@ -309,3 +309,10 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **`WEB_BASE_URL`** defaults to `http://127.0.0.1:$RECHOLL_PORT`; a bad value stops `recholl serve`. A path prefix is accepted but the page uses absolute `/static` paths, so a prefixed proxy doesn't work yet.
 5. **Logs:** `recholl_token=…` and `/login#…` are masked, and each issued token is registered as a secret. Still no access log.
 6. **`api/auth.py` is now `api/web_auth.py`,** as the design names it.
+
+## 2026-12-19: M6 review fixes (Claude, cheap to change)
+1. **Accuracy is rounded once on the server** (`accuracy_percent`, Python rounding), and the bot and the page both print it.
+2. **A grading claim expires after 15 minutes** (`quiz.STALE_AFTER`), so a background task that never ran can't block "Grade again" until a restart. Each web grading task catches its own error.
+3. **The last grading failure per quiz is kept in memory** and shown on the page; a restart forgets it.
+4. **Quiz rules shared by the bot and the page live in `quiz.py`:** `startable`, `mark`, `choice_right`.
+5. **Pages send `X-Frame-Options: DENY`.** A Mini App will need Telegram's origin allowed.
