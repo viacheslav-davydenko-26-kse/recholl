@@ -14,7 +14,7 @@ from test_srs import DAY1, MORNING, seed_store
 from recholl import daily, quiz
 from recholl.ai.guard import GuardedAdapter
 from recholl.api.app import create_app
-from recholl.api.auth import COOKIE
+from recholl.api.web_auth import COOKIE
 from recholl.bot.day import stats_text
 from recholl.store.sqlite import SqliteStore
 

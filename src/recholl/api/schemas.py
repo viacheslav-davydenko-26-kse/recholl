@@ -109,6 +109,14 @@ class AnswerIn(BaseModel):
     given: str = Field(min_length=1, max_length=4000)  # the option's text, or the typed answer
 
 
+class SessionIn(BaseModel):
+    """The token from the `/login#<token>` link, traded for a cookie."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=200)
+
+
 class AnswerOut(BaseModel):
     result: Literal["saved", "already", "closed", "changed"]
     quiz: QuizOut | None = None

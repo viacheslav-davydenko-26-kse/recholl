@@ -1,4 +1,4 @@
-"""The `/api` routes. Every one needs a token (`api.auth`). The quiz routes only wrap
+"""The `/api` routes. Every one needs a token (`api.web_auth`). The quiz routes only wrap
 `recholl.quiz`, so the bot and the web page take the same quiz."""
 
 import datetime as dt
@@ -10,7 +10,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 
 from recholl import daily, quiz
 from recholl.ai.adapter import Adapter
-from recholl.api.auth import get_store, now, require_token
 from recholl.api.schemas import (
     AnswerIn,
     AnswerOut,
@@ -28,6 +27,7 @@ from recholl.api.schemas import (
     TodayOut,
 )
 from recholl.api.views import history_out, quiz_out, results_out
+from recholl.api.web_auth import get_store, now, require_token
 from recholl.i18n import MESSAGES
 from recholl.store.protocol import Store
 

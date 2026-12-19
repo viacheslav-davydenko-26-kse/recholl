@@ -10,8 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from recholl import __version__
 from recholl.ai.adapter import Adapter
-from recholl.api.auth import presented, valid
 from recholl.api.routes import router
+from recholl.api.web_auth import presented, session_router, valid
 from recholl.store.protocol import Store
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -28,16 +28,20 @@ def create_app(
     store: Store | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     adapter: Adapter | None = None,
+    web_base_url: str | None = None,
 ) -> FastAPI:
-    """`adapter` grades open answers after a web submit; None without an AI key."""
-    # No /docs or /openapi.json: nothing but /health, /login and static files answers
-    # without a token, and those hold no data.
+    """`adapter` grades open answers after a web submit; None without an AI key.
+    `web_base_url` (WEB_BASE_URL) marks the cookie Secure when it is https, and is an allowed
+    Origin besides the request's own Host."""
+    # No /docs or /openapi.json: nothing but /health, /login, static files and /api/session
+    # (which takes a token) answers without a token, and those hold no data.
     app = FastAPI(
         title="Recholl", version=__version__, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.store = store
     app.state.clock = clock
     app.state.adapter = adapter
+    app.state.web_base_url = web_base_url
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -62,6 +66,7 @@ def create_app(
     for name in PAGES:
         app.add_api_route(f"/{name}", page(name), methods=["GET"], include_in_schema=False)
     app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
+    app.include_router(session_router)
     app.include_router(router)
     return app
 
