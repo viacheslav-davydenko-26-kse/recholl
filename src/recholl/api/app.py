@@ -1,29 +1,67 @@
-"""FastAPI application."""
+"""FastAPI application: `/health`, the `/api` routes and the web pages."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from recholl import __version__
+from recholl.ai.adapter import Adapter
+from recholl.api.auth import presented, valid
 from recholl.api.routes import router
 from recholl.store.protocol import Store
 
+WEB = Path(__file__).resolve().parent.parent / "web"
+PAGES = ("today", "history")  # need a token; `/login` doesn't
+NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+DENIED = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Recholl</title></head>
+<body><p>This link has expired or was revoked. Send /web to the bot for a new one.</p>
+<p>Посилання застаріло або відкликане. Надішліть боту /web, щоб отримати нове.</p></body></html>
+"""
+
 
 def create_app(
-    store: Store | None = None, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    store: Store | None = None,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    adapter: Adapter | None = None,
 ) -> FastAPI:
-    # No /docs or /openapi.json: nothing but /health answers without a token.
+    """`adapter` grades open answers after a web submit; None without an AI key."""
+    # No /docs or /openapi.json: nothing but /health, /login and static files answers
+    # without a token, and those hold no data.
     app = FastAPI(
         title="Recholl", version=__version__, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.store = store
     app.state.clock = clock
+    app.state.adapter = adapter
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/")
+    def root() -> RedirectResponse:
+        return RedirectResponse("/today")
+
+    @app.get("/login")
+    def login() -> FileResponse:
+        return FileResponse(WEB / "pages" / "login.html", headers=NO_STORE)
+
+    def page(name: str) -> Callable[[Request], Response]:
+        def show(request: Request) -> Response:
+            if not valid(request, presented(request)):
+                return HTMLResponse(DENIED, 401, headers=NO_STORE)
+            return FileResponse(WEB / "pages" / f"{name}.html", headers=NO_STORE)
+
+        return show
+
+    for name in PAGES:
+        app.add_api_route(f"/{name}", page(name), methods=["GET"], include_in_schema=False)
+    app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
     app.include_router(router)
     return app
 

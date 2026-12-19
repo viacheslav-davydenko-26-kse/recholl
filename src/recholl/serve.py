@@ -43,11 +43,13 @@ def sync_job(store: Store) -> Callable[[], None] | None:
     return run
 
 
-def build_server(store: Store, host: str, port: int) -> uvicorn.Server:
+def build_server(
+    store: Store, host: str, port: int, adapter: Adapter | None = None
+) -> uvicorn.Server:
     # No access log: its formatter needs the record arguments the secret filter clears, and
     # request lines will carry web tokens (M6). log_config=None: uvicorn logs like the rest.
     config = uvicorn.Config(
-        create_app(store), host=host, port=port, access_log=False, log_config=None
+        create_app(store, adapter=adapter), host=host, port=port, access_log=False, log_config=None
     )
     return uvicorn.Server(config)
 
@@ -136,7 +138,7 @@ def main(host: str, port: int) -> int:
             log.info("no AI key: open answers show the reference answer and stay ungraded")
         return asyncio.run(
             run(
-                build_server(store, host, port),
+                build_server(store, host, port, adapter),
                 store,
                 Bot(config.token) if config else None,
                 config.owner_chat_id if config else 0,

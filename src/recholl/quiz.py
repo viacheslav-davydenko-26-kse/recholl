@@ -185,6 +185,12 @@ def grade_pending(
             _grading.discard(quiz_id)
 
 
+def is_grading(quiz_id: int) -> bool:
+    """Whether `grade_pending` is running for this quiz now (the web page polls this)."""
+    with _grading_lock:
+        return quiz_id in _grading
+
+
 def _grade_pending(
     store: Store, adapter: Adapter, quiz_id: int, clock: Callable[[], datetime]
 ) -> Grading:

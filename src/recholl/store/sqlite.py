@@ -407,6 +407,9 @@ class SqliteStore:
             (token.token_hash, token.created_at, token.expires_at, int(token.revoked)),
         )
 
+    def revoke_web_tokens(self) -> int:
+        return self._run("UPDATE web_token SET revoked = 1 WHERE revoked = 0").rowcount
+
     # --- AI usage (UsageStore) ---
 
     def add(self, row: UsageRow) -> None:

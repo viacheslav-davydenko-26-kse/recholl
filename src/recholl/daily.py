@@ -12,6 +12,7 @@ from recholl.api.schemas import (
     StatsOut,
     TodayOut,
 )
+from recholl.bot.cards import markdown_html
 from recholl.quiz import shown_options
 from recholl.srs.day import build_day, int_setting, selectable_cards, timezone_of
 from recholl.srs.review import mark_read
@@ -140,29 +141,36 @@ def today_out(store: Store, now: datetime) -> TodayOut:
     day = today(store, now)
     session = load_session(store, day) or preview(store, day)
     paths = {n.id: n.path for n in store.notes()}
+    quiz = store.quiz(session.row.quiz_id) if session.row.quiz_id is not None else None
     return TodayOut(
         date=day,
         stored=session.stored,
         read_at=session.row.read_at,
+        quiz_id=quiz.id if quiz else None,
+        quiz_status=quiz.status if quiz else None,
         cards=[
             CardOut(
                 id=c.id,
                 note_path=paths[c.note_id],
                 heading=list(c.heading),
                 text=c.text,
+                html=markdown_html(c.text),
                 words=c.words,
             )
             for c in session.cards
         ],
-        quiz=[
-            QuestionOut(
-                id=q.id,
-                type=q.type,
-                prompt=q.prompt,
-                options=shown_options(day.isoformat(), q) if q.options is not None else None,
-            )
-            for q in session.questions
-        ],
+        quiz=[question_out(day.isoformat(), q) for q in session.questions],
+    )
+
+
+def question_out(day: str, q: QuestionRow) -> QuestionOut:
+    """A question as the API shows it before it is answered: no right answer."""
+    return QuestionOut(
+        id=q.id,
+        type=q.type,
+        prompt=q.prompt,
+        prompt_html=markdown_html(q.prompt),
+        options=shown_options(day, q) if q.options is not None else None,
     )
 
 
