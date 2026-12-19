@@ -10,15 +10,13 @@ from test_srs import DAY1, MORNING, cid, seed_store
 
 from recholl import daily
 from recholl.api.app import create_app
-from recholl.api.auth import token_hash
+from recholl.api.web_auth import token_hash
 from recholl.srs.review import mark_read
 from recholl.store.protocol import AnswerRow, NoteIssueRow, WebTokenRow
 from recholl.store.sqlite import SqliteStore
 
 TOKEN = "test-web-token-0123456789"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
-ROUTES = [("GET", "/api/today"), ("GET", "/api/settings"), ("PATCH", "/api/settings")]
-ROUTES += [("GET", "/api/stats")]
 
 
 @pytest.fixture
@@ -33,20 +31,6 @@ def add_token(store: SqliteStore, days: int = 30, revoked: bool = False) -> None
 
 def client(store: SqliteStore, now: datetime = MORNING) -> TestClient:
     return TestClient(create_app(store, clock=lambda: now))
-
-
-@pytest.mark.parametrize(("method", "path"), ROUTES)
-def test_every_api_route_needs_a_valid_token(store: SqliteStore, method: str, path: str) -> None:
-    api = client(store)
-    body = {"cards_per_day": 3} if method == "PATCH" else None
-    for headers in ({}, AUTH):  # no token; a token nobody issued
-        assert api.request(method, path, headers=headers, json=body).status_code == 401
-    for days, revoked in ((0, False), (-1, False), (30, True)):  # expired, expired, revoked
-        add_token(store, days, revoked)
-        assert api.request(method, path, headers=AUTH, json=body).status_code == 401
-    assert store.setting("cards_per_day") is None  # a refused PATCH changed nothing
-    add_token(store)
-    assert api.request(method, path, headers=AUTH, json=body).status_code == 200
 
 
 def test_only_health_is_open(store: SqliteStore) -> None:

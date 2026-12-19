@@ -141,7 +141,7 @@ def test_a_non_owner_gets_no_reply_and_changes_nothing(
     calls = []
     for data in ("qs:1", f"qa:1:0:0:{_check(question)}", "qc:1:0:1", "qe:1:0:1", "qx:1", "qg:1"):
         calls += chat.tap(data, user=user, chat=where)
-    for text in ("/start", "/settings", "09:00", "hello"):
+    for text in ("/start", "/settings", "/web", "/web revoke", "09:00", "hello"):
         calls += chat.say(text, user=user, chat=where)
     for data in (f"read:{DAY1}", "s:notify_time:09:00", "e:cards_per_day:3", "o:language"):
         calls += chat.tap(data, user=user, chat=where)

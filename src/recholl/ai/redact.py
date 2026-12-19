@@ -17,6 +17,8 @@ _PATTERNS = (
 )
 # A Telegram bot token, also as it sits in an API URL (`…/bot<token>/getUpdates`).
 _TELEGRAM = re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}")
+# A web token in its cookie (`recholl_token=…`) or in a `/web` link (`…/login#…`).
+_WEB_TOKEN = re.compile(r"(recholl_token=\"?|/login#)[^\s;,'\"&]+")
 MASK = "[REDACTED]"
 
 
@@ -29,6 +31,7 @@ def scrub(text: str) -> str:
     for secret in sorted(_secrets, key=len, reverse=True):
         text = text.replace(secret, MASK)
     text = _TELEGRAM.sub(MASK, text)
+    text = _WEB_TOKEN.sub(rf"\1{MASK}", text)
     text = _PATTERNS[0].sub(MASK, text)
     text = _PATTERNS[1].sub(rf"\1 {MASK}", text)
     return _PATTERNS[2].sub(rf"\1\2{MASK}", text)
