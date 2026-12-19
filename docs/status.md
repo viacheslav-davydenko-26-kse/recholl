@@ -13,7 +13,7 @@
 | M4b | done | Picks each day's cards and quiz | [m4b](milestones/m4b.md) |
 | M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | done | The whole quiz in Telegram | [m5b](milestones/m5b.md) |
-| M6 | not started | The same day in the browser | — |
+| M6 | in review (PR open) | The same day in the browser | [m6](milestones/m6.md) |
 | M7 | not started | Finds errors in your notes (opt-in) | — |
 | M8a | not started | The server can generate questions itself | — |
 | M8b | not started | Reminds you to generate; grades open answers later | — |
@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M6, the Today web page (`docs/design.md` §M6). Write the plan first.
+Owner: try `/web` on the phone (needs a proxy, VPN or SSH tunnel; `docs/dev.md`), then merge the M6 PR. After that, M7.
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-19: M6 in review: `/web` link with a 30-day hashed token and `/web revoke`, the Today and History pages in plain JS, uk/en. Plan approved; built as part 0 then two parallel parts.
 2026-12-17: M5b done. #29 brought parts 2 to 5 to `main`; the owner ran the whole day on the phone in Docker and accepted it.
 2026-12-17: #24 to #28 were merged into each other's branches, so only part 1 (#23) reached `main`. One more PR brings the rest.
 2026-12-17: M5b review findings fixed (the PR after #27): lost messages, text typed for a changed question, corrected texts.

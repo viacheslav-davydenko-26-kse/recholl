@@ -4,8 +4,7 @@ import re
 
 from recholl.bot.cards import pack, section
 from recholl.i18n import t
-from recholl.quiz import Item, Quiz, shown_options
-from recholl.srs.review import GOOD_AT, HARD_AT
+from recholl.quiz import Item, Quiz, choice_right, mark, shown_options
 
 _CODE_OR_MARK = re.compile(r"(`+[^`]+`+)|([\\*_\[\]~=$`])")
 
@@ -30,10 +29,11 @@ def question_messages(quiz: Quiz, item: Item, lang: str) -> list[tuple[str, str]
     return section(title, f"{body}\n\n" + "\n".join(lines))
 
 
+ICON = {"pending": "⏳", "right": "✅", "partial": "🟡", "wrong": "❌"}
+
+
 def _mark(score: float | None) -> str:
-    if score is None:
-        return "⏳"
-    return "✅" if score >= GOOD_AT else "🟡" if score >= HARD_AT else "❌"
+    return ICON[mark(score)]
 
 
 def _grade(title: str, item: Item, lang: str) -> list[tuple[str, str]]:
@@ -64,12 +64,11 @@ def result_parts(item: Item, number: int, lang: str) -> list[tuple[str, str]]:
 
 def result_messages(quiz: Quiz, lang: str) -> list[tuple[str, str]]:
     answered = [i for i in quiz.items if i.answer is not None]
-    choice = [i for i in answered if i.question.type == "choice"]
-    right = sum(i.answer.score == 1 for i in choice)
+    right, total = choice_right(quiz)
     date = ".".join(reversed(quiz.row.date.split("-")))
     parts = section(
         t(lang, "quiz_results", date=date),
-        t(lang, "quiz_right", right=right, total=len(choice)),
+        t(lang, "quiz_right", right=right, total=total),
     )
     for number, item in enumerate(answered, 1):
         parts += result_parts(item, number, lang)

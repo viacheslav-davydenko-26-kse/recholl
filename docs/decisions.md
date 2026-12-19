@@ -283,3 +283,36 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **Options are shown as typed,** except for code in backticks, so `__init__` and `init` can't look alike.
 5. **An answer may start with "/".** Only the bot's own commands are taken as commands.
 6. **A model without a price stops `recholl serve` at the start,** because the budget guard would refuse every call.
+
+## 2026-12-19: M6 plan (owner approved)
+1. **Plain JS, not HTMX** (the open §4 item). The page draws a JSON API that the bot parity test and a later Mini App need anyway; HTMX would add Jinja2 (a dependency) and a vendored script. Cheap to change: only `web/` would change, the API stays.
+2. **The link is `/login#<token>`.** The token is in the `#` part, so it never reaches a request line, a log or a `Referer`. The page posts it to `/api/session`, which sets an HttpOnly, SameSite=Strict cookie holding the token. Pages and `/api` accept the cookie or a Bearer header.
+3. **M6 is built in parallel after a fixed interface** (design §M6 "Parallel"): part 0 the quiz, history and page routes; part A the page (`web/`); part B `api/web_auth.py` and `/web`.
+
+## 2026-12-19: M6-0 routes (Claude, cheap to change)
+1. **`POST /api/today` stores the day,** as the reminder does, so a day opened first on the web is the same day the bot sends later. `GET` stays read-only.
+2. **Results are 409 until the quiz is submitted,** so the right answers can't be read mid-quiz from the API.
+3. **Grading after a web submit runs as a background task in a worker thread** (`quiz.grade_pending`, one caller per quiz); the page polls the results while `grading` is true.
+4. **Markdown reaches the page as escaped HTML** (`*_html` fields) made by the bot's converter (`bot/cards.markdown_html`); every other string is put on the page as text.
+5. **Formatted options:** the API sends `options_html` beside `options`; the page shows the first and sends back the exact text of the second.
+6. **Grading is claimed before the submit answers** (`quiz.reserve_grading`), so the page's first poll sees `grading` and never offers "Grade again" too early. A blank answer is a 422, not a 500.
+
+## 2026-12-19: M6-A page (Claude, cheap to change)
+1. **ES modules from `/static`, a strict CSP in each page, no inline scripts.** Only `rich()` in `app.js` uses `innerHTML`, and only with the server's `*_html` fields (a test checks both).
+2. **The page resumes where the day is:** submitted → results; in progress → the current question; cards not read → cards; else the quiz offer.
+3. **The expired-link message is static and in both languages,** because the texts themselves need a token.
+
+## 2026-12-19: M6-B tokens and `/web` (Claude, cheap to change)
+1. **Each `/web` adds a token; older ones stay valid** (several devices). `/web revoke` turns off all of them.
+2. **Cross-site check:** a cookie-authenticated POST/PATCH/DELETE with a foreign `Origin` gets 403; the Origin must be the request's Host or `WEB_BASE_URL` (a proxy may rewrite Host). `/api/session` checks it too. Bearer requests are exempt.
+3. **The cookie** is HttpOnly, SameSite=Strict, Path=/, lives until the token expires, and is Secure when `WEB_BASE_URL` is https.
+4. **`WEB_BASE_URL`** defaults to `http://127.0.0.1:$RECHOLL_PORT`; a bad value stops `recholl serve`. A path prefix is accepted but the page uses absolute `/static` paths, so a prefixed proxy doesn't work yet.
+5. **Logs:** `recholl_token=…` and `/login#…` are masked, and each issued token is registered as a secret. Still no access log.
+6. **`api/auth.py` is now `api/web_auth.py`,** as the design names it.
+
+## 2026-12-19: M6 review fixes (Claude, cheap to change)
+1. **Accuracy is rounded once on the server** (`accuracy_percent`, Python rounding), and the bot and the page both print it.
+2. **A grading claim expires after 15 minutes** (`quiz.STALE_AFTER`), so a background task that never ran can't block "Grade again" until a restart. Each web grading task catches its own error.
+3. **The last grading failure per quiz is kept in memory** and shown on the page; a restart forgets it.
+4. **Quiz rules shared by the bot and the page live in `quiz.py`:** `startable`, `mark`, `choice_right`.
+5. **Pages send `X-Frame-Options: DENY`.** A Mini App will need Telegram's origin allowed.

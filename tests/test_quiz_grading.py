@@ -235,7 +235,7 @@ def test_serve_uses_the_ai_only_when_it_is_set_up(
 ) -> None:
     seen = []
 
-    async def run(*args) -> int:
+    async def run(*args, **kwargs) -> int:
         seen.append(args[-1])
         return 0
 

@@ -173,6 +173,12 @@ def card_messages(title: str, heading: tuple[str, ...], text: str) -> list[tuple
     return [(body, _plain(body)) for body in bodies]
 
 
+def markdown_html(text: str) -> str:
+    """Card or question Markdown as the same small HTML subset, in one piece (the web page
+    shows it with `white-space: pre-wrap`; nothing in it is Telegram-specific)."""
+    return _html(_blocks(text))
+
+
 def section(title: str, text: str, markdown: bool = True) -> list[tuple[str, str]]:
     """A bold title with its text right under it, as `card_messages` does for a card. With
     `markdown` off the text is shown as typed (the owner's own words)."""

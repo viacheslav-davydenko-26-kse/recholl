@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Recholl</title>
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/today.js"></script>
+</head>
+<body>
+<nav id="nav" hidden><a id="to-today" href="/today"></a><a id="to-history" href="/history"></a></nav>
+<main>
+<div id="screen" aria-live="polite"><p class="muted">…</p></div>
+<div id="expired" class="notice" hidden>
+<p lang="en">This link has expired or was revoked. Send /web to the bot for a new one.</p>
+<p lang="uk">Посилання застаріло або відкликане. Надішліть боту /web, щоб отримати нове.</p>
+</div>
+</main>
+</body>
+</html>

@@ -81,6 +81,14 @@ Only one running process can poll with a token, so don't start the bot in two se
 
 Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spending: see "Running with the AI key".
 
+## The Today page (M6)
+1. Set `WEB_BASE_URL` in `.env` to the address your phone will open (default `http://127.0.0.1:8000`, which only works on the server itself).
+2. compose binds `127.0.0.1` only and M6 adds no tunnel. To reach it from another device, put your own reverse proxy (HTTPS) or VPN in front, or from a laptop: `ssh -L 8000:127.0.0.1:8000 <server>`, then open the link there.
+3. In the bot send `/web`. Open the link: it logs the browser in for 30 days. `/web revoke` turns off every link and logged-in browser at once.
+4. With HTTPS in `WEB_BASE_URL` the cookie is marked Secure. Behind a proxy, the proxy's address must equal `WEB_BASE_URL`, or posts from the page are refused as cross-site (403).
+5. Page weight: `RECHOLL_TOKEN=<token> scripts/page_weight.sh http://127.0.0.1:8000` (limit 100 KB). The test `tests/test_web_page.py` checks the same.
+6. For a 360 px screenshot: `chromium --headless --window-size=360,900 --virtual-time-budget=8000 --screenshot=out.png "http://127.0.0.1:8000/login#<token>"` (the login page sets the cookie, then goes to Today).
+
 ## Gotchas
 - **Stacked PRs: merging one puts it into its base branch, not into `main`.** GitHub moves the next PR's base to `main` only when the merged branch is deleted. M5b's #24 to #28 were all "merged", but only #23 reached `main`. After each merge, delete the branch and check that the next PR says "into `main`"; at the end, check `git diff origin/main <last branch>` is empty.
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.

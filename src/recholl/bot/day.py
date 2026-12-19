@@ -21,7 +21,8 @@ def read_keyboard(day: date, lang: str) -> InlineKeyboardMarkup:
 
 
 def stats_text(stats: StatsOut, lang: str) -> str:
-    accuracy = t(lang, "stats_none") if stats.accuracy is None else f"{stats.accuracy:.0%}"
+    none = stats.accuracy_percent is None
+    accuracy = t(lang, "stats_none") if none else f"{stats.accuracy_percent}%"
     return t(
         lang,
         "stats",

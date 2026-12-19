@@ -108,3 +108,13 @@ def test_a_telegram_token_is_masked_even_if_never_registered() -> None:
     url = f"https://api.telegram.org/bot{token}/getUpdates"
     assert scrub(url) == f"https://api.telegram.org/bot{MASK}/getUpdates"
     assert scrub("due 2026-12-13T09:00:00") == "due 2026-12-13T09:00:00"
+
+
+def test_a_web_token_is_masked_in_a_cookie_and_in_a_link() -> None:
+    token = "Ab_-" * 11  # the shape of secrets.token_urlsafe(32), never issued or registered
+    cookie = f"Cookie: theme=dark; recholl_token={token}; other=1"
+    assert scrub(cookie) == f"Cookie: theme=dark; recholl_token={MASK}; other=1"
+    link = f"open http://127.0.0.1:8000/login#{token} today"
+    assert scrub(link) == f"open http://127.0.0.1:8000/login#{MASK} today"
+    assert token not in scrub(f'set-cookie: recholl_token="{token}"; HttpOnly')
+    assert scrub("GET /login HTTP/1.1") == "GET /login HTTP/1.1"
