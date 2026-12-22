@@ -2,13 +2,13 @@
 
 import hashlib
 import json
+import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from unicodedata import normalize
-
-from pydantic import ValidationError
 
 from recholl.ai.adapter import Adapter, AiError, Request
 from recholl.check.locate import Place, broken_lines, locate
@@ -88,9 +88,9 @@ class CheckRun:
     dropped: list[str] = field(default_factory=list)
     tokens_in: int = 0
     tokens_out: int = 0
-    cost: Decimal = Decimal(0)
+    cost: Decimal = Decimal(0)  # without the `unpriced` calls; the budget counts those too
+    unpriced: int = 0  # calls that were billed but refused or empty
     problems: list[str] = field(default_factory=list)
-    stopped: bool = False  # by the budget or a provider error: some notes weren't checked
 
 
 def text_hash(text: str) -> str:
@@ -137,7 +137,7 @@ def parse_reply(reply: str, text: str) -> tuple[list[tuple[Place, NoteIssue]], l
                 raise ValueError("quote not in the note")
             fields = dict(kind=item["kind"], suggestion=item["suggestion"])
             found.append((place, NoteIssue(line=place.line, quote=place.quote, **fields)))
-        except (KeyError, TypeError, AttributeError, ValueError, ValidationError):
+        except (KeyError, TypeError, AttributeError, ValueError, OverflowError):
             dropped.append(json.dumps(item, ensure_ascii=False)[:300])
     return found, dropped
 
@@ -177,14 +177,26 @@ def write_report(root: Path, report: NoteIssuesFile) -> Path:
         raise ValueError(f"refusing to write through a symlink: {layout.NOTE_ISSUES}")
     path.parent.mkdir(parents=True, exist_ok=True)
     data = report.model_dump(mode="json")
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    new = path.with_name(f".{path.name}.tmp")
+    new.unlink(missing_ok=True)  # left by a crash; never followed if it is a symlink
+    new.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(new, path)  # a crash can't leave half a report
     return path
 
 
 def _ask(adapter: Adapter, request: Request, text: str, run: CheckRun):
     """One call, asked once more if the reply isn't readable JSON (it happens)."""
     for last in (False, True):
-        done = adapter.complete(request)
+        try:
+            done = adapter.complete(request)
+        except AiError as exc:
+            if not exc.usage:
+                raise
+            # Billed but unusable (refused or empty): only this note fails, not the run.
+            run.tokens_in += exc.usage[0]
+            run.tokens_out += exc.usage[1]
+            run.unpriced += 1
+            raise BadReply(str(exc)) from None
         run.tokens_in += done.tokens_in
         run.tokens_out += done.tokens_out
         run.cost += done.cost or Decimal(0)
@@ -195,14 +207,37 @@ def _ask(adapter: Adapter, request: Request, text: str, run: CheckRun):
                 raise
 
 
+def keep_dismissed(text: str, old: CheckedNote | None, issues: list[NoteIssue]) -> list[NoteIssue]:
+    """What the owner dismissed stays dismissed while its text is in the note, whether or not
+    this check reported it again."""
+    kept: list[tuple[Place, NoteIssue]] = []
+    for issue in old.issues if old else []:
+        if issue.status == "dismissed" and (place := locate(text, issue.quote, issue.line)):
+            fields = dict(line=place.line, quote=place.quote)
+            kept.append((place, issue.model_copy(update=fields)))
+    out = [issue for _, issue in kept]
+    for issue in issues:
+        place = locate(text, issue.quote, issue.line)
+        if not any(place and place.overlaps(other) for other, _ in kept):
+            out.append(issue)
+    return sorted(out, key=lambda i: i.line)
+
+
 def check_notes(
-    adapter: Adapter, root: Path, old: NoteIssuesFile | None = None, thinking: bool = True
+    adapter: Adapter,
+    root: Path,
+    old: NoteIssuesFile | None = None,
+    thinking: bool = True,
+    save: Callable[[NoteIssuesFile], object] | None = None,
 ) -> CheckRun:
-    """Check every note that has cards and changed since `old`."""
+    """Check every note that has cards and changed since `old`. `save` gets the report after
+    each checked note, so an interrupted run keeps what was paid for. A note that couldn't be
+    checked keeps its old entry; the old hash makes the next run check it."""
     root = Path(root).absolute()
     head = git.head(root)
     before = {n.note_path: n for n in old.notes} if old else {}
-    notes: list[CheckedNote] = []
+    todo: list[tuple[str, str, str]] = []  # path, text, language
+    entries: dict[str, CheckedNote | None] = {}  # in note order; None: never checked
     run = CheckRun(NoteIssuesFile(checked_commit=head, generated_by="recholl", notes=[]))
     for path in iter_notes(root):
         rel = normalize("NFC", path.relative_to(root).as_posix())
@@ -210,31 +245,34 @@ def check_notes(
             continue
         if not (cards := split_cards(parse_note(text), rel)):
             continue
-        digest, last = text_hash(text), before.get(rel)
-        if last is not None and last.content_hash == digest:
-            notes.append(last)
+        entries[rel] = last = before.get(rel)
+        if last is not None and last.content_hash == text_hash(text):
             run.reused += 1
-            continue
-        if run.stopped:
-            continue  # left out of the report, so the next run checks it
-        language = note_language(c.text for c in cards) or "en"
+        else:
+            todo.append((rel, text, note_language(c.text for c in cards) or "en"))
+
+    def report() -> NoteIssuesFile:
+        notes = [n for n in entries.values() if n is not None]
+        by = f"recholl/{adapter.model}"
+        return NoteIssuesFile(checked_commit=head, generated_by=by, notes=notes)
+
+    for rel, text, language in todo:
         found: list[tuple[Place, NoteIssue]] = []
         try:
             for request in build_requests(text, language, thinking):
                 more, dropped = _ask(adapter, request, text, run)
                 found += more
                 run.dropped += dropped
-        except AiError as exc:  # budget, key or provider: the next note would fail too
+        except AiError as exc:  # budget, key or connection: the next note would fail too
             run.problems.append(f"stopped at {rel}: {exc}")
-            run.stopped = True
-            continue
+            break
         except BadReply as exc:
             run.problems.append(f"{rel}: not checked: {exc}")
             continue
         run.checked += 1
-        issues = merge_findings(text, language, found)
-        notes.append(CheckedNote(note_path=rel, content_hash=digest, issues=issues))
-    run.report = NoteIssuesFile(
-        checked_commit=head, generated_by=f"recholl/{adapter.model}", notes=notes
-    )
+        issues = keep_dismissed(text, before.get(rel), merge_findings(text, language, found))
+        entries[rel] = CheckedNote(note_path=rel, content_hash=text_hash(text), issues=issues)
+        if save:
+            save(report())
+    run.report = report()
     return run

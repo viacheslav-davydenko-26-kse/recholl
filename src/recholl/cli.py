@@ -215,13 +215,17 @@ def cmd_check(root: Path) -> int:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
     try:
-        run = check_notes(build_adapter(config, store), root, old)
+        adapter = build_adapter(config, store)
+        run = check_notes(adapter, root, old, save=lambda report: write_report(root, report))
         path = write_report(root, run.report)
     except (git.GitError, ValueError, OSError, sqlite3.Error) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
     finally:
         store.close()
+    if run.unpriced:
+        text = f"{run.unpriced} failed call(s) were billed too; their cost is not in the total"
+        print(f"note: {text}", file=sys.stderr)
     issues = [(n.note_path, i) for n in run.report.notes for i in n.issues if i.status == "open"]
     for note, i in issues:
         print(f"{note}:{i.line}: [{i.kind}] {i.quote}\n    {i.suggestion}")

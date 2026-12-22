@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from gitrepo import commit_all, git, init
 
-from recholl.ai.adapter import BudgetExceeded, Completion, Request
+from recholl.ai.adapter import AiError, BudgetExceeded, Completion, Request
 from recholl.check.checker import (
     BadReply,
     build_requests,
@@ -19,6 +19,7 @@ from recholl.check.checker import (
 )
 from recholl.check.locate import broken_lines, locate
 from recholl.cli import main
+from recholl.format.models import NoteIssuesFile
 
 BODY = "word " * 20
 NOTE = f"---\ntitle: T\n---\n# One\n{BODY}\nthe cat sat\n\n# Two\n{BODY}\nthe cat ran\n"
@@ -125,7 +126,9 @@ def test_a_stopped_or_unreadable_check_leaves_the_note_out(repo: Path) -> None:
     assert len(run.report.notes) == 2 and not run.problems and run.tokens_in == 500
     fake = Fake(BudgetExceeded("over budget"))
     run = check_notes(fake, repo)
-    assert run.stopped and run.report.notes == [] and len(fake.requests) == 1
+    assert (
+        "stopped at a.md" in run.problems[0] and run.report.notes == [] and len(fake.requests) == 1
+    )
 
 
 def test_a_broken_report_is_not_overwritten_and_symlinks_are_refused(
@@ -150,3 +153,46 @@ def test_cli_needs_a_key(repo: Path, monkeypatch, capsys) -> None:
     assert main(["check", str(repo)]) == 2
     assert "AI_API_KEY is not set" in capsys.readouterr().err
     assert not (repo / ".recholl").exists()
+
+
+def dismiss_first(report: NoteIssuesFile) -> NoteIssuesFile:
+    data = report.model_dump()
+    data["notes"][0]["issues"][0]["status"] = "dismissed"
+    return NoteIssuesFile.model_validate(data)
+
+
+@pytest.mark.parametrize("again", [reply((8, "cat sat", "typo")), reply()])
+def test_a_dismissal_survives_an_edit_elsewhere_in_the_note(repo: Path, again: str) -> None:
+    fake = Fake(reply((6, "cat sat", "fact")), *[reply()] * 3)
+    old = dismiss_first(check_notes(fake, repo).report)
+    (repo / "a.md").write_text(NOTE.replace("# One", "# One\n\nnew line"), encoding="utf-8")
+    issues = check_notes(Fake(again, reply()), repo, old).report.notes[0].issues
+    assert [(i.line, i.quote, i.status) for i in issues] == [(8, "cat sat", "dismissed")]
+
+
+@pytest.mark.parametrize("failure", [["bad", "bad"], [BudgetExceeded("over")]])
+def test_a_note_that_could_not_be_rechecked_keeps_its_old_entry(repo: Path, failure: list) -> None:
+    fake = Fake(reply((6, "cat sat", "fact")), *[reply()] * 3)
+    old = dismiss_first(check_notes(fake, repo).report)
+    (repo / "a.md").write_text(NOTE + "more\n", encoding="utf-8")
+    run = check_notes(Fake(*failure), repo, old)
+    assert run.problems and run.report.notes == old.notes  # the old hash: checked next time
+
+
+def test_a_refused_note_does_not_block_the_next_one(repo: Path) -> None:
+    run = check_notes(Fake(AiError("declined", usage=(50, 5)), reply(), reply()), repo)
+    assert [n.note_path for n in run.report.notes] == ["b.md"]
+    assert (run.tokens_in, run.unpriced) == (250, 1)
+
+
+def test_an_interrupted_run_keeps_the_finished_notes(repo: Path) -> None:
+    fake = Fake(reply(), reply(), RuntimeError("crash"))
+    with pytest.raises(RuntimeError):
+        check_notes(fake, repo, save=lambda report: write_report(repo, report))
+    assert [n.note_path for n in load_report(repo).notes] == ["a.md"]
+    assert [p.name for p in (repo / ".recholl" / "reports").iterdir()] == ["note-issues.json"]
+
+
+def test_an_endless_line_number_is_dropped() -> None:
+    bad = '{"issues": [{"line": 1e999, "quote": "cat", "kind": "typo", "suggestion": "x"}]}'
+    assert len(parse_reply(bad, NOTE)[1]) == 1

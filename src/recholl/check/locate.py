@@ -65,7 +65,12 @@ def _grow(lines: list[str], place: Place) -> Place:
     row = lines[place.line - 1]
     start, end = place.start, place.start + len(place.quote)
     first, last = len(row) - len(row.lstrip()), len(row.rstrip())
-    while len(_occurrences(lines, row[start:end])) > 1 and (start > first or end < last):
+    text = "\n".join(lines)
+
+    def repeated(quote: str) -> bool:
+        return text.find(quote, text.find(quote) + 1) != -1
+
+    while (start > first or end < last) and repeated(row[start:end]):
         while start > first and row[start - 1].isspace():
             start -= 1
         while start > first and not row[start - 1].isspace():

@@ -49,6 +49,8 @@ def score(report: NoteIssuesFile) -> tuple[set[int], int, list[tuple[str, str]]]
     hits, false, rows = set(), 0, []
     for note in report.notes:
         name = normalize("NFC", PurePosixPath(note.note_path).name)
+        if name not in changed:
+            raise SystemExit(f"not one of the two test notes: {note.note_path}")
         for i in note.issues:
             known = {k for k, (file, lines) in KEY.items() if file == name and i.line in lines}
             if known:
