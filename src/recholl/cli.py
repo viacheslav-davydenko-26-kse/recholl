@@ -44,6 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
     today.add_argument("--date", type=date.fromisoformat, help="YYYY-MM-DD (default: today)")
     today.add_argument("--seed", type=int, default=0, help="same date and seed → same day")
     today.add_argument("--json", action="store_true", help="print the day as JSON")
+    errors = sub.add_parser("check", help="find errors in notes with the AI (paid); edits no note")
+    errors.add_argument("dir", type=Path, help="notes repo; writes .recholl/reports/ there")
     serve = sub.add_parser("serve", help="run the API, the bot and the daily reminder")
     serve.add_argument("--host", default="127.0.0.1", help="address for the API")
     serve.add_argument("--port", type=int, default=8000, help="port for the API")
@@ -192,6 +194,48 @@ def cmd_grade(question: Path, wanted: str | None, answer: str) -> int:
     return 0
 
 
+def cmd_check(root: Path) -> int:
+    from recholl.ai.adapter import AiError
+    from recholl.ai.config import AiConfig
+    from recholl.ai.factory import build_adapter
+    from recholl.check.checker import check_notes, load_report, write_report
+    from recholl.store.sqlite import SqliteStore
+    from recholl.sync import git
+
+    if not root.is_dir():
+        print(f"recholl: not a folder: {root}", file=sys.stderr)
+        return 2
+    try:
+        config = AiConfig.from_env()
+        if not config.enabled:
+            raise AiError("AI_API_KEY is not set (try: uv run --env-file .env recholl check ...)")
+        old = load_report(root)
+        store = SqliteStore.open_default()  # spending is kept across runs (DATA_DIR)
+    except (AiError, ValueError, OSError, sqlite3.Error) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    try:
+        run = check_notes(build_adapter(config, store), root, old)
+        path = write_report(root, run.report)
+    except (git.GitError, ValueError, OSError, sqlite3.Error) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        store.close()
+    issues = [(n.note_path, i) for n in run.report.notes for i in n.issues if i.status == "open"]
+    for note, i in issues:
+        print(f"{note}:{i.line}: [{i.kind}] {i.quote}\n    {i.suggestion}")
+    for problem in run.problems:
+        print(f"problem: {problem}", file=sys.stderr)
+    print(
+        f"issues={len(issues)} notes checked={run.checked} unchanged={run.reused} "
+        f"dropped={len(run.dropped)} tokens in={run.tokens_in} out={run.tokens_out} "
+        f"cost=${run.cost:.6f} ({config.model})\nreport: {path}",
+        file=sys.stderr,
+    )
+    return 1 if run.problems else 0
+
+
 def cmd_init(repo: Path, force: bool) -> int:
     from recholl.init import InitError, init_repo
 
@@ -299,6 +343,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_validate(args.repo, args.json, args.commit)
     if args.command == "grade":
         return cmd_grade(args.question, args.id, args.answer)
+    if args.command == "check":
+        return cmd_check(args.dir)
     if args.command == "today":
         return cmd_today(args.date, args.seed, args.json)
     if args.command == "sync":
