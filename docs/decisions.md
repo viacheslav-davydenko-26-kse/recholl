@@ -316,3 +316,18 @@ Each entry gives the decision, the options considered, why, and who decided. New
 3. **The last grading failure per quiz is kept in memory** and shown on the page; a restart forgets it.
 4. **Quiz rules shared by the bot and the page live in `quiz.py`:** `startable`, `mark`, `choice_right`.
 5. **Pages send `X-Frame-Options: DENY`.** A Mini App will need Telegram's origin allowed.
+
+## 2026-12-22: M7 plan (owner approved)
+1. **Database (M7c):** `note_issue` gets the line text, the last-seen commit and the notified time; a small `note_check` table records which notes were checked. Matching by quote alone fails when the fix contains the old text.
+2. **The server writes its report to `DATA_DIR/reports/`** (M7c/M7d), not into its checkout, where a new file can make a later `git pull` fail. `recholl check <dir>` and the skill write `.recholl/reports/`.
+3. **Dismissals and the agent:** an issue has `status: open | dismissed` in the report, and the owner tells the agent. Syncing them comes with the agent API in M8b.
+4. **Four PRs:** M7a format, server checker, eval; M7b skill; M7c import; M7d bot.
+5. **Two calls per note (owner, after 8 scored runs):** one for all kinds of error, one for spelling only. One call found 6 or 7 of 8 and never the misspelled word. Cost: about twice as much, $0.12 for the whole vault once.
+
+## 2026-12-22: M7a build details (Claude, cheap to change)
+1. **Thinking is on for checking** (`Request.thinking`), off for everything else. Without it the model listed 9 correct lines as errors. A reply may take up to `max_tokens / 40` seconds, because a call that times out can be billed without being counted.
+2. **The model's line number only chooses between equal quotes.** The code finds the quote and grows it until it occurs once in the note.
+3. **Private-use characters and U+FFFD are found by code.**
+4. **`recholl check` is a command the owner runs, so it ignores the `CHECK_NOTE_ERRORS` switch,** which will control the server's own checks (M7c, M7d).
+5. **An unreadable reply is asked for once more;** after that the note stays unchecked until the next run. A budget or provider error stops the run and keeps what is done.
+6. **An unreadable report file stops the run,** so the dismissals in it are never overwritten.
