@@ -36,16 +36,20 @@ class Reminder:
         sync: Callable[[], None] | None = None,
         check: Callable[[], object] | None = None,
         tell_issues: bool = False,
+        generate: Callable[[], object] | None = None,
     ) -> None:
-        """`sync` pulls and imports the notes, `check` looks for errors in them after the reminder;
-        both block, so they run in a thread. `tell_issues`: send a message about new ones."""
+        """`sync` pulls and imports the notes. After the reminder `check` looks for errors in them,
+        then `generate` writes questions. All block, so they run in a thread. `tell_issues`:
+        send a message about new ones."""
         self.store, self.bot, self.chat = store, bot, owner_chat_id
         self.clock, self.sync = clock, sync
         self.busy = asyncio.Lock()  # held during a tick: shutdown waits for it
         self.check, self.tell_issues = check, tell_issues
         self._synced: date | None = None
         self._sync_task: asyncio.Future | None = None
-        self._check_task: asyncio.Task | None = None
+        self.generate = generate
+        self._checking = False
+        self._background: asyncio.Task | None = None
 
     async def tick(self) -> None:
         async with self.busy:
@@ -64,23 +68,33 @@ class Reminder:
             await self._send_day(day)  # if it fails, nothing is recorded: next minute retries
             stamp = daily.mark_sent(self.store, day, self.clock())
             log.info("reminder for %s sent at %s", day, stamp)
-            if self.check is not None and not self.checking():
-                self._check_task = asyncio.create_task(self._run_check())
+            if (self.check or self.generate) and not self.working():
+                self._checking = self.check is not None
+                self._background = asyncio.create_task(self._run_background())
 
-    def checking(self) -> bool:
-        return self._check_task is not None and not self._check_task.done()
+    def working(self) -> bool:
+        return self._background is not None and not self._background.done()
 
-    async def _run_check(self) -> None:
-        """Not part of the tick: it can take many minutes. The next tick after it tells."""
+    async def _run_background(self) -> None:
+        """Not part of the tick: it can take an hour. The next tick after the check tells about
+        new issues, and generation leaves out their cards."""
         try:
             if self._sync_task is not None:  # a slow sync may still be going on
                 await asyncio.wait([self._sync_task])
-            await asyncio.to_thread(self.check)
+            await self._in_thread("the note check", self.check)
+        finally:
+            self._checking = False
+        await self._in_thread("generation", self.generate)
+
+    async def _in_thread(self, name: str, job: Callable[[], object] | None) -> None:
+        try:
+            if job is not None:
+                await asyncio.to_thread(job)
         except Exception as exc:  # like a failed sync: the text only, it may be a git error
-            log.warning("the note check failed: %s", exc)
+            log.warning("%s failed: %s", name, exc)
 
     async def _send_issues(self) -> None:
-        if not self.tell_issues or self.checking():  # one message, not one for each note
+        if not self.tell_issues or self._checking:  # one message, not one for each note
             return
         lang = self._language()
         await announce(self.bot, self.chat, self.store, lang, self._stamp())

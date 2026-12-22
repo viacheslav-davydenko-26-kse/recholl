@@ -376,6 +376,17 @@ All cheap to undo.
 - Tried and not used: a second checking call (caught 4 of 11 bad questions). Not tried: `claude-sonnet-5-6`, about $4.40 to $10.50 a month against the $2 target.
 - To undo: change the prompt in `generate/generator.py` and take a new sample.
 
+## 2026-12-22: M8a-2 build details (Claude, cheap to change)
+1. **A server question belongs to its card's text,** not to its ID: after a rename the question is copied to the new card ID and the old row is retired (answers point at it).
+2. **Failures and "teaches nothing" are kept in `sync_state` by the hash of the card's text,** so renames cost nothing. A changed text starts again.
+3. **The 90% limit is in the budget guard,** by the call's purpose, so callers don't have to know it (a call without a purpose counts as grading). The pause after a refusal is remembered with the limit it happened at; a higher limit ends it.
+4. **Only the "nearly used up" notice comes from generation.** "Limit reached" now means that grading stopped too.
+5. **Questions are saved even if their card changed during the call,** because they were paid for; they are used if the text comes back. If the note was ignored meanwhile, nothing is saved.
+6. **New issues are announced after the check, not after generation,** which can take an hour the first time.
+7. **Days without any answer are counted apart, and 7 of them give a card up** (3 if other cards got answers). When one failing card is all that is left, it can't be told from an outage; without this rule it was tried every day for good. The same now holds for the note check (M7), because generation waits for it.
+8. **Notices about given-up cards come once per day at most, and "nearly used up" once per limit,** not once a month: a second one in the same month was never announced.
+9. **`server_api` without a key stops the start.** `local_agent` stays the default.
+
 ## 2026-12-22: M8a-1 build details (Claude, cheap to change)
 1. **One call per card,** so one bad card can't spoil or block others. 2 choice + 1 open under 120 words, otherwise 3 + 1, as in the skill.
 2. **The model writes only content.** Code adds IDs, hashes, language, commit and the `note › heading` citation. The right option is written once, so it can't differ from its copy among the options.

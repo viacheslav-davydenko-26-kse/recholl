@@ -10,6 +10,7 @@ from recholl.ai.usage import Notice
 NoteStatus = Literal["active", "ignored", "deleted"]
 CardStatus = Literal["active", "gone"]
 QuestionStatus = Literal["active", "stale", "retired"]
+QuestionOrigin = Literal["repo", "server"]  # imported from .recholl/, or written by the server
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class CardRow:
 
 @dataclass(frozen=True)
 class QuestionRow:
-    """A `.recholl/` question as imported. Lists and maps are JSON text, as in the file."""
+    """A question as in a `.recholl/` file. Lists and maps are JSON text."""
 
     id: str
     note_id: int
@@ -55,6 +56,7 @@ class QuestionRow:
     source_commit: str
     card_hashes: str  # JSON map
     status: QuestionStatus
+    origin: QuestionOrigin = "repo"
 
 
 @dataclass(frozen=True)

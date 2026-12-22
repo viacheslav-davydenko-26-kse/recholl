@@ -15,19 +15,20 @@
 | M5b | done | The whole quiz in Telegram | [m5b](milestones/m5b.md) |
 | M6 | done | The same day in the browser | [m6](milestones/m6.md) |
 | M7 | done | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
-| M8a | in progress | The server can generate questions itself | [m8a](milestones/m8a.md) |
+| M8a | in review | The server can generate questions itself | [m8a](milestones/m8a.md) |
 | M8b | not started | Reminds you to generate; grades open answers later | — |
 | M9 | not started | Export and restore, install in 15 min | — |
 
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge M8a-1. Then M8a-2 connects the generator to the server: storage, sync, the daily job, the switch, the grading reserve.
+Owner: merge M8a-2. Then M8b-1: the supply reminder.
 
 ## Open items for the owner
-- M8a-1: merge the PR. Its question sample got 26 of 30; the pass mark of 27 was missed, the owner accepted the result, and the mark stays 27.
+- M8a-2: merge. The database upgrades itself to version 4; a copy from before is in `data/recholl-before-m8a.sqlite3`.
 
 ## Last updated
+2026-12-22: M8a-2 in review: `GENERATION_MODE`, `GENERATION_TIMING`, server questions in the database (version 4), generation after the reminder, 10% of the budget kept for grading. M8a-1 (#37) is merged; the owner accepted its sample at 26 of 30 (the mark is 27).
 2026-12-22: M8 started; plan approved (four PRs). M8a-1 in review: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).
 2026-12-22: M7d in review: `/issues` with "not an error" and "fixed", the message about new issues, the server's own check after the daily reminder. M7c (#35) is merged.
 2026-12-22: M7c in review: `CHECK_NOTE_ERRORS`, the report import, how an issue is recognised on the next check, database version 3. M7a (#33) and M7b (#34) are merged.
