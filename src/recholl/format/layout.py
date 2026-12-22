@@ -9,6 +9,8 @@ VERSION_FILE = f"{ROOT}/version"
 CARDS = f"{ROOT}/cards"
 QUESTIONS = f"{ROOT}/questions"
 SKILL = f"{ROOT}/skill"
+REPORTS = f"{ROOT}/reports"
+NOTE_ISSUES = f"{REPORTS}/note-issues.json"
 
 
 def data_path(folder: str, note_path: str) -> str:

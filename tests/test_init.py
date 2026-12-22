@@ -15,7 +15,8 @@ from recholl.notes.ignore import iter_notes
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "notes"
-SKILL_FILES = ["SKILL.md", "schemas/cards.schema.json", "schemas/questions.schema.json"]
+SCHEMAS = ("cards", "note-issues", "questions")
+SKILL_FILES = ["SKILL.md", *(f"schemas/{name}.schema.json" for name in SCHEMAS)]
 EXPECTED = sorted(
     [".recholl/version", ".recholl-ignore"]
     + [f"{d}/{f}" for d in (".claude/skills/recholl", ".recholl/skill") for f in SKILL_FILES]
