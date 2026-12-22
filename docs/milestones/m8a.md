@@ -37,7 +37,7 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | 2. Monthly cost ≤ $2 | about **$0.32** in a heavy month, **$0.75** in the worst first month | table below, from measured tokens |
 | 3. Budget reached → one notice, no more calls | done except: M8a-2 | – |
 | 4. Unchanged cards → 0 calls | done except: M8a-2 | – |
-| Your sample: ≥ 27 of 30 correct | **not made yet:** it needs one more vault run, which waits for your approval | – |
+| Your sample: ≥ 27 of 30 correct | **waiting for you** | `.local/m8/sample.md` |
 
 ### All paid runs
 2026-12-22, model `claude-haiku-5-5`, `scripts/eval_generation.py`.
@@ -49,11 +49,12 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | 3 | fixtures | explanation rule | on | 12 | 13 | 41 of 41 | 17367/29517 | $0.016495 |
 | 4 | fixtures | equal points | on | 12 | 12 | 41 of 41 | 15905/24600 | $0.013891 |
 | V1 | your vault | as run 4 | on | 20 | 20 | 67 of 68 | 25388/40616 | $0.022847 |
-| 5 | fixtures | final | on | 12 | 12 | 41 of 41 | 17261/23486 | $0.013469 |
+| 5 | fixtures | rules from V1 | on | 12 | 12 | 41 of 41 | 17261/23486 | $0.013469 |
+| V2 | your vault, 20 other cards | final | on | 20 | 20 | 71 of 74 | 28347/41824 | $0.023747 |
 
-Total: 82 calls, $0.089, of the 116 calls and $0.40 you approved. In runs 2 and 3 one reply wasn't valid JSON and was asked for again.
+Total: 102 calls, $0.113, of the 116 calls and $0.40 you approved. You approved V2 separately, because the plan had one vault run. The final prompt differs from run 5 in one sentence: the note title and headings are data too. In runs 2 and 3 one reply wasn't valid JSON and was asked for again.
 
-**Code questions:** I ran the code of every "what does this print" question that has a complete program and compared the output with the marked answer: 83 of 83 are right (77 in the fixture runs, 6 in V1).
+**Code questions:** I ran the code of every "what does this print" question that has a complete program and compared the output with the marked answer: 87 of 87 are right (77 in the fixture runs, 6 in V1, 4 in V2).
 
 **What reading all of V1 found** (67 questions, prompt of run 4):
 - 1 wrong: "which path is absolute?" had more than one right option.
@@ -61,10 +62,19 @@ Total: 82 calls, $0.089, of the 116 calls and $0.40 you approved. In runs 2 and 
 - 3 came from a card with only a shell command, and use facts that aren't in the note.
 - A few explanations mention "the card" or what a good answer should contain.
 
-The final prompt has a rule against each of these. Run 5 shows none of the first three, but the fixtures have no such cards, so only a new vault sample can show whether it worked. The last one is still there in run 5: one explanation says what an answer should contain, and one mentions "the first option", which is misleading because options are shuffled. V1 is not your sample, because the prompt was changed after it.
+The prompt then got a rule against each of these. V1 is not your sample, because the prompt was changed after it.
+
+**What reading all of V2 found** (71 questions, final prompt; read by Claude, not by you):
+- No question with two right options, and the one card that holds only a link got no questions, as it should.
+- 1 bad: "kept its budget figures ___ from the other departments" with the answer "silo" doesn't fit grammatically.
+- 1 doubtful: it refers to a "mini-example of a receipt" that isn't shown, though it gives the formats it asks about.
+- 3 mention the note or the card in the question, and some explanations still say what an answer should contain.
+- 1 explanation named "the third option" (and 1 in run 5). Options are shuffled, so code now removes such sentences.
+
+**Your sample:** 30 questions picked at random, 10 from run 5 and 20 from V2 (19 notes; 20 choice, 10 open). It is in `.local/m8/sample.md`, not in git.
 
 ### Monthly cost
-Measured in V1: 1,269 tokens in and 2,031 out per card, **$0.00114 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
+Measured in V1 and V2 (40 cards): 1,343 tokens in and 2,061 out per card, **$0.00116 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
 
 | | Heavy month | Worst first month |
 |---|---|---|
@@ -82,5 +92,5 @@ Your git history shows less: about 200 new or changed cards in 8 weeks, so about
 - Passing the validator doesn't prove a question is right. Nothing on the server checks that a wrong option is really wrong.
 - The prompt was written by a Claude model and the questions were read by one. Your sample is the independent check.
 - The code check covers only questions with a complete program.
-- An explanation can still mention "the first option" or what a good answer contains. No code checks for it.
+- A question or explanation can still mention "the note" or what a good answer contains. No code checks for it.
 - Other models (OpenAI-compatible, local) were not tried.

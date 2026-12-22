@@ -377,3 +377,4 @@ All cheap to undo.
 4. **Thinking is on.** Without it the questions more often repeated the card's own examples and definitions. It costs about twice as much.
 5. **Good questions are kept when others in the reply are bad.** Only a reply with no usable question is asked for once more. A refusal is not repeated.
 6. **A card that teaches nothing gets no questions,** and that isn't a failure. In the first vault sample a card with only a shell command got three questions made up from general knowledge.
+7. **Sentences like "the third option is…" are removed from explanations by code.** Options are shuffled when shown, so they point at the wrong one. The prompt forbids them, but 2 of 112 questions still had one.
