@@ -36,6 +36,11 @@ What makes a question good:
 - It tests understanding or use of an idea, not word-for-word recall of a line.
 - It can be answered from the card alone, and exactly one answer is right. Use only facts from the \
 card. If the card looks wrong or unclear somewhere, ask about something else.
+- Everything the student is graded on is written in the card: the right option, the reference \
+answer and each of the criteria. A fact that is true but missing from the card doesn't count, \
+even a small one: what a function returns, an attribute, what a term means, why something \
+matters. If the card only names an idea, don't ask to explain it.
+- If the answer is a term, the card has that term, and no other term in the card fits as well.
 - The student sees only the question, never the card. Copy into the question all the code, data or \
 sentences it needs: a function or variable that is named but not shown makes a question useless. \
 Never write "according to the card", "in the example" or "in the first version".
@@ -46,7 +51,8 @@ could also be called right, change it or the question.
 - If the card has code, ask what similar code prints or which line is wrong. Work out the result \
 step by step before you write it down, and check that no wrong option is also right.
 - A word or term is tested in a situation or a sentence with a gap, not by asking for its \
-translation or definition.
+translation or definition. Read the sentence with the right option in the gap: it must be \
+correct grammar, so change the sentence or the form of the word if it isn't.
 - The open question asks for a reason, a difference or a consequence, answerable in 1 to 3 \
 sentences.
 - The questions are about different ideas in the card.
@@ -69,7 +75,8 @@ Reply with one JSON object and nothing else:
 and, for a choice question, what mistake the most tempting wrong option comes from. Write about \
 the subject itself: never mention the card, the note, the answer, the student or what the \
 question tests, and don't refer to options by letter or number.
-- criteria: the 2 ideas an answer must contain, each worth half of the points. Own words are fine.
+- criteria: the 2 ideas an answer must contain, each worth half of the points. For each, find \
+the line of the card that says it; if there is none, ask a different question. Own words are fine.
 - heading: the number, from the list in <headings>, of the section the answer comes from."""
 
 
