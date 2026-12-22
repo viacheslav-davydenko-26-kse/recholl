@@ -84,6 +84,7 @@ Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spendin
 ## The Today page (M6)
 1. Set `WEB_BASE_URL` in `.env` to the address your phone will open (default `http://127.0.0.1:8000`, which only works on the server itself).
 2. compose binds `127.0.0.1` only and M6 adds no tunnel. To reach it from another device, put your own reverse proxy (HTTPS) or VPN in front, or from a laptop: `ssh -L 8000:127.0.0.1:8000 <server>`, then open the link there.
+   - **Tailscale (what the owner uses):** enable Serve for the tailnet once (the link `tailscale serve` prints), then `tailscale serve --bg 8000` and `WEB_BASE_URL=https://<machine>.<tailnet>.ts.net`. Only devices in your tailnet can open it (HTTPS on 443; port 80 is untouched). Check with `tailscale serve status`; turn off with `tailscale serve --https=443 off` (or `tailscale serve reset`). Never use `tailscale funnel`: it makes the page public.
 3. In the bot send `/web`. Open the link: it logs the browser in for 30 days. `/web revoke` turns off every link and logged-in browser at once.
 4. With HTTPS in `WEB_BASE_URL` the cookie is marked Secure. Behind a proxy, the proxy's address must equal `WEB_BASE_URL`, or posts from the page are refused as cross-site (403).
 5. Page weight: `RECHOLL_TOKEN=<token> scripts/page_weight.sh http://127.0.0.1:8000` (limit 100 KB). The test `tests/test_web_page.py` checks the same.
