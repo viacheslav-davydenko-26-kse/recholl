@@ -6,12 +6,15 @@ import os
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from unicodedata import normalize
 
 from recholl.check.locate import Place, broken_lines, locate
 from recholl.format import layout
 from recholl.format.lang import note_language
 from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.notes.cards import read_note
+from recholl.notes.ignore import iter_notes
+from recholl.sync import git
 
 BROKEN_TEXT = {
     "uk": "Пошкоджений символ ({codes}), ймовірно після копіювання з PDF. Впишіть правильний.",
@@ -24,14 +27,19 @@ def text_hash(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def merge_findings(text: str, language: str, found: list[tuple[Place, NoteIssue]]):
-    """Broken characters found by code first, then the AI's findings that don't overlap an
-    earlier one; in line order."""
-    kept = []
+def broken_issues(text: str, language: str) -> list[tuple[Place, NoteIssue]]:
+    out = []
     for place, codes in broken_lines(text):
         suggestion = BROKEN_TEXT[language].format(codes=codes)
         fields = dict(kind="broken_char", suggestion=suggestion)
-        kept.append((place, NoteIssue(line=place.line, quote=place.quote, **fields)))
+        out.append((place, NoteIssue(line=place.line, quote=place.quote, **fields)))
+    return out
+
+
+def merge_findings(text: str, language: str, found: list[tuple[Place, NoteIssue]]):
+    """Broken characters found by code first, then the AI's findings that don't overlap an
+    earlier one; in line order."""
+    kept = broken_issues(text, language)
     broken = list(kept)
     for place, issue in found:
         # A different error next to a broken character is still reported.
@@ -111,27 +119,70 @@ def write_report(root: Path, report: NoteIssuesFile) -> Path:
     return root / layout.NOTE_ISSUES
 
 
-def tidy(root: Path, report: NoteIssuesFile) -> tuple[NoteIssuesFile, list[str]]:
-    """What an agent wrote, with each line and quote set by code and broken characters added,
-    and what the agent has to fix. Entries of notes that changed since are left as they are."""
+def committed_report(root: Path) -> NoteIssuesFile | None:
+    """The report in the last commit, or None (no commit, no report or an unreadable one)."""
+    try:
+        text = git.run(Path(root), "show", f"HEAD:./{layout.NOTE_ISSUES}")
+        return NoteIssuesFile.model_validate(json.loads(text))
+    except (git.GitError, ValueError):
+        return None
+
+
+def tidy(
+    root: Path, report: NoteIssuesFile, committed: NoteIssuesFile | None = None
+) -> tuple[NoteIssuesFile, list[str]]:
+    """What an agent wrote, with each line and quote set by code, broken characters added and
+    any dismissal it lost since `committed` put back; and what the agent has to fix."""
+    root = Path(root).absolute()
+    paths = {normalize("NFC", p.relative_to(root).as_posix()): p for p in iter_notes(root)}
+    before = {n.note_path: n for n in committed.notes} if committed else {}
     notes, problems = [], []
     for note in report.notes:
-        path = Path(root) / note.note_path
-        text = read_note(path) if path.is_file() else None
-        if text is None or text_hash(text) != note.content_hash:
+        text = read_note(paths[note.note_path]) if note.note_path in paths else None
+        if text is None:
+            notes.append(note)  # `validate` names it
+        elif text_hash(text) == note.content_hash:
+            tidied, bad = _tidy_note(note, text, before.get(note.note_path))
+            notes.append(tidied)
+            problems += bad
+        else:
             notes.append(note)
-            continue
-        found, dismissed = [], []
-        for i in note.issues:
-            if (place := locate(text, i.quote, i.line)) is None:
-                problems.append(f"{note.note_path}: quote not on any one line: {i.quote[:80]}")
-                continue
-            placed = i.model_copy(update=dict(line=place.line, quote=place.quote))
-            (dismissed if i.status == "dismissed" else found).append((place, placed))
-        issues = merge_findings(text, note_language([text]) or "en", found)
-        old = note.model_copy(update=dict(issues=[i for _, i in dismissed]))
-        notes.append(note.model_copy(update=dict(issues=keep_dismissed(text, old, issues))))
+            if note != before.get(note.note_path):  # an old entry may wait for its next check
+                problems.append(f"{note.note_path}: content_hash is not the one in `to_check`")
+    listed = {n.note_path for n in report.notes}
+    for path, old in before.items():
+        if (
+            path in paths
+            and path not in listed
+            and any(i.status == "dismissed" for i in old.issues)
+        ):
+            notes.append(old)
     return report.model_copy(update=dict(notes=notes)), problems
+
+
+def _tidy_note(
+    note: CheckedNote, text: str, before: CheckedNote | None
+) -> tuple[CheckedNote, list[str]]:
+    placed: dict[tuple[int, str], tuple[Place, NoteIssue]] = {}  # only exact repeats are dropped
+    problems = []
+    for i in note.issues:
+        if (place := locate(text, i.quote, i.line)) is None:
+            problems.append(f"{note.note_path}: quote not on any one line: {i.quote[:80]}")
+            continue
+        key = (place.line, place.quote)
+        if key not in placed or i.status == "dismissed":
+            fields = dict(line=place.line, quote=place.quote)
+            placed[key] = (place, i.model_copy(update=fields))
+    for i in before.issues if before else []:
+        if i.status == "dismissed" and (place := locate(text, i.quote, i.line)):
+            fields = dict(line=place.line, quote=place.quote)
+            placed.setdefault((place.line, place.quote), (place, i.model_copy(update=fields)))
+    known = [p for p, i in placed.values() if i.kind == "broken_char" or i.status == "dismissed"]
+    for place, issue in broken_issues(text, note_language([text]) or "en"):
+        if not any(place.overlaps(other) for other in known):
+            placed[(place.line, place.quote)] = (place, issue)
+    ordered = sorted(placed.values(), key=lambda k: (k[0].line, k[0].start))
+    return note.model_copy(update=dict(issues=[i for _, i in ordered])), problems
 
 
 def issue_problems(note: CheckedNote, text: str) -> list[tuple[int, str]]:

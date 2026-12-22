@@ -252,7 +252,7 @@ def _print_issues(report) -> int:
 
 
 def cmd_issues(root: Path, write: bool) -> int:
-    from recholl.check.report import load_report, tidy, write_report
+    from recholl.check.report import committed_report, load_report, tidy, write_report
 
     problems: list[str] = []
     try:
@@ -261,7 +261,7 @@ def cmd_issues(root: Path, write: bool) -> int:
             print("no report yet: ask your agent to check your notes, or run recholl check")
             return 0
         if write:
-            report, problems = tidy(root, report)
+            report, problems = tidy(root, report, committed_report(root))
             if not problems:
                 write_report(root, report)
     except (ValueError, OSError) as exc:

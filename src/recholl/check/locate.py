@@ -14,13 +14,13 @@ class Place:
     line: int  # 1-based
     start: int  # of the quote in that line
     quote: str  # exact text of the note
+    core: tuple[int, int] | None = None  # start and end before the quote was made unique
 
     def overlaps(self, other: "Place") -> bool:
-        return (
-            self.line == other.line
-            and self.start < other.start + len(other.quote)
-            and other.start < self.start + len(self.quote)
-        )
+        """Compares the text first quoted: words added to make a quote unique don't count."""
+        start, end = self.core or (self.start, self.start + len(self.quote))
+        first, last = other.core or (other.start, other.start + len(other.quote))
+        return self.line == other.line and start < last and first < end
 
 
 def _occurrences(lines: list[str], quote: str) -> list[Place]:
@@ -79,7 +79,8 @@ def _grow(lines: list[str], place: Place) -> Place:
             end += 1
         while end < last and not row[end].isspace():
             end += 1
-    return Place(place.line, start, row[start:end])
+    core = (place.start, place.start + len(place.quote))
+    return Place(place.line, start, row[start:end], core)
 
 
 def broken_lines(text: str) -> list[tuple[Place, str]]:

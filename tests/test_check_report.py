@@ -1,6 +1,7 @@
 """The note-issues report: `recholl issues`, its Markdown and the `validate` rules."""
 
 import json
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -123,10 +124,10 @@ def test_markdown_lists_open_issues_only() -> None:
     assert "- **Line 7** (typo): `` ran `x` ``\n  - fix" in text
 
 
-def test_tidy_leaves_a_changed_note_alone(repo: Path) -> None:
+def test_tidy_leaves_a_committed_old_entry_alone(repo: Path) -> None:
     save(repo, issue("gone", 5), text="older text")
     report = NoteIssuesFile.model_validate_json((repo / NOTE_ISSUES).read_text())
-    assert tidy(repo, report) == (report, [])
+    assert tidy(repo, report, report) == (report, [])
 
 
 def test_blocked_cards_falls_back_to_the_whole_note() -> None:
@@ -150,3 +151,57 @@ def test_the_skills_own_report_passes_validate(tmp_path: Path) -> None:
     report = validate_repo(tmp_path)
     assert report.to_check == {} and report.blocked
     assert [p for p in report.problems if "/reports/" in p.file] == []
+
+
+def test_two_errors_on_one_line_are_both_kept(repo: Path) -> None:
+    text = NOTE + "\nteh cat adn dog\nteh end\nadn end\n"
+    (repo / "a.md").write_text(text, encoding="utf-8")
+    save(repo, issue("teh", 9), issue("adn", 9), issue("adn", 9), text=text)
+    for _ in range(2):
+        assert main(["issues", str(repo), "--write"]) == 0
+        assert [i["quote"] for i in saved(repo)] == ["teh cat", "cat adn dog"]
+
+
+def test_a_dismissal_the_agent_lost_is_put_back(repo: Path) -> None:
+    save(repo, issue("cat sat", 3, status="dismissed"))
+    main(["issues", str(repo), "--write"])
+    commit_all(repo)
+    save(repo)
+    main(["issues", str(repo), "--write"])
+    assert [(i["quote"], i["status"]) for i in saved(repo)] == [("cat sat", "dismissed")]
+    empty = dict(checked_commit="0" * 40, generated_by="agent", notes=[])
+    (repo / NOTE_ISSUES).write_text(json.dumps(empty), encoding="utf-8")
+    main(["issues", str(repo), "--write"])
+    assert [i["status"] for i in saved(repo)] == ["dismissed"]
+    save(repo, issue("cat sat", 3))  # opened again on purpose: stays open
+    main(["issues", str(repo), "--write"])
+    assert [i["status"] for i in saved(repo)] == ["open"]
+
+
+def test_a_wrong_hash_is_named_but_an_old_entry_is_not(repo: Path, capsys) -> None:
+    save(repo, issue("cat sat", 3), text="something else")
+    assert main(["issues", str(repo), "--write"]) == 1
+    assert "content_hash" in capsys.readouterr().err
+    save(repo, issue("cat sat", 3))
+    main(["issues", str(repo), "--write"])
+    (repo / "a.md").write_text(NOTE + "more\n", encoding="utf-8")
+    commit_all(repo)
+    assert main(["issues", str(repo), "--write"]) == 0
+
+
+def test_a_decomposed_file_name_is_found(repo: Path) -> None:
+    (repo / "a.md").rename(repo / unicodedata.normalize("NFD", "Й.md"))
+    save(repo, issue("cat sat", 9))
+    data = json.loads((repo / NOTE_ISSUES).read_text(encoding="utf-8"))
+    data["notes"][0]["note_path"] = unicodedata.normalize("NFC", "Й.md")
+    (repo / NOTE_ISSUES).write_text(json.dumps(data), encoding="utf-8")
+    assert main(["issues", str(repo), "--write"]) == 0
+    assert saved(repo)[0]["line"] == 3
+
+
+def test_an_agents_own_text_for_a_broken_character_is_kept(repo: Path) -> None:
+    text = NOTE + "\nbad \ue088 one\n"
+    (repo / "a.md").write_text(text, encoding="utf-8")
+    save(repo, issue("bad \ue088 one", kind="broken_char", suggestion="a dash"), text=text)
+    main(["issues", str(repo), "--write"])
+    assert [i["suggestion"] for i in saved(repo)] == ["a dash"]
