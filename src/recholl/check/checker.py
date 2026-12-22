@@ -2,13 +2,13 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Container
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from unicodedata import normalize
 
-from recholl.ai.adapter import Adapter, AiError, Request
+from recholl.ai.adapter import Adapter, AiError, BudgetExceeded, Request
 from recholl.check.locate import Place, locate
 from recholl.check.report import keep_dismissed, merge_findings, text_hash
 from recholl.format.lang import note_language
@@ -84,6 +84,12 @@ class CheckRun:
     cost: Decimal = Decimal(0)  # without the `unpriced` calls; the budget counts those too
     unpriced: int = 0  # calls that were billed but refused or empty
     problems: list[str] = field(default_factory=list)
+    # Notes that could not be checked: path → hash of the text. Not the ones never tried.
+    failed: dict[str, str] = field(default_factory=dict)
+
+
+class Stopped(AiError):
+    """The run must end now; it isn't this note's fault."""
 
 
 def build_requests(text: str, language: str, thinking: bool = True) -> list[Request]:
@@ -160,11 +166,12 @@ def check_notes(
     thinking: bool = True,
     save: Callable[[NoteIssuesFile], object] | None = None,
     on_note: Callable[[CheckedNote, str], object] | None = None,
+    try_last: Container[str] = (),
 ) -> CheckRun:
     """Check every note that has cards and changed since `old`. `save` gets the report after
     each checked note, so an interrupted run keeps what was paid for; `on_note` gets the note's
-    entry and the text that was checked. A note that couldn't be
-    checked keeps its old entry; the old hash makes the next run check it."""
+    entry and the text that was checked. `try_last`: paths to try after all others.
+    A note that couldn't be checked keeps its old entry, so the next run checks it."""
     root = Path(root).absolute()
     head = git.head(root)
     before = {n.note_path: n for n in old.notes} if old else {}
@@ -188,6 +195,8 @@ def check_notes(
         by = f"recholl/{adapter.model}"
         return NoteIssuesFile(checked_commit=head, generated_by=by, notes=notes)
 
+    todo.sort(key=lambda note: note[0] in try_last)  # stable: otherwise in note order
+    unanswered = 0  # notes in a row
     for rel, text, language in todo:
         found: list[tuple[Place, NoteIssue]] = []
         try:
@@ -195,12 +204,23 @@ def check_notes(
                 more, dropped = _ask(adapter, request, text, run)
                 found += more
                 run.dropped += dropped
-        except AiError as exc:  # budget, key or connection: the next note would fail too
+        except (BudgetExceeded, Stopped) as exc:
             run.problems.append(f"stopped at {rel}: {exc}")
             break
+        except AiError as exc:  # this note (too slow, refused), or the key or connection
+            run.problems.append(f"{rel}: not checked: {exc}")
+            run.failed[rel] = text_hash(text)
+            unanswered += 1
+            if unanswered == 2:
+                run.problems.append("stopped: two notes in a row got no answer")
+                break
+            continue
         except BadReply as exc:
             run.problems.append(f"{rel}: not checked: {exc}")
+            run.failed[rel] = text_hash(text)
+            unanswered = 0
             continue
+        unanswered = 0
         run.checked += 1
         issues = keep_dismissed(text, before.get(rel), merge_findings(text, language, found))
         entries[rel] = CheckedNote(note_path=rel, content_hash=text_hash(text), issues=issues)

@@ -2,9 +2,10 @@
 
 import asyncio
 import json
+import signal
 import threading
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -16,9 +17,11 @@ from gitrepo import commit_all, git
 from test_bot import OWNER, STRANGER, TOKEN, Chatting, FakeSession
 from test_check_import import BAD, NOTE, Checked
 from test_reminder import Clock, set_up
+from test_serve import PollingSession
 from test_srs import seed_store
 
-from recholl.ai.adapter import Completion, Request
+from recholl import serve
+from recholl.ai.adapter import AiError, Completion, Request
 from recholl.ai.guard import GuardedAdapter
 from recholl.bot.issues import PAGE
 from recholl.bot.reminder import Reminder
@@ -109,8 +112,20 @@ def test_each_button_changes_one_issue_and_can_be_undone(store: SqliteStore) -> 
     calls = press(chat, message.model_copy(update={"reply_markup": edit.reply_markup}), "iu:1:1")
     assert statuses(store) == ["open", "open"]
     assert data(calls[-1].reply_markup) == data(message.reply_markup)
-    press(chat, message, "if:2:2")
-    assert statuses(store) == ["open", "fixed"]
+    press(chat, message, "in:1:1")
+    calls = press(chat, message, "if:2:2")  # a quick second tap: still the old buttons
+    assert statuses(store) == ["dismissed", "fixed"]
+    assert data(calls[-1].reply_markup) == [["iu:1:1"], ["iu:2:2"]]
+    press(chat, message, "if:1:1")  # from another message
+    assert statuses(store) == ["dismissed", "fixed"]
+
+
+def test_show_more_after_the_rest_was_decided(store: SqliteStore) -> None:
+    add(store, PAGE + 1)
+    chat = Chatting(store)
+    (message,) = chat.say("/issues")
+    chat.tap(f"in:{PAGE + 1}:1")
+    assert "No more after these" in press(chat, message, f"il:{PAGE}")[-1].text
 
 
 def test_a_stranger_can_do_nothing_and_an_old_button_says_so(store: SqliteStore) -> None:
@@ -311,3 +326,89 @@ def test_an_ignored_note_leaves_the_server_report_too(serving) -> None:
     commit_all(s.vault.up)
     sync_job(s.store)()
     assert "banana" not in report.read_text(encoding="utf-8")
+
+
+class Fails(Finds):
+    """Raises or answers nonsense for the notes with `word` in them."""
+
+    def __init__(self, word: str, reply: Exception | str) -> None:
+        super().__init__()
+        self.word, self.reply = word, reply
+
+    def complete(self, request: Request) -> Completion:
+        if self.word not in request.user:
+            return super().complete(request)
+        self.calls += 1
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return Completion(self.reply, 100, 10)
+
+
+@pytest.mark.parametrize("failure", [AiError("ReadTimeout"), "not JSON"], ids=["none", "bad"])
+def test_one_bad_note_does_not_stop_the_others_and_is_given_up(serving, failure) -> None:
+    s = serving(on=True, model=Fails("fruits", failure))
+    for name in "bcde":  # a new note every day, so that something else is checked too
+        s.vault.write(f"{name}.md", NOTE.replace("fruits", f"nuts{name}"))
+        s.day()
+    assert [c.note_path for c in s.store.note_checks()] == ["b.md", "c.md", "d.md", "e.md"]
+    per_day = 1 if isinstance(failure, AiError) else 2
+    assert s.model.calls == 4 * 2 + 3 * per_day  # not on the fourth day
+    (notice,) = s.store.notices()
+    assert "a.md" in notice.text
+    s.vault.write("a.md", NOTE.replace("fruits", "plums"))
+    s.day()
+    assert "a.md" in [c.note_path for c in s.store.note_checks()]
+
+
+def test_an_outage_stops_after_two_notes_and_counts_against_none(serving) -> None:
+    s = serving(on=True, model=Fails("", AiError("no connection")))
+    for name in "bc":
+        s.vault.write(f"{name}.md", NOTE.replace("fruits", name))
+    for day in range(1, 5):
+        s.day()
+        assert s.model.calls == 2 * day
+    assert s.store.notices() == []
+
+
+def test_serve_runs_the_check_and_stops_it_on_a_signal(serving) -> None:
+    s = serving(on=True)
+    set_up(s.store, f"{datetime.now(UTC):%H:%M}", "UTC")
+    in_call, go_on = threading.Event(), threading.Event()
+    inner = s.model.complete
+
+    def complete(request: Request) -> Completion:
+        in_call.set()
+        go_on.wait(20)
+        return inner(request)
+
+    s.model.complete = complete
+    commit_all(s.vault.up)
+
+    async def go() -> int:
+        api = serve.build_server(s.store, "127.0.0.1", 0)
+        bot, guard = (
+            Bot(TOKEN, session=PollingSession()),
+            GuardedAdapter(s.model, s.store, Decimal(2)),
+        )
+        real = serve.build_scheduler
+
+        def now_and_every_minute(reminder: Reminder):
+            asyncio.get_running_loop().create_task(reminder.tick())
+            assert reminder.tell_issues
+            return real(reminder)
+
+        serve.build_scheduler = now_and_every_minute
+        try:
+            task = asyncio.create_task(
+                serve.run(api, s.store, bot, OWNER, sync_job(s.store), guard)
+            )
+            assert await asyncio.to_thread(in_call.wait, 20)
+            signal.raise_signal(signal.SIGTERM)
+            code = await asyncio.wait_for(task, timeout=20)
+        finally:
+            serve.build_scheduler = real
+            go_on.set()
+        return code
+
+    assert asyncio.run(go()) == 0
+    assert (s.model.calls, s.rows()) == (1, 1)  # the call was recorded, and no second one made

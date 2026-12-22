@@ -48,17 +48,20 @@ def _button(text: str, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data)
 
 
-def _choices(issue_id: int, n: int, lang: str) -> list[InlineKeyboardButton]:
-    return [
-        _button(f"{n}. {t(lang, 'issue_not_error')}", f"in:{issue_id}:{n}"),
-        _button(f"{n}. {t(lang, 'issue_fixed')}", f"if:{issue_id}:{n}"),
-    ]
+def _row(issue_id: int, n: int, status: str, lang: str) -> list[InlineKeyboardButton]:
+    if status == "open":
+        return [
+            _button(f"{n}. {t(lang, 'issue_not_error')}", f"in:{issue_id}:{n}"),
+            _button(f"{n}. {t(lang, 'issue_fixed')}", f"if:{issue_id}:{n}"),
+        ]
+    done = t(lang, "issue_not_error" if status == "dismissed" else "issue_fixed")
+    return [_button(f"{n}. ✓ {done} · {t(lang, 'issue_undo')}", f"iu:{issue_id}:{n}")]
 
 
 async def _send_page(
     bot: Bot, chat: int, rows: list[NoteIssueRow], head: str, lang: str, more: bool
 ) -> None:
-    buttons = [_choices(r.id, n, lang) for n, r in enumerate(rows, 1)]
+    buttons = [_row(r.id, n, "open", lang) for n, r in enumerate(rows, 1)]
     if more:
         buttons.append([_button(t(lang, "issues_more"), f"il:{rows[-1].id}")])
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -85,7 +88,11 @@ def router(checking: bool) -> Router:
         every = open_issues(store)
         rows = [i for i in every if i.id > after]
         if not rows:
-            await send(bot, chat, t(lang, "issues_none" if checking or after else "issues_off"))
+            if after and every:
+                text = t(lang, "issues_end")
+            else:
+                text = t(lang, "issues_none" if checking else "issues_off")
+            await send(bot, chat, text)
             return
         head = t(lang, "issues_open", count=len(every))
         await _send_page(bot, chat, rows[:PAGE], head, lang, more=len(rows) > PAGE)
@@ -103,33 +110,28 @@ def router(checking: bool) -> Router:
     @r.callback_query(F.data.regexp(r"^i([nfu]):([0-9]{1,15}):([0-9]{1,2})$").as_("found"))
     async def decide(query: CallbackQuery, store: Store, found: Match[str]) -> None:
         lang = language(store, query.from_user)
-        action, issue_id, n = found[1], int(found[2]), int(found[3])
+        action, issue_id = found[1], int(found[2])
         status = {"n": "dismissed", "f": "fixed", "u": "open"}[action]
-        if not set_status(store, issue_id, status):
-            await toast(query, t(lang, "issue_gone"))
-            await _replace_row(query, issue_id, [])
-            return
-        if action == "u":
-            await toast(query, t(lang, "issue_undone"))
-            await _replace_row(query, issue_id, _choices(issue_id, n, lang))
-            return
-        done = t(lang, "issue_not_error" if action == "n" else "issue_fixed")
-        await toast(query, t(lang, "issue_dismissed" if action == "n" else "issue_closed"))
-        undo = _button(f"{n}. ✓ {done} · {t(lang, 'issue_undo')}", f"iu:{issue_id}:{n}")
-        await _replace_row(query, issue_id, [undo])
+        known = set_status(store, issue_id, status)
+        done = {"n": "issue_dismissed", "f": "issue_closed", "u": "issue_undone"}[action]
+        await toast(query, t(lang, done if known else "issue_gone"))
+        await _redraw(query, store, lang)
 
     return r
 
 
-async def _replace_row(query: CallbackQuery, issue_id: int, new: list) -> None:
-    """Change one issue's buttons and leave the other issues' as they are in the message."""
+async def _redraw(query: CallbackQuery, store: Store, lang: str) -> None:
+    """Build the message's buttons from what is stored now: after two quick taps, the second
+    one still carries the buttons from before the first."""
     markup = getattr(query.message, "reply_markup", None)
     if markup is None:
         return
-    rows = [
-        new if any((b.callback_data or "").split(":")[1:2] == [str(issue_id)]
-                   and not (b.callback_data or "").startswith("il:") for b in row) else row
-        for row in markup.inline_keyboard
-    ]  # fmt: skip
-    rows = [row for row in rows if row]
+    status = {i.id: i.status for i in store.note_issues()}
+    rows = []
+    for row in markup.inline_keyboard:
+        action, *numbers = (row[0].callback_data or "").split(":")
+        if action == "il":
+            rows.append(row)
+        elif (issue_id := int(numbers[0])) in status:
+            rows.append(_row(issue_id, int(numbers[1]), status[issue_id], lang))
     await set_buttons(query, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None)

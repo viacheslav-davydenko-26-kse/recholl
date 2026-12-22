@@ -152,11 +152,14 @@ def follow_note(store: Store, note_path: str, text: str, commit: str, reopen: bo
 def set_status(store: Store, issue_id: int, status: str) -> bool:
     """The owner's decision in the bot. False if the issue is gone (its note is ignored now).
     An issue that came back once and is marked fixed again isn't asked about a third time: only
-    a check of a changed note can open it."""
+    a check of a changed note can open it. A dismissed one stays so until it is undone ("open"),
+    whatever an older message still offers."""
     with store.transaction():
         row = next((r for r in store.note_issues() if r.id == issue_id), None)
         if row is None:
             return False
+        if status == "fixed" and row.status == "dismissed":
+            return True
         if status == "fixed" and row.status == "open" and row.reopened:
             row = replace(row, last_seen_commit=None)
         store.save_note_issue(replace(row, status=status))

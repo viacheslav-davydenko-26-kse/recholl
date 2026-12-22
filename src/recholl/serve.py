@@ -129,6 +129,8 @@ async def run(
         git.stop_all()  # a slow pull must not hold up the shutdown
         if scheduler is not None:
             scheduler.pause()
+            if reminder.checking():
+                log.info("waiting for the note check's current AI call, so its cost is recorded")
             try:  # let a send in progress finish and be recorded
                 await asyncio.wait_for(reminder.busy.acquire(), timeout=8)
             except TimeoutError:

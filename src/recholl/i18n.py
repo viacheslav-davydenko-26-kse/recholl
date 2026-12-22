@@ -36,6 +36,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "issues_none": "No open errors in your notes.",
         "issues_off": "No open errors. Checking is off; to turn it on, set CHECK_NOTE_ERRORS=on "
         "on the server.",
+        "issues_end": "No more after these. The whole list: /issues",
         "issues_more": "Show more",
         "issue_line": "{note}, line {line}",
         "issue_again": "⚠️ Fixed or changed since, but still there",
@@ -209,6 +210,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "issues_none": "Відкритих помилок у нотатках немає.",
         "issues_off": "Відкритих помилок немає. Перевірку вимкнено; щоб увімкнути, задай "
         "CHECK_NOTE_ERRORS=on на сервері.",
+        "issues_end": "Після цих більше немає. Увесь список: /issues",
         "issues_more": "Показати ще",
         "issue_line": "{note}, рядок {line}",
         "issue_again": "⚠️ Уже виправляли чи змінювали, але помилка досі там",

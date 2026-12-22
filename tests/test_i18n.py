@@ -28,6 +28,7 @@ def used_keys() -> set[str]:
                 for part in (key.body, key.orelse) if isinstance(key, ast.IfExp) else [key]:
                     if isinstance(part, ast.Constant) and isinstance(part.value, str):
                         keys.add(part.value)
+    keys |= {"issue_dismissed", "issue_closed", "issue_undone"}  # picked in bot/issues.py
     keys |= {"read_done", "read_already", "read_unknown"}  # picked in bot/day.py
     return keys | {k for k in MESSAGES["en"] if k.startswith(PAGE)}  # see the test below
 

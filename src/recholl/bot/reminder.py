@@ -64,10 +64,10 @@ class Reminder:
             await self._send_day(day)  # if it fails, nothing is recorded: next minute retries
             stamp = daily.mark_sent(self.store, day, self.clock())
             log.info("reminder for %s sent at %s", day, stamp)
-            if self.check is not None and not self._checking():
+            if self.check is not None and not self.checking():
                 self._check_task = asyncio.create_task(self._run_check())
 
-    def _checking(self) -> bool:
+    def checking(self) -> bool:
         return self._check_task is not None and not self._check_task.done()
 
     async def _run_check(self) -> None:
@@ -80,7 +80,7 @@ class Reminder:
             log.warning("the note check failed: %s", exc)
 
     async def _send_issues(self) -> None:
-        if not self.tell_issues or self._checking():  # one message, not one for each note
+        if not self.tell_issues or self.checking():  # one message, not one for each note
             return
         lang = self._language()
         await announce(self.bot, self.chat, self.store, lang, self._stamp())
