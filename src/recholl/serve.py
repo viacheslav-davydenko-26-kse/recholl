@@ -70,6 +70,8 @@ def generate_job(
     """Write the missing questions with the AI, or None: your own agent writes them."""
     if generation_mode() != "server_api" or adapter is None:  # no key: `main` refuses to start
         return None
+    if not store.setting("notify_time"):
+        log.warning("no reminder time is set: questions are written only after a daily reminder")
     waits = check_job(store, adapter, stopping) is not None
     timing = generation_timing()
     return lambda: generate_missing(store, adapter, timing, waits, stopping.is_set)
@@ -184,6 +186,8 @@ def main(host: str, port: int) -> int:
     try:
         if config is None:
             log.warning("TELEGRAM_BOT_TOKEN is not set: serving the API only, no bot or reminder")
+            if generation_mode() == "server_api":
+                log.warning("without the daily reminder the server writes no questions")
         adapter = build_adapter(ai, store) if ai.enabled else None
         if adapter is not None:
             try:  # without a price the guard refuses every call: say so now, not in each quiz

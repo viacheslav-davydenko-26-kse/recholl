@@ -13,7 +13,7 @@ from recholl.ai.guard import GuardedAdapter, utc_today
 from recholl.ai.usage import Notice, month_of
 from recholl.check.checker import Stopped
 from recholl.check.server import FAILED as CHECK_FAILED
-from recholl.check.server import TRIES, Stoppable
+from recholl.check.server import Stoppable, gave_up
 from recholl.format.lang import note_language
 from recholl.format.models import question_id
 from recholl.generate.generator import Generated, generate
@@ -25,9 +25,10 @@ from recholl.sync.run import LAST_COMMIT, question_row
 log = logging.getLogger(__name__)
 
 # sync_state. Both are keyed by the card's content hash, so a rename doesn't pay again.
-FAILED = "generate_failed"  # {hash: days it failed}
+FAILED = "generate_failed"  # {hash: [days it failed, days when nothing got an answer]}
 NOTHING = "generate_nothing"  # [hash]: the card teaches nothing, so it isn't asked about again
 PAUSED = "generate_paused"  # "<month> <budget>": no calls until one of them changes
+Failed = dict[str, list[int]]
 MAX_UNANSWERED = 2  # cards in a row without any answer: the key or the connection
 MAX_UNUSABLE = 5  # cards in a row without a usable question: the model or the prompt
 
@@ -58,7 +59,7 @@ def generate_missing(
         log.info("generation is paused: the AI budget for %s is used up", month)
         run.stopped = "paused"
         return run
-    failed: dict[str, int] = json.loads(store.sync_value(FAILED) or "{}")
+    failed: Failed = json.loads(store.sync_value(FAILED) or "{}")
     nothing: list[str] = json.loads(store.sync_value(NOTHING) or "[]")
     todo = _todo(store, wait_for_check, failed, nothing)
     limit = len(todo)
@@ -129,14 +130,12 @@ def _covered(store: Store, note_id: int) -> set[str]:
     return {c for q in store.questions(note_id) if q.status == "active" for c in q.card_ids}
 
 
-def _todo(
-    store: Store, wait_for_check: bool, failed: dict[str, int], nothing: list[str]
-) -> list[CardRow]:
+def _todo(store: Store, wait_for_check: bool, failed: Failed, nothing: list[str]) -> list[CardRow]:
     """Cards to write questions for, the soonest needed first, those that failed before last."""
     notes = {n.id: n for n in store.notes()}
     covered = {i: _covered(store, i) for i, n in notes.items() if n.status == "active"}
     checked = _checked(store) if wait_for_check else None
-    skip = {h for h, days in failed.items() if days >= TRIES} | set(nothing)
+    skip = {h for h, days in failed.items() if gave_up(*days)} | set(nothing)
     soon = datetime.now(UTC) + timedelta(days=2)  # asked from tomorrow
 
     def rank(card: CardRow) -> tuple:
@@ -160,7 +159,7 @@ def _checked(store: Store) -> set[tuple[str, str | None]]:
     """(path, text hash) of the notes whose check is over: done, or given up."""
     done = {(c.note_path, c.content_hash) for c in store.note_checks()}
     failed = json.loads(store.sync_value(CHECK_FAILED) or "{}")
-    return done | {(path, text) for path, (text, days) in failed.items() if days >= TRIES}
+    return done | {(path, text) for path, (text, *days) in failed.items() if gave_up(*days)}
 
 
 def _still_missing(store: Store, card: CardRow) -> tuple[NoteRow, str] | None:
@@ -184,21 +183,26 @@ def _save(store: Store, card: CardRow, out: Generated) -> None:
         if note is None or note.status == "ignored":
             return
         for q in out.questions:
-            status = "active" if fresh else "retired"
-            store.save_question(question_row(question_id(q), card.note_id, q, status, "server"))
+            qid, status = question_id(q), "active" if fresh else "retired"
+            old = store.question(qid)
+            if old and old.origin == "repo" and old.status == "active":
+                continue  # the agent wrote the same one meanwhile
+            store.save_question(question_row(qid, card.note_id, q, status, "server"))
 
 
-def _remember_failures(store: Store, run: GenerateRun, failed: dict[str, int]) -> None:
-    """If no card at all got an answer, the key or the connection is to blame: nothing counts."""
+def _remember_failures(store: Store, run: GenerateRun, failed: Failed) -> None:
+    """If no card at all got an answer, the key or the connection is probably to blame: such days
+    are counted apart, and more of them are needed."""
     for text in {c.content_hash for c in run.failed}:
-        failed[text] = failed.get(text, 0) + (run.calls > 0)
+        days, silent = failed.get(text, (0, 0))
+        failed[text] = [days + (run.calls > 0), silent + (run.calls == 0)]
     known = {c.content_hash for n in store.notes() for c in store.cards(n.id)}
     store.set_sync_value(FAILED, json.dumps({h: d for h, d in failed.items() if h in known}))
-    if given_up := [c for c in run.failed if failed[c.content_hash] >= TRIES]:
+    if given_up := [c for c in run.failed if gave_up(*failed[c.content_hash])]:
         paths = {n.id: n.path for n in store.notes()}
         where = ", ".join(" › ".join([paths[c.note_id], *c.heading]) for c in given_up)
         text = (
-            f"No questions could be written for {len(given_up)} card(s) after {TRIES} tries: "
+            f"No questions could be written for {len(given_up)} card(s) after several days: "
             f"{where[:500]}. The server tries again when the text changes."
         )
-        store.add_notice(Notice("generate_failed", month_of(utc_today()), text))
+        store.add_notice(Notice(f"generate_failed:{utc_today()}", month_of(utc_today()), text))

@@ -21,8 +21,14 @@ from recholl.sync.run import LAST_COMMIT
 
 log = logging.getLogger(__name__)
 
-FAILED = "check_failed"  # sync_state: {path: [hash of the text, days it failed]}
+# sync_state: {path: [hash of the text, days it failed, days when nothing got an answer]}
+FAILED = "check_failed"
 TRIES = 3  # days; then the note waits until it changes, so it can't cost money every day
+SILENT_TRIES = 7  # the same for days without any answer: probably the key or the connection
+
+
+def gave_up(days: int, silent: int = 0) -> bool:
+    return days >= TRIES or silent >= SILENT_TRIES
 
 
 class Stoppable:
@@ -62,8 +68,8 @@ def check_changed_notes(
     failed = json.loads(store.sync_value(FAILED) or "{}")
     given_up = [
         CheckedNote(note_path=path, content_hash=text, issues=[])  # as if it had been checked
-        for path, (text, days) in failed.items()
-        if days >= TRIES
+        for path, (text, *days) in failed.items()
+        if gave_up(*days)
     ]
     known = {n.note_path: n for n in (*_checked(store, {}), *given_up)}
     old = NoteIssuesFile(checked_commit=commit, generated_by="recholl", notes=list(known.values()))
@@ -79,20 +85,22 @@ def check_changed_notes(
 
 
 def _remember_failures(store: Store, run: CheckRun, failed: dict[str, list]) -> None:
-    """If no note at all was checked, the key or the connection is to blame: nothing counts."""
+    """If no note at all was checked, the key or the connection is probably to blame: such days
+    are counted apart, and more of them are needed."""
     checked = {c.note_path: c.content_hash for c in store.note_checks()}
     now = {path: row for path, row in failed.items() if checked.get(path) != row[0]}
     for path, text in run.failed.items():
-        days = now[path][1] if path in now and now[path][0] == text else 0
-        now[path] = [text, days + (run.checked > 0 or run.unpriced > 0 or run.tokens_in > 0)]
+        days, *silent = now[path][1:] if path in now and now[path][0] == text else [0]
+        answered = run.checked > 0 or run.unpriced > 0 or run.tokens_in > 0
+        now[path] = [text, days + answered, sum(silent) + (not answered)]
     store.set_sync_value(FAILED, json.dumps(now, ensure_ascii=False))
-    given_up = [path for path in run.failed if now[path][1] >= TRIES]
+    given_up = [path for path in run.failed if gave_up(*now[path][1:])]
     if given_up:
         text = (
-            f"The error check gave up on {len(given_up)} note(s) after {TRIES} tries: "
+            f"The error check gave up on {len(given_up)} note(s) after several days: "
             f"{', '.join(given_up)[:500]}. It tries again when the note changes."
         )
-        store.add_notice(Notice("check_failed", month_of(utc_today()), text))
+        store.add_notice(Notice(f"check_failed:{utc_today()}", month_of(utc_today()), text))
 
 
 def _checked(store: Store, issues: dict[str, list[NoteIssue]]) -> list[CheckedNote]:

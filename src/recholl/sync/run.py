@@ -294,11 +294,12 @@ def _sync_questions(
     every = [c for cs in all_cards.values() for c in cs]
     merged_into = {s: c.id for c in every for s in c.sections[1:]}
     card_note = {c.id: c.note_path for c in every}
+    server_rows = {i: [q for q in store.questions(i) if q.origin == "server"] for i in all_cards}
+    own = {q.id for rows in server_rows.values() for q in rows}
     for note in notes:
         if note.status != "active":
             continue
         cards = {c.id: c for c in all_cards[note.id]}
-        own = {q.id: q for q in store.questions(note.id) if q.origin == "server"}
         lang = note_language(c.text for c in cards.values()) if cards else None
         rel = layout.data_path(layout.QUESTIONS, note.path)
         kept: set[str] = set()
@@ -319,36 +320,68 @@ def _sync_questions(
         for old in store.questions(note.id):
             if old.origin == "repo" and old.id not in kept and old.status != "retired":
                 store.save_question(replace(old, status="retired"))
-        _follow_cards(store, note, all_cards[note.id])
+    _follow_cards(store, all_cards, server_rows)
 
 
-def _follow_cards(store: Store, note: NoteRow, cards: list[Card]) -> None:
-    """The server's questions for a note. One is in use while its card has the text it was
-    written for, also under a new ID (a renamed note or parent heading) or when an old text comes
-    back, so nothing is paid for twice. A card with a fresh question in the repo uses only those."""
-    rows = store.questions(note.id)
-    from_repo = {c for q in rows if q.origin == "repo" and q.status == "active" for c in q.card_ids}
-    in_use = {q.id for q in rows if q.origin == "repo" and q.status == "active"}
-    by_id = {c.id: c for c in cards}
-    by_hash = {c.content_hash: c for c in reversed(cards)}  # the first of two equal texts
+def _follow_cards(
+    store: Store, all_cards: dict[int, list[Card]], server_rows: dict[int, list[QuestionRow]]
+) -> None:
+    """The server's questions. One is in use while its card has the text it was written for, also
+    under a new ID (a renamed note or parent heading) or when an old text comes back, so nothing
+    is paid for twice. A card with a fresh question in the repo uses only those.
+    `server_rows`: from before this sync wrote any question. After a swap of two notes one may
+    move to an ID that the other still has, so all are worked out before any is saved."""
     result: dict[str, QuestionRow] = {}
-    for q in rows:
-        if q.origin != "server" or not q.prompt:  # no prompt: blanked, the note was ignored
-            continue
-        (card_id,) = q.card_ids
-        written_for = json.loads(q.card_hashes)[card_id]
-        card = by_id.get(card_id)
-        if card is None or card.content_hash != written_for:
-            result.setdefault(q.id, replace(q, status="stale" if card else "retired"))
-            if (card := by_hash.get(written_for)) is None:
-                continue
-            q = _moved(q, card)
-            if q.id in in_use:  # the agent wrote the same question
-                continue
-        status = "retired" if card.id in from_repo else "active"
-        result[q.id] = replace(q, status=status)
+    agents = {
+        q.id: q
+        for note_id in all_cards
+        for q in store.questions(note_id)
+        if q.origin == "repo" and q.status == "active"
+    }
+    from_repo = {c for q in agents.values() for c in q.card_ids}
+    for note_id, cards in all_cards.items():
+        by_id = {c.id: c for c in cards}
+        rows = [q for q in server_rows[note_id] if q.prompt]  # blanked: the note was ignored
+        homes = _new_homes(store, note_id, cards, rows)
+        for q in rows:
+            (card_id,) = q.card_ids
+            card = by_id.get(card_id)
+            if card is None or card.content_hash != _written_for(q):
+                result.setdefault(q.id, replace(q, status="stale" if card else "retired"))
+                if (card := homes.get((card_id, _written_for(q)))) is None:
+                    continue
+                q = _moved(q, card)
+            result[q.id] = replace(q, status="retired" if card.id in from_repo else "active")
     for q in result.values():
-        store.save_question(q)
+        if q.id not in agents:  # else the agent wrote the same question
+            store.save_question(q)
+
+
+def _written_for(q: QuestionRow) -> str:
+    """The hash of the text a server question (always one card) was written for."""
+    return json.loads(q.card_hashes)[q.card_ids[0]]
+
+
+def _new_homes(
+    store: Store, note_id: int, cards: list[Card], rows: list[QuestionRow]
+) -> dict[tuple[str, str], Card]:
+    """(old card ID, hash) → the card that has this text now. Cards with equal texts are matched
+    in their order in the note, so each keeps its own questions."""
+    twins: dict[str, list[Card]] = {}
+    for card in cards:
+        twins.setdefault(card.content_hash, []).append(card)
+    at_home = {(c.id, c.content_hash) for c in cards}
+    written = {(q.card_ids[0], _written_for(q)) for q in rows}
+    place = {c.id: c.position for c in store.cards(note_id)}
+    homes = {}
+    for text in {h for _, h in written - at_home if h in twins}:
+        free = [c for c in twins[text] if (c.id, text) not in written] or twins[text]
+        old = [card_id for card_id, h in written - at_home if h == text]
+        order = sorted({place.get(card_id, 0) for card_id in old})
+        for card_id in old:
+            rank = order.index(place.get(card_id, 0))
+            homes[card_id, text] = free[min(rank, len(free) - 1)]
+    return homes
 
 
 def _moved(q: QuestionRow, card: Card) -> QuestionRow:

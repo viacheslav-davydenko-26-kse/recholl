@@ -375,6 +375,14 @@ def test_an_outage_stops_after_two_notes_and_counts_against_none(serving) -> Non
     assert s.store.notices() == []
 
 
+def test_the_only_changed_note_is_given_up_too(serving) -> None:
+    s = serving(on=True, model=Fails("fruits", AiError("ReadTimeout")))
+    for _ in range(server.SILENT_TRIES + 2):
+        s.day()
+    assert s.model.calls == server.SILENT_TRIES
+    assert "a.md" in s.store.notices()[0].text
+
+
 def test_serve_runs_the_check_and_stops_it_on_a_signal(serving) -> None:
     s = serving(on=True)
     set_up(s.store, f"{datetime.now(UTC):%H:%M}", "UTC")

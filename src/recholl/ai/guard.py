@@ -57,7 +57,7 @@ class GuardedAdapter:
                     kind = "budget_exceeded"
                     text = f"AI budget for {month} reached: {text}Paid calls are stopped."
                 else:
-                    kind = "background_paused"
+                    kind = f"background_paused:{self.budget}"  # a raised limit can be reached too
                     text = (
                         f"AI budget for {month} is nearly used up: {text}Writing questions and "
                         f"checking notes are paused; the last {1 - BACKGROUND_SHARE:.0%} is kept "

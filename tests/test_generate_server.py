@@ -1,15 +1,18 @@
 """M8a: the server's own questions in the store: what is asked for, kept, reused and paid for."""
 
+import asyncio
 import hashlib
 import json
 import shutil
 import sqlite3
+import threading
+import time
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from gitrepo import git
+from gitrepo import commit_all, git
 from test_check_bot import Server, serving  # noqa: F401  (a fixture)
 from test_check_import import Checked
 from test_sync import words
@@ -18,6 +21,7 @@ from recholl import serve
 from recholl.ai.adapter import AiError, BudgetExceeded, Completion, Request
 from recholl.ai.guard import GuardedAdapter
 from recholl.ai.usage import UsageRow
+from recholl.check.server import SILENT_TRIES, TRIES
 from recholl.format import layout
 from recholl.generate import server
 from recholl.generate.config import generation_mode, generation_timing
@@ -148,6 +152,32 @@ def test_the_fixtures_with_real_replies_from_sync_to_quiz(tmp_path: Path) -> Non
     assert len(quiz) == 10 and {p.question.origin for p in quiz} == {"server"}
 
 
+def test_swapped_notes_and_equal_texts_cost_nothing(vault: Vault) -> None:
+    """Moved questions may take IDs that other questions still have."""
+    same = dict(type="choice", prompt="What does this text say about it?", correct="yes")
+    same |= dict(wrong=["no", "maybe", "never"], explanation="It says so.", heading=1)
+    vault.model.replies["*"] = json.dumps({"questions": [same]})
+    for name, word in (("a", "alpha"), ("b", "beta"), ("c", "gamma")):
+        vault.write(f"{name}.md", f"# Same\n\n{words(160, word)}\n")
+    twin = f"## Ex\n\n{words(160, 'twin')}\n\n"
+    vault.write("twins.md", f"# One\n\n{twin}# Two\n\n{twin}")
+    assert len(vault.day()) == 5
+
+    def answers() -> dict[str, int]:
+        return {n.path: len(vault.questions(n.path)) for n in vault.store.notes()}
+
+    before = answers()
+    for old, new in (("a.md", "x.md"), ("b.md", "a.md"), ("x.md", "b.md"), ("c.md", "d.md")):
+        git(vault.up, "mv", old, new)
+    assert vault.day() == []
+    git(vault.up, "mv", "a.md", "c.md")
+    git(vault.up, "mv", "twins.md", "moved.md")
+    assert vault.day() == []
+    assert sorted(answers().values()) == sorted(before.values())
+    vault.write("moved.md", f"# New\n\n{twin}# Two\n\n{twin}")
+    assert vault.day() == [] and len(vault.questions("moved.md")) == 2
+
+
 def test_an_edited_card_waits_for_new_questions(vault: Vault) -> None:
     vault.day()
     vault.write("b.md", note("gamma") + "one more line\n")
@@ -175,11 +205,19 @@ def test_accept3_at_the_limit_one_notice_and_no_more_calls_that_month(vault: Vau
     vault.write("b.md", note("tiny"))
     assert vault.day() == []
     (notice,) = vault.store.notices()
-    assert notice.kind == "background_paused"
+    assert notice.kind == "background_paused:2"
     guard = GuardedAdapter(vault.model, vault.store, Decimal(2))
     assert guard.complete(GRADE).text  # the last 10 % is for grading
     assert len(vault.store.notices()) == 1
+    vault.store._run("DELETE FROM ai_usage")  # even if a call would fit now
+    assert vault.day() == []
     assert len(vault.day(budget="3")) == 3 - len(first)  # the owner raised the limit
+
+
+def test_the_owner_hears_about_a_raised_limit_too(vault: Vault) -> None:
+    for budget in ("0", "0", "0.001"):
+        assert vault.day(budget=budget) == []
+    assert ["$0.00" in n.text for n in vault.store.notices()] == [True, True]
 
 
 def test_a_new_month_ends_the_pause(vault: Vault, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -202,7 +240,7 @@ def test_grading_stops_at_the_whole_budget_and_the_rest_at_90_percent() -> None:
     store.add(UsageRow(datetime.now(UTC).date(), "grade", "m", 0, 0, Decimal("0.05")))
     with pytest.raises(BudgetExceeded):
         guard.complete(GRADE)
-    assert [n.kind for n in store.notices()] == ["background_paused", "budget_exceeded"]
+    assert [n.kind for n in store.notices()] == ["background_paused:1", "budget_exceeded"]
 
 
 @pytest.mark.parametrize("failure", ["not JSON", AiError("ReadTimeout"), AiError("no", (9, 9))])
@@ -214,7 +252,7 @@ def test_a_failing_card_blocks_no_one_and_is_given_up(vault: Vault, failure) -> 
         vault.write(f"{name}.md", note(name))
         assert vault.day() == [name] + ["alpha"] * (tries if i < 2 else 0)
     (notice,) = vault.store.notices()
-    assert notice.kind == "generate_failed" and "a.md › Alpha" in notice.text
+    assert notice.kind.startswith("generate_failed") and "a.md › Alpha" in notice.text
     git(vault.up, "mv", "a.md", "c.md")
     assert vault.day() == []  # a rename doesn't start it again
     vault.model.replies.clear()
@@ -227,6 +265,32 @@ def test_an_outage_stops_after_two_cards_and_counts_against_none(vault: Vault) -
     for _ in range(4):
         assert len(vault.day()) == 2 and vault.run.stopped
     assert vault.store.notices() == []
+
+
+def test_the_only_card_left_is_given_up_too(vault: Vault, monkeypatch) -> None:
+    """Nothing else answers, so it can't be told from an outage: it gets more days."""
+    vault.model.replies["alpha"] = AiError("ReadTimeout")
+    vault.day()
+    assert [len(vault.day()) for _ in range(9)] == [1] * SILENT_TRIES + [0, 0]
+    assert "a.md › Alpha" in vault.store.notices()[0].text
+    vault.write("c.md", note("omega"))
+    vault.model.replies["omega"] = "not JSON"
+    later = datetime.now(UTC).date()
+    for i in range(3):  # a second one in the same month is announced as well
+        monkeypatch.setattr(server, "utc_today", lambda i=i: later.replace(day=i + 1))
+        vault.day()
+    assert len(vault.store.notices()) == 2
+
+
+def test_only_failures_in_a_row_end_the_run(vault: Vault) -> None:
+    vault.write("a.md", note("bad1", "good1", "bad2", "good2", "bad3"))
+    for name in ("bad1", "bad2", "bad3"):
+        vault.model.replies[name] = AiError("ReadTimeout")
+    assert len(vault.day()) == 6 and not vault.run.stopped
+    names = [f"word{i}" for i in range(9)]
+    vault.write("a.md", note(*names))
+    vault.model.replies |= {n: "not JSON" for n in names if n != "word4"}
+    assert set(names) <= set(vault.day()) and not vault.run.stopped
 
 
 def test_five_unusable_cards_in_a_row_end_the_run(vault: Vault) -> None:
@@ -257,7 +321,7 @@ def test_a_card_waits_for_the_check_of_its_note(vault: Vault) -> None:
     assert vault.day(wait_for_check=True) == []
     vault.store.save_note_check(NoteCheckRow("a.md", a.content_hash, "0" * 40))
     assert vault.day(wait_for_check=True) == ["alpha", "beta"]
-    gave_up = {"b.md": [b.content_hash, server.TRIES]}
+    gave_up = {"b.md": [b.content_hash, TRIES]}
     vault.store.set_sync_value(server.CHECK_FAILED, json.dumps(gave_up))
     assert vault.day(wait_for_check=True) == ["gamma"]
 
@@ -366,6 +430,64 @@ def test_generation_comes_after_the_reminder_and_the_check(serving, monkeypatch)
     s.day()
     assert s.rows("generate") == before and s.rows("check") == 4
     assert len(s.store.questions(s.store.note_by_path("a.md").id)) == before  # still in use
+
+
+def test_the_job_follows_the_settings_and_the_check(serving, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("GENERATION_MODE", "server_api")
+    monkeypatch.setenv("GENERATION_TIMING", "daily")
+    s: Server = serving(on=True, model=Writer())
+    s.store.set_setting("questions_per_day", "1")
+    real = s.model.complete
+
+    def no_check(request: Request) -> Completion:
+        if request.purpose == "check":
+            raise AiError("ReadTimeout")
+        return real(request)
+
+    s.model.complete = no_check
+    s.day()
+    assert s.model.asked == []  # not checked yet
+    s.model.complete = real
+    s.day()
+    assert len(s.model.asked) == 1  # one card a day
+    s.stopping.set()
+    s.day()
+    assert len(s.model.asked) == 1
+
+
+def test_generation_holds_up_neither_the_ticks_nor_the_issue_message(serving, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("GENERATION_MODE", "server_api")
+    s: Server = serving(on=True, model=Writer())
+    commit_all(s.vault.up)
+    in_call, go_on = threading.Event(), threading.Event()
+    s.model.during = lambda: (in_call.set(), go_on.wait(20))
+
+    async def go() -> int:
+        await asyncio.wait_for(s.job.tick(), 15)
+        assert await asyncio.to_thread(in_call.wait, 15)
+        row = NoteIssueRow(None, "a.md", 1, "quote", "typo", "better", "open")
+        s.store.save_note_issue(row)
+        before = len(s.session.calls)
+        await asyncio.wait_for(s.job.tick(), 15)
+        assert s.job.working()
+        go_on.set()
+        await s.job._background
+        return len(s.session.calls) - before
+
+    try:
+        assert asyncio.run(go()) == 1
+    finally:
+        go_on.set()
+
+
+def test_generation_waits_for_a_slow_sync(serving, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setattr("recholl.bot.reminder.SYNC_WAIT", 0.01)
+    s: Server = serving(on=False, model=Writer())
+    order = []
+    s.job.sync = lambda: (time.sleep(0.3), order.append("sync"))
+    s.job.generate = lambda: order.append("generate")
+    s.day()
+    assert order == ["sync", "generate"]
 
 
 def test_a_failed_check_does_not_stop_generation(serving, monkeypatch) -> None:  # noqa: F811
