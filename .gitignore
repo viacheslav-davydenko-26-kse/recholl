@@ -1,5 +1,7 @@
 # Private: raw plan and owner notes (never commit)
 .local/
+# The owner's desk (decisions, actions, overview)
+/desk.md
 
 # Secrets
 .env

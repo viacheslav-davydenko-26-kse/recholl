@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Read-only code reviewer for Recholl milestone branches. Give it the milestone id (e.g. M4a). It reviews the diff against main and the milestone's Accept items in a fresh context and reports ranked findings with file:line evidence. Use after /verify and before opening or updating a PR.
+description: Read-only code reviewer for Recholl milestone branches. Give it the milestone id (e.g. M4a). It reviews the diff against main and the milestone's Accept items in a fresh context and reports ranked findings with file:line evidence. Use on a draft PR, before it is marked ready.
 tools: Read, Grep, Glob, Bash
 ---
 

@@ -1,6 +1,6 @@
 # M<n>: <title>
 
-> Written for the owner. Plain words first; evidence at the end.
+> The detailed record behind the owner's `desk.md`. Plain words first; evidence at the end.
 
 ## 1. What you can do now
 ```
@@ -29,3 +29,7 @@ Not-met items are written as "done except …", never ticked.
 
 ## 6. Not done / known risks
 - …
+
+## 7. Plan
+The approved PR list and the owner's answers, saved before the first PR. A later session continues from here.
+- [ ] PR 1: …

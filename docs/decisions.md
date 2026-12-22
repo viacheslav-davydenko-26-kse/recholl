@@ -417,3 +417,13 @@ Build details (Claude, cheap to change):
 9. **Grades go through a file that the command deletes once sent.** In the first trial run Claude Code's permissions refused a long shell command, and the agent left a file behind that would have blocked the next run.
 10. **The client uses a proxy only for https to another computer:** over plain http the proxy would see the token.
 11. **A 422 reply no longer repeats the refused value** (all routes): `NaN` in it caused a 500.
+
+## 2026-12-23: Workflow after M8 (owner approved)
+Based on a check of PRs #1 to #41 and their sessions:
+1. **`/milestone` replaces the pasted milestone prompt.** The template was never in this repo, so later sessions wrote prompts without it.
+2. **The PR limit counts code only** (`docs/design.md` §7 changed): about 400 lines, stop at 600. Nearly every code PR was over the old limit, and almost half of the lines were tests.
+3. **The last PR of a milestone marks it as done.** Seven PRs did nothing else.
+4. **A draft PR opens before the review,** so CI, the report and the owner's test run at the same time.
+5. **Within a milestone, a fresh session after a merge** only when the context is above 200k tokens.
+6. **The owner decides in `desk.md`** (git-ignored, Ukrainian). Decisions still end up here.
+7. **CI skips its heavy steps when only docs and Claude Code files change** (Claude, cheap to change). The list is in `scripts/ci_docs_only.sh`.
