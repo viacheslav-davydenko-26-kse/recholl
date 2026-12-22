@@ -15,6 +15,7 @@ from recholl.format import layout
 from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.store.protocol import NoteCheckRow, NoteIssueRow, Store
 
+UNDONE = "issues_undone"  # sync_state: [id]: "not an error" was taken back, maybe only here
 _FIRST = {"dismissed": 0, "open": 1, "fixed": 2}  # whose issue a finding is, if several fit
 
 
@@ -64,6 +65,7 @@ def record_findings(
     rows = [r for r in store.note_issues() if r.note_path == note_path]
     lines = _lines(text)
     pairs = _pair(rows, issues, lines)
+    undone = _undone(store)
     checked = next((c.content_hash for c in store.note_checks() if c.note_path == note_path), None)
 
     def settled(row: NoteIssueRow) -> bool:
@@ -85,7 +87,9 @@ def record_findings(
             kind=issue.kind,
             suggestion=issue.suggestion,
         )
-        if "dismissed" in (issue.status, row.status):
+        if row.id in undone and issue.status == "dismissed":  # an older decision in the report
+            store.save_note_issue(replace(now, status=row.status))
+        elif "dismissed" in (issue.status, row.status):
             store.save_note_issue(replace(now, status="dismissed"))
         elif row.status == "open":
             store.save_note_issue(now)
@@ -162,8 +166,28 @@ def set_status(store: Store, issue_id: int, status: str) -> bool:
             return True
         if status == "fixed" and row.status == "open" and row.reopened:
             row = replace(row, last_seen_commit=None)
+        undone = _undone(store) - {row.id}
+        if status == "open" and row.status == "dismissed":
+            undone.add(row.id)
+        store.set_sync_value(UNDONE, json.dumps(sorted(undone)))
         store.save_note_issue(replace(row, status=status))
         return True
+
+
+def _undone(store: Store) -> set[int]:
+    return set(json.loads(store.sync_value(UNDONE) or "[]"))
+
+
+def decisions(store: Store) -> list[NoteIssueRow]:
+    """For the agent's report: what is "not an error", and what was and no longer is ("open")."""
+    active = {n.path for n in store.notes() if n.status == "active"}
+    undone = _undone(store)
+    return [
+        r
+        for r in store.note_issues()
+        if r.note_path in active
+        and (r.status == "dismissed" or (r.status == "open" and r.id in undone))
+    ]
 
 
 def open_issues(store: Store) -> list[NoteIssueRow]:
@@ -194,9 +218,22 @@ def forget_notes(store: Store, ignored: Callable[[str], bool]) -> None:
 
 def _dismiss_known(store: Store, note: CheckedNote, text: str) -> None:
     quotes = {i.quote for i in note.issues if i.status == "dismissed" and i.quote in text}
+    undone = _undone(store)
     for row in store.note_issues():
+        if row.id in undone:
+            continue
         if row.note_path == note.note_path and row.quote in quotes and row.status == "open":
             store.save_note_issue(replace(row, status="dismissed"))
+
+
+def _forget_undone(store: Store, note: CheckedNote, issues: list[NoteIssue]) -> None:
+    """The report shows an undone issue as open again: from now on its word counts."""
+    quotes = {i.quote for i in issues if i.status == "open"}
+    agreed = {
+        r.id for r in store.note_issues() if r.note_path == note.note_path and r.quote in quotes
+    }
+    if (undone := _undone(store)) & agreed:
+        store.set_sync_value(UNDONE, json.dumps(sorted(undone - agreed)))
 
 
 def import_report(store: Store, root: Path, texts: Callable[[str], str | None], commit: str):
@@ -225,6 +262,7 @@ def import_report(store: Store, root: Path, texts: Callable[[str], str | None], 
         bad = dict(issue_problems(note, text))
         problems += [f"{rel}: notes[{n}].issues[{i}]: {m}" for i, m in bad.items()]
         good = [issue for i, issue in enumerate(note.issues) if i not in bad]
+        _forget_undone(store, note, good)
         record_findings(store, note.note_path, text, good, commit)
         count += len(good)
     return count, problems

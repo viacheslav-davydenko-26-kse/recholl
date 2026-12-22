@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from recholl import __version__
 from recholl.ai.adapter import Adapter
+from recholl.api.agent import router as agent_router
 from recholl.api.routes import router
 from recholl.api.web_auth import presented, session_router, valid
 from recholl.store.protocol import Store
@@ -74,6 +75,7 @@ def create_app(
     app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
     app.include_router(session_router)
     app.include_router(router)
+    app.include_router(agent_router)
     return app
 
 

@@ -46,6 +46,7 @@ def protected() -> list[tuple[str, str]]:
         (method, route.path)
         for route in api_routes(create_app().routes)
         if route.path.startswith("/api/") and route.path != "/api/session"
+        if not route.path.startswith("/api/agent/")  # its own token: tests/test_agent.py
         for method in sorted(route.methods)
     ]
     return found + [("GET", "/today"), ("GET", "/history")]
