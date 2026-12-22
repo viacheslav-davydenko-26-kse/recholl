@@ -361,3 +361,26 @@ All cheap to undo.
 6. **`DATA_DIR/reports/` is also rewritten after each sync** if it exists, so an ignored note leaves no quote there.
 7. **One bad note doesn't stop the check.** It goes on to the next note and stops only after two in a row without an answer (then it is the key or the connection). A note that failed is tried last, and after 3 days it waits until it changes; the owner gets a notice.
 8. **"Fixed" doesn't change a dismissed issue.** Only undo does, so an older message can't reverse the decision.
+
+## 2026-12-22: M8 plan (owner approved, all recommended options)
+1. **Database (M8a-2):** a column `question.origin` (`repo` / `server`), version 4. Sync retires every question that isn't in `.recholl/questions/`; without the column it would retire the server's questions at each pull and they would be paid for again. Guessing from `generated_by` was refused: the agent writes that text.
+2. **Pass mark for the sample of server questions: 27 of 30,** as in M2b.
+3. **Agent token (M8b-2):** one token, its hash in `sync_state`, valid until revoked or replaced.
+4. **Deferred grading (M8b-2):** an API, `GET /api/agent/pending` and `POST /api/agent/grades`. No bot-file fallback for now.
+5. **When questions run out (M8b):** the agent channel lists the used-up cards and the skill adds questions for them.
+6. **Four PRs:** M8a-1 generator and measurement; M8a-2 storage, sync, job, switch, grading reserve; M8b-1 supply reminder; M8b-2 agent channel.
+
+## 2026-12-22: Server questions accepted at 26 of 30 (owner)
+- **The sample missed its pass mark of 27** (24, then 26 with a stricter prompt and the owner's ruling on five arguable questions). The owner accepted 26 for M8a-1. The mark stays 27 for later samples.
+- Why: the difference is within chance for 30 questions, and server generation is off by default.
+- Tried and not used: a second checking call (caught 4 of 11 bad questions). Not tried: `claude-sonnet-5-6`, about $4.40 to $10.50 a month against the $2 target.
+- To undo: change the prompt in `generate/generator.py` and take a new sample.
+
+## 2026-12-22: M8a-1 build details (Claude, cheap to change)
+1. **One call per card,** so one bad card can't spoil or block others. 2 choice + 1 open under 120 words, otherwise 3 + 1, as in the skill.
+2. **The model writes only content.** Code adds IDs, hashes, language, commit and the `note › heading` citation. The right option is written once, so it can't differ from its copy among the options.
+3. **An open question has equal points per idea.** With points in nested objects, 2 of 26 replies (runs 2 and 3) were not valid JSON; after the change, none of 44.
+4. **Thinking is on.** Without it the questions more often repeated the card's own examples and definitions. It costs about twice as much.
+5. **Good questions are kept when others in the reply are bad.** Only a reply with no usable question is asked for once more. A refusal is not repeated.
+6. **A card that teaches nothing gets no questions,** and that isn't a failure. In the first vault sample a card with only a shell command got three questions made up from general knowledge.
+7. **Sentences like "the third option is…" are removed from explanations by code.** Options are shuffled when shown, so they point at the wrong one. The prompt forbids them and code catches the common forms, not all. Before that, 2 of 112 questions had one.
