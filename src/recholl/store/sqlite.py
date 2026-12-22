@@ -22,6 +22,7 @@ from recholl.store.protocol import (
     AnswerRow,
     CardRow,
     DailySessionRow,
+    NoteCheckRow,
     NoteIssueRow,
     NoteRow,
     QuestionRow,
@@ -270,27 +271,47 @@ class SqliteStore:
         )
 
     def note_issues(self) -> list[NoteIssueRow]:
-        return [
-            NoteIssueRow(*r) for r in self._rows(f"SELECT {_ISSUE} FROM note_issue ORDER BY id")
-        ]
+        rows = self._rows(f"SELECT {_ISSUE} FROM note_issue ORDER BY id")
+        return [NoteIssueRow(*r[:-1], reopened=bool(r[-1])) for r in rows]
 
     def save_note_issue(self, issue: NoteIssueRow) -> NoteIssueRow:
         values = (issue.note_path, issue.line, issue.quote, issue.kind, issue.suggestion)
-        values += (issue.status, issue.found_at_commit)
+        values += (issue.status, issue.found_at_commit, issue.line_text)
+        values += (issue.last_seen_commit, issue.notified_at, issue.reopened)
         with self._lock:
             if issue.id is None:
                 cur = self._run(
                     f"INSERT INTO note_issue ({_ISSUE.removeprefix('id, ')})"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     values,
                 )
                 return NoteIssueRow(cur.lastrowid, *values)
             self._run(
                 "UPDATE note_issue SET note_path = ?, line = ?, quote = ?, kind = ?,"
-                " suggestion = ?, status = ?, found_at_commit = ? WHERE id = ?",
+                " suggestion = ?, status = ?, found_at_commit = ?, line_text = ?,"
+                " last_seen_commit = ?, notified_at = ?, reopened = ? WHERE id = ?",
                 (*values, issue.id),
             )
             return issue
+
+    def delete_note_issues(self, note_path: str) -> None:
+        self._run("DELETE FROM note_issue WHERE note_path = ?", (note_path,))
+
+    def note_checks(self) -> list[NoteCheckRow]:
+        rows = self._rows(
+            "SELECT note_path, content_hash, checked_commit FROM note_check ORDER BY note_path"
+        )
+        return [NoteCheckRow(*r) for r in rows]
+
+    def save_note_check(self, check: NoteCheckRow) -> None:
+        self._run(
+            "INSERT OR REPLACE INTO note_check (note_path, content_hash, checked_commit)"
+            " VALUES (?, ?, ?)",
+            (check.note_path, check.content_hash, check.checked_commit),
+        )
+
+    def delete_note_check(self, note_path: str) -> None:
+        self._run("DELETE FROM note_check WHERE note_path = ?", (note_path,))
 
     def setting(self, key: str) -> str | None:
         rows = self._rows("SELECT value FROM settings WHERE key = ?", (key,))
@@ -479,7 +500,10 @@ _QUESTION = (
     "id, note_id, card_ids, type, prompt, options, correct, explanation, rubric, language,"
     " generated_by, source_commit, card_hashes, status"
 )
-_ISSUE = "id, note_path, line, quote, kind, suggestion, status, found_at_commit"
+_ISSUE = (
+    "id, note_path, line, quote, kind, suggestion, status, found_at_commit, line_text,"
+    " last_seen_commit, notified_at, reopened"
+)
 _ANSWER = "quiz_id, question_id, given, score, answered_at, feedback, graded_by"
 _REVIEW = "card_id, due, stability, difficulty, reps, lapses, last_review"
 

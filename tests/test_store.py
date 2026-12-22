@@ -12,7 +12,7 @@ from recholl.store.sqlite import DB_FILE, SqliteStore, migrations
 
 TABLES = {
     "note", "card", "review_state", "question", "quiz", "daily_session", "answer",
-    "settings", "note_issue", "ai_usage", "notice", "web_token", "sync_state",
+    "settings", "note_issue", "ai_usage", "notice", "web_token", "sync_state", "note_check",
 }  # fmt: skip
 
 
@@ -23,11 +23,11 @@ def row(day: str, cost: str) -> UsageRow:
 def test_schema_has_every_design_table_and_migrating_twice_is_a_no_op(tmp_path: Path) -> None:
     path = tmp_path / DB_FILE
     store = SqliteStore(path)
-    assert store.version == len(migrations()) == 2
+    assert store.version == len(migrations()) == 3
     store.close()
     store = SqliteStore(path)  # reopening runs migrate() again
     names = {r[0] for r in store._rows("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert names == TABLES and store.version == 2
+    assert names == TABLES and store.version == 3
 
 
 def test_spending_and_the_monthly_notice_survive_a_restart(tmp_path: Path) -> None:
@@ -163,7 +163,7 @@ def test_two_processes_opening_a_new_database_together(tmp_path: Path) -> None:
             w.start()
         for w in workers:
             w.join()
-        assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == 2
+        assert errors == [] and SqliteStore(tmp_path / DB_FILE).version == len(migrations())
 
 
 def test_grade_eval_script_imports() -> None:

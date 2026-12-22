@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge the M7a PR (#33), then the M7b PR. Then M7c: the import and the switch.
+Owner: merge the M7c PR. Then M7d: the bot list and buttons, and the check inside `serve`.
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-22: M7c in review: `CHECK_NOTE_ERRORS`, the report import, how an issue is recognised on the next check, database version 3. M7a (#33) and M7b (#34) are merged.
 2026-12-22: M7b in review: the skill checks notes for errors, `recholl issues`, report rules in `validate`. The skill finds 7 or 8 of the 8 known errors with 1 or 2 false positives (3 runs of the final text).
 2026-12-22: M7 started; plan approved (four PRs). M7a in review: report format, `recholl check` and the eval script. The server checker finds 7 or 8 of the 8 known errors with 1 or 2 false positives (5 scored runs of the final setup).
 2026-12-19: M6 done (#31 merged). The owner opened the page on the phone through Tailscale Serve (tailnet only) and accepted it.

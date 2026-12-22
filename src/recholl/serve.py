@@ -19,6 +19,7 @@ from recholl.api.app import create_app
 from recholl.bot.app import build_dispatcher
 from recholl.bot.config import DEFAULT_WEB_BASE_URL, BotConfig, BotConfigError, web_base_url
 from recholl.bot.reminder import Reminder, build_scheduler
+from recholl.check.config import check_note_errors
 from recholl.store.protocol import Store
 from recholl.store.sqlite import SqliteStore
 from recholl.sync import git
@@ -30,12 +31,13 @@ log = logging.getLogger("recholl.serve")
 def sync_job(store: Store) -> Callable[[], None] | None:
     """Pull and import the notes, or None when no notes repo is set."""
     cfg = SyncConfig.from_env()
+    check_errors = check_note_errors()
     if not cfg.repo_url:
         return None
 
     def run() -> None:
         fetch(cfg)
-        report = sync(store, cfg.notes_dir)
+        report = sync(store, cfg.notes_dir, check_errors)
         for problem in report.problems:
             log.warning("sync: %s", problem)
         log.info("sync: %s", report.summary())
@@ -130,7 +132,8 @@ def main(host: str, port: int) -> int:
         config = BotConfig.from_env()
         base_url = web_base_url()
         ai = AiConfig.from_env()
-    except (BotConfigError, AiError) as exc:
+        check_note_errors()  # a bad value stops the start, not the first sync
+    except (BotConfigError, AiError, ValueError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
     store = SqliteStore.open_default()
