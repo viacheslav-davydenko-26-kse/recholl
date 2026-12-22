@@ -64,6 +64,11 @@ def record_findings(
     rows = [r for r in store.note_issues() if r.note_path == note_path]
     lines = _lines(text)
     pairs = _pair(rows, issues, lines)
+    checked = next((c.content_hash for c in store.note_checks() if c.note_path == note_path), None)
+
+    def settled(row: NoteIssueRow) -> bool:
+        return row.reopened and row.last_seen_commit is None  # see `set_status`
+
     for n, issue in enumerate(issues):
         line_text = lines[issue.line - 1]
         if (row := pairs.get(n)) is None:
@@ -84,7 +89,7 @@ def record_findings(
             store.save_note_issue(replace(now, status="dismissed"))
         elif row.status == "open":
             store.save_note_issue(now)
-        elif row.last_seen_commit != commit:
+        elif row.last_seen_commit != commit and not (settled(row) and text_hash(text) == checked):
             store.save_note_issue(_reopen(now))
     for row in rows:
         if row.status == "fixed" and row not in pairs.values():
@@ -142,6 +147,29 @@ def follow_note(store: Store, note_path: str, text: str, commit: str, reopen: bo
         if row.id in places:
             now = replace(row, line=places[row.id], last_seen_commit=commit)
             store.save_note_issue(_reopen(now))
+
+
+def set_status(store: Store, issue_id: int, status: str) -> bool:
+    """The owner's decision in the bot. False if the issue is gone (its note is ignored now).
+    An issue that came back once and is marked fixed again isn't asked about a third time: only
+    a check of a changed note can open it. A dismissed one stays so until it is undone ("open"),
+    whatever an older message still offers."""
+    with store.transaction():
+        row = next((r for r in store.note_issues() if r.id == issue_id), None)
+        if row is None:
+            return False
+        if status == "fixed" and row.status == "dismissed":
+            return True
+        if status == "fixed" and row.status == "open" and row.reopened:
+            row = replace(row, last_seen_commit=None)
+        store.save_note_issue(replace(row, status=status))
+        return True
+
+
+def open_issues(store: Store) -> list[NoteIssueRow]:
+    """In notes that exist now, oldest first."""
+    active = {n.path for n in store.notes() if n.status == "active"}
+    return [r for r in store.note_issues() if r.status == "open" and r.note_path in active]
 
 
 def rename_issues(store: Store, moves: dict[str, str]) -> None:

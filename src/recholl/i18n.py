@@ -26,8 +26,31 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_cards": "Cards",
         "button_questions": "Questions",
         "help": "/start: set up the daily cards\n/settings: see or change settings\n"
-        "/stats: your progress\n/web: a link to the Today page in the browser\n"
+        "/stats: your progress\n/issues: possible errors in your notes\n"
+        "/web: a link to the Today page in the browser\n"
         "/web revoke: turn off all such links",
+        "issues_new": "Possible errors in your notes: {count} new",
+        "issues_rest": "Here are the first {shown}. See all: /issues",
+        "issues_open": "Possible errors in your notes: {count}. Their cards wait until you fix the "
+        "note or choose a button.",
+        "issues_none": "No open errors in your notes.",
+        "issues_off": "No open errors. Checking is off; to turn it on, set CHECK_NOTE_ERRORS=on "
+        "on the server.",
+        "issues_end": "No more after these. The whole list: /issues",
+        "issues_more": "Show more",
+        "issue_line": "{note}, line {line}",
+        "issue_again": "⚠️ Fixed or changed since, but still there",
+        "issue_fact": "fact",
+        "issue_code": "code",
+        "issue_typo": "typo",
+        "issue_broken_char": "broken character",
+        "issue_not_error": "Not an error",
+        "issue_fixed": "Fixed",
+        "issue_undo": "undo",
+        "issue_dismissed": "OK, I won't report it again",
+        "issue_closed": "OK, its card is back",
+        "issue_undone": "Open again",
+        "issue_gone": "This issue is no longer in the list",
         "web_link": "Your link to the Today page:\n{link}\n\n"
         "It works until {until}. Anyone with this link can open your day, so keep it to "
         "yourself. /web revoke turns off all links.",
@@ -177,8 +200,31 @@ MESSAGES: dict[str, dict[str, str]] = {
         "button_questions": "Питання",
         "help": "/start: налаштувати щоденні картки\n"
         "/settings: переглянути або змінити налаштування\n"
-        "/stats: твій прогрес\n/web: посилання на сторінку «Сьогодні» в браузері\n"
+        "/stats: твій прогрес\n/issues: можливі помилки в нотатках\n"
+        "/web: посилання на сторінку «Сьогодні» в браузері\n"
         "/web revoke: вимкнути всі такі посилання",
+        "issues_new": "Нові можливі помилки в нотатках: {count}",
+        "issues_rest": "Ось перші {shown}. Побачити всі: /issues",
+        "issues_open": "Можливі помилки в нотатках: {count}. Їхні картки чекають, доки ти не "
+        "виправиш нотатку або не натиснеш кнопку.",
+        "issues_none": "Відкритих помилок у нотатках немає.",
+        "issues_off": "Відкритих помилок немає. Перевірку вимкнено; щоб увімкнути, задай "
+        "CHECK_NOTE_ERRORS=on на сервері.",
+        "issues_end": "Після цих більше немає. Увесь список: /issues",
+        "issues_more": "Показати ще",
+        "issue_line": "{note}, рядок {line}",
+        "issue_again": "⚠️ Уже виправляли чи змінювали, але помилка досі там",
+        "issue_fact": "факт",
+        "issue_code": "код",
+        "issue_typo": "одрук",
+        "issue_broken_char": "пошкоджений символ",
+        "issue_not_error": "Не помилка",
+        "issue_fixed": "Виправлено",
+        "issue_undo": "скасувати",
+        "issue_dismissed": "Добре, більше про це не повідомлятиму",
+        "issue_closed": "Добре, картка знову доступна",
+        "issue_undone": "Знову відкрито",
+        "issue_gone": "Цього запису вже немає у списку",
         "web_link": "Твоє посилання на сторінку «Сьогодні»:\n{link}\n\n"
         "Воно діє до {until}. Будь-хто з цим посиланням може відкрити твій день, тож не "
         "передавай його нікому. /web revoke вимикає всі посилання.",

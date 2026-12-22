@@ -109,6 +109,7 @@ def cmd_today(day: "date | None", seed: int, as_json: bool) -> int:
 
 def cmd_sync(no_pull: bool) -> int:
     from recholl.check.config import check_note_errors
+    from recholl.check.server import write_server_report
     from recholl.store.sqlite import SqliteStore
     from recholl.sync import git
     from recholl.sync.run import SyncConfig, fetch, sync
@@ -128,6 +129,7 @@ def cmd_sync(no_pull: bool) -> int:
         return 2
     try:
         report = sync(store, cfg.notes_dir, check_errors)
+        write_server_report(store, only_update=True)
     except (git.GitError, ValueError, OSError, sqlite3.Error) as exc:
         print(f"recholl: sync failed, nothing was changed: {exc}", file=sys.stderr)
         return 1

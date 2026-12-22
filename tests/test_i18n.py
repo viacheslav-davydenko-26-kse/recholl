@@ -5,7 +5,7 @@ import re
 import string
 from pathlib import Path
 
-from recholl.bot import quiz, settings
+from recholl.bot import issues, quiz, settings
 from recholl.i18n import MESSAGES
 
 SRC = Path(__file__).parent.parent / "src" / "recholl"
@@ -20,7 +20,7 @@ def placeholders(text: str) -> set[str]:
 def used_keys() -> set[str]:
     """Every key the code passes to `t()`: literals, and the per-field tables."""
     keys = {*settings.ASK.values(), *settings.BAD.values(), *settings.BUTTON.values()}
-    keys |= set(quiz.TOAST.values())
+    keys |= {*quiz.TOAST.values(), *issues.KIND.values()}
     for path in SRC.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "t":
@@ -28,6 +28,7 @@ def used_keys() -> set[str]:
                 for part in (key.body, key.orelse) if isinstance(key, ast.IfExp) else [key]:
                     if isinstance(part, ast.Constant) and isinstance(part.value, str):
                         keys.add(part.value)
+    keys |= {"issue_dismissed", "issue_closed", "issue_undone"}  # picked in bot/issues.py
     keys |= {"read_done", "read_already", "read_unknown"}  # picked in bot/day.py
     return keys | {k for k in MESSAGES["en"] if k.startswith(PAGE)}  # see the test below
 

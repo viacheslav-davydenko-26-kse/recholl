@@ -350,3 +350,14 @@ Each entry gives the decision, the options considered, why, and who decided. New
 6. **Lines are compared with their indentation,** since in code that can be the error.
 7. **Quotes and cards are compared a second time without brackets, link targets and embeds, and with the card's heading.** Before, a quote with a link or in a heading blocked the whole note.
 8. **From a report entry for an older version of a note only the dismissals count;** `recholl validate` already lists the note as due.
+
+## 2026-12-22: M7d build details (Claude)
+All cheap to undo.
+1. **One message for all new issues,** with the first five and `/issues` for the rest. It is sent on the first minute after the check has ended, not once for each note.
+2. **Both buttons have an undo.** "Not an error" is permanent, so a wrong tap would otherwise need a database edit.
+3. **"Fixed" a second time is final** until a check of a changed note finds the issue again. Otherwise an error fixed on another line would come back with every commit. The plan promised one "still there" message.
+4. **`/issues` works with the switch off,** because issues found earlier still block their cards.
+5. **The check starts only after a reminder was sent,** once a day. A restart later that day doesn't start it again.
+6. **`DATA_DIR/reports/` is also rewritten after each sync** if it exists, so an ignored note leaves no quote there.
+7. **One bad note doesn't stop the check.** It goes on to the next note and stops only after two in a row without an answer (then it is the key or the connection). A note that failed is tried last, and after 3 days it waits until it changes; the owner gets a notice.
+8. **"Fixed" doesn't change a dismissed issue.** Only undo does, so an older message can't reverse the decision.

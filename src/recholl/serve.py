@@ -4,6 +4,7 @@ import asyncio
 import logging
 import signal
 import sys
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -20,6 +21,7 @@ from recholl.bot.app import build_dispatcher
 from recholl.bot.config import DEFAULT_WEB_BASE_URL, BotConfig, BotConfigError, web_base_url
 from recholl.bot.reminder import Reminder, build_scheduler
 from recholl.check.config import check_note_errors
+from recholl.check.server import check_changed_notes, write_server_report
 from recholl.store.protocol import Store
 from recholl.store.sqlite import SqliteStore
 from recholl.sync import git
@@ -41,8 +43,22 @@ def sync_job(store: Store) -> Callable[[], None] | None:
         for problem in report.problems:
             log.warning("sync: %s", problem)
         log.info("sync: %s", report.summary())
+        write_server_report(store, only_update=True)
 
     return run
+
+
+def check_job(
+    store: Store, adapter: Adapter | None, stopping: threading.Event
+) -> Callable[[], object] | None:
+    """Look for errors in the synced notes, or None: switched off, no AI key or no notes repo."""
+    cfg = SyncConfig.from_env()
+    if not check_note_errors() or not cfg.repo_url:
+        return None
+    if adapter is None:
+        log.info("no AI key: notes are not checked here, only your agent's report is imported")
+        return None
+    return lambda: check_changed_notes(store, cfg.notes_dir, adapter, stopping.is_set)
 
 
 def build_server(
@@ -72,8 +88,12 @@ async def run(
     sync_notes: Callable[[], None] | None = None,
     adapter: Adapter | None = None,
     base_url: str = DEFAULT_WEB_BASE_URL,
+    stopping: threading.Event | None = None,
 ) -> int:
-    """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1)."""
+    """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1).
+    `stopping` is set on the way out: a note check in its thread then makes no more calls."""
+    stopping = stopping or threading.Event()
+    check_errors = check_note_errors()
 
     def stop(*_: object) -> None:
         server.should_exit = True
@@ -87,8 +107,11 @@ async def run(
     try:
         if bot is not None:
             clock = lambda: datetime.now(UTC)  # noqa: E731
-            dp = build_dispatcher(store, owner_chat_id, clock, adapter, base_url)
-            reminder = Reminder(store, bot, owner_chat_id, clock, sync_notes)
+            dp = build_dispatcher(store, owner_chat_id, clock, adapter, base_url, check_errors)
+            check = check_job(store, adapter, stopping)
+            reminder = Reminder(
+                store, bot, owner_chat_id, clock, sync_notes, check, tell_issues=check_errors
+            )
             scheduler = build_scheduler(reminder)
             scheduler.start()
             polling = asyncio.create_task(
@@ -102,9 +125,12 @@ async def run(
         return int(failed or not server.started)
     finally:
         server.should_exit = True
+        stopping.set()
         git.stop_all()  # a slow pull must not hold up the shutdown
         if scheduler is not None:
             scheduler.pause()
+            if reminder.checking():
+                log.info("waiting for the note check's current AI call, so its cost is recorded")
             try:  # let a send in progress finish and be recorded
                 await asyncio.wait_for(reminder.busy.acquire(), timeout=8)
             except TimeoutError:

@@ -21,7 +21,8 @@ def _units(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def _cut(line: str, limit: int) -> list[str]:
+def cut(line: str, limit: int) -> list[str]:
+    """`line` in pieces of at most `limit` Telegram units, cut at spaces if possible."""
     pieces = []
     while _units(line) > limit:
         end = limit
@@ -158,7 +159,7 @@ def card_messages(title: str, heading: tuple[str, ...], text: str) -> list[tuple
     chunks: list[list[tuple[str, str]]] = [[]]
     size = 0
     for kind, line in _blocks("\n".join(lines)):
-        for piece in _cut(line, LIMIT):
+        for piece in cut(line, LIMIT):
             if chunks[-1] and size + _units(piece) + 1 > LIMIT:
                 chunks.append([])
                 size = 0
@@ -187,7 +188,7 @@ def section(title: str, text: str, markdown: bool = True) -> list[tuple[str, str
             (html.replace("</b>\n\n", "</b>\n", 1) if i == 0 else html, plain)
             for i, (html, plain) in enumerate(card_messages(title, (), text))
         ]
-    pieces = _cut(text, LIMIT)
+    pieces = cut(text, LIMIT)
     html = [escape(p, False) for p in pieces]
     html[0] = f"<b>{escape(title, False)}</b>\n{html[0]}"
     return [(h, _plain(h)) for h in html]

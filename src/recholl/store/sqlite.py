@@ -294,6 +294,12 @@ class SqliteStore:
             )
             return issue
 
+    def mark_issues_notified(self, ids: list[int], at: str) -> None:
+        """Only this column: the owner may be deciding on the same issues right now."""
+        with self.transaction():
+            for issue_id in ids:
+                self._run("UPDATE note_issue SET notified_at = ? WHERE id = ?", (at, issue_id))
+
     def delete_note_issues(self, note_path: str) -> None:
         self._run("DELETE FROM note_issue WHERE note_path = ?", (note_path,))
 

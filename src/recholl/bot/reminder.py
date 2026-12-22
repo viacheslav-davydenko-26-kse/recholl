@@ -14,6 +14,7 @@ from apscheduler.triggers.cron import CronTrigger
 from recholl import daily
 from recholl.bot.cards import card_messages
 from recholl.bot.day import read_keyboard
+from recholl.bot.issues import announce
 from recholl.bot.quiz import start_keyboard
 from recholl.bot.send import send, send_html
 from recholl.i18n import t
@@ -33,12 +34,18 @@ class Reminder:
         owner_chat_id: int,
         clock: Callable[[], datetime],
         sync: Callable[[], None] | None = None,
+        check: Callable[[], object] | None = None,
+        tell_issues: bool = False,
     ) -> None:
-        """`sync` pulls and imports the notes; it blocks, so it runs in a thread."""
+        """`sync` pulls and imports the notes, `check` looks for errors in them after the reminder;
+        both block, so they run in a thread. `tell_issues`: send a message about new ones."""
         self.store, self.bot, self.chat = store, bot, owner_chat_id
         self.clock, self.sync = clock, sync
         self.busy = asyncio.Lock()  # held during a tick: shutdown waits for it
+        self.check, self.tell_issues = check, tell_issues
         self._synced: date | None = None
+        self._sync_task: asyncio.Future | None = None
+        self._check_task: asyncio.Task | None = None
 
     async def tick(self) -> None:
         async with self.busy:
@@ -46,6 +53,10 @@ class Reminder:
                 await self._send_notices()
             except Exception:  # a notice must not stop the reminder
                 log.exception("could not send a notice; trying again in a minute")
+            try:
+                await self._send_issues()
+            except Exception:
+                log.exception("could not send the note issues; trying again in a minute")
             day = daily.due_day(self.store, self.clock())
             if day is None:
                 return
@@ -53,19 +64,46 @@ class Reminder:
             await self._send_day(day)  # if it fails, nothing is recorded: next minute retries
             stamp = daily.mark_sent(self.store, day, self.clock())
             log.info("reminder for %s sent at %s", day, stamp)
+            if self.check is not None and not self.checking():
+                self._check_task = asyncio.create_task(self._run_check())
+
+    def checking(self) -> bool:
+        return self._check_task is not None and not self._check_task.done()
+
+    async def _run_check(self) -> None:
+        """Not part of the tick: it can take many minutes. The next tick after it tells."""
+        try:
+            if self._sync_task is not None:  # a slow sync may still be going on
+                await asyncio.wait([self._sync_task])
+            await asyncio.to_thread(self.check)
+        except Exception as exc:  # like a failed sync: the text only, it may be a git error
+            log.warning("the note check failed: %s", exc)
+
+    async def _send_issues(self) -> None:
+        if not self.tell_issues or self.checking():  # one message, not one for each note
+            return
+        lang = self._language()
+        await announce(self.bot, self.chat, self.store, lang, self._stamp())
+
+    def _language(self) -> str:
+        return "uk" if self.store.setting("language") == "uk" else "en"
+
+    def _stamp(self) -> str:
+        return self.clock().isoformat(timespec="seconds")
 
     async def _sync_once(self, day: date) -> None:
         if self.sync is None or self._synced == day:
             return
         self._synced = day
         task = asyncio.ensure_future(asyncio.to_thread(self.sync))
+        self._sync_task = task
         task.add_done_callback(_report_sync)
         done, _ = await asyncio.wait([task], timeout=SYNC_WAIT)  # doesn't cancel it
         if not done:
             log.warning("sync is slow, sending the stored notes")
 
     async def _send_day(self, day: date) -> None:
-        lang = "uk" if self.store.setting("language") == "uk" else "en"
+        lang = self._language()
         session = daily.get_or_create_session(self.store, day)
         if session is None or not session.cards:
             markup = start_keyboard(self.store, session.row.quiz_id if session else None, lang)
@@ -95,7 +133,7 @@ class Reminder:
     async def _send_notices(self) -> None:
         for notice in self.store.unsent_notices():
             await send(self.bot, self.chat, notice.text)
-            self.store.mark_notice_sent(notice, self.clock().isoformat(timespec="seconds"))
+            self.store.mark_notice_sent(notice, self._stamp())
 
 
 def _report_sync(task: asyncio.Future) -> None:

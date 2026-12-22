@@ -104,21 +104,25 @@ def render(report: NoteIssuesFile) -> str:
 
 
 def write_report(root: Path, report: NoteIssuesFile) -> Path:
-    """Write both files; returns the JSON's path."""
+    """Write both files in a notes repo; returns the JSON's path."""
     root = Path(root).resolve()
-    data = json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
-    files = {layout.NOTE_ISSUES: data, layout.NOTE_ISSUES_MD: render(report)}
-    for rel in files:
+    for rel in (layout.NOTE_ISSUES, layout.NOTE_ISSUES_MD):
         if (root / rel).resolve() != root / rel:
             raise ValueError(f"refusing to write through a symlink: {rel}")
+    write_files((root / layout.NOTE_ISSUES).parent, report)
+    return root / layout.NOTE_ISSUES
+
+
+def write_files(folder: Path, report: NoteIssuesFile) -> None:
+    data = json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
+    files = {layout.NOTE_ISSUES: data, layout.NOTE_ISSUES_MD: render(report)}
+    folder.mkdir(parents=True, exist_ok=True)
     for rel, text in files.items():
-        path = root / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path = folder / Path(rel).name
         new = path.with_name(f".{path.name}.tmp")
         new.unlink(missing_ok=True)  # left by a crash; never followed if it is a symlink
         new.write_text(text, encoding="utf-8")
         os.replace(new, path)  # a crash can't leave half a report
-    return root / layout.NOTE_ISSUES
 
 
 def committed_report(root: Path) -> NoteIssuesFile | None:
