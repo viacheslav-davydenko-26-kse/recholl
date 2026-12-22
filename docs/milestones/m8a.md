@@ -37,7 +37,7 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | 2. Monthly cost ≤ $2 | about **$0.32** in a heavy month, **$0.75** in the worst first month | table below, from measured tokens |
 | 3. Budget reached → one notice, no more calls | done except: M8a-2 | – |
 | 4. Unchanged cards → 0 calls | done except: M8a-2 | – |
-| Your sample: ≥ 27 of 30 correct | **waiting for you** | `.local/m8/sample.md` |
+| Your sample: ≥ 27 of 30 correct | **missed: 24 of 30** | `.local/m8/sample.md`, judged strictly by Claude at your request |
 
 ### All paid runs
 2026-12-22, model `claude-haiku-5-5`, `scripts/eval_generation.py`.
@@ -73,6 +73,11 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 
 **Your sample:** 30 questions picked at random, 10 from run 5 and 20 from V2 (19 notes; 20 choice, 10 open). It is in `.local/m8/sample.md`, not in git.
 
+**Result: 24 of 30, below the pass mark of 27.** You asked Claude to judge it, very strictly: anything graded that the card doesn't say counts against the question.
+- 2 `wrong`: the "silo" gap above, and a question whose key term ("manufacturer") isn't in the note's word list, while "supplier", which is, would fit too.
+- 4 `off-note`: they grade or need a fact the card doesn't state. In 3 of them the fact is small or follows easily; a softer reader could pass those, which would give 27.
+- This strict reading found problems that the first reading of V2 above had missed, so that list is too short.
+
 ### Monthly cost
 Measured in V1 and V2 (40 cards): 1,343 tokens in and 2,061 out per card, **$0.00116 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
 
@@ -90,7 +95,7 @@ Your git history shows less: about 200 new or changed cards in 8 weeks, so about
 ## 6. Not done / known risks
 - The server doesn't use the generator yet (M8a-2).
 - Passing the validator doesn't prove a question is right. Nothing on the server checks that a wrong option is really wrong.
-- The prompt was written by a Claude model and the questions were read by one. Your sample is the independent check.
+- The prompt was written by a Claude model and the questions were read by one. The sample was judged by Claude too, at your request, so there is no independent check yet.
 - The code check covers only questions with a complete program.
 - A question or explanation can still mention "the note" or what a good answer contains. No code checks for it.
 - Other models (OpenAI-compatible, local) were not tried.
