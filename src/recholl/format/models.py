@@ -3,6 +3,7 @@ are generated from these (`python -m recholl.format.schema --write`)."""
 
 import hashlib
 import unicodedata
+from collections.abc import Iterable
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -147,6 +148,10 @@ class NoteIssuesFile(_Model):
 
 def question_id(q: ChoiceQuestion | OpenQuestion) -> str:
     """Derived, never written: an unchanged question keeps its ID across regeneration."""
-    prompt = unicodedata.normalize("NFC", q.prompt.strip())
-    key = "\x1f".join([*sorted(q.card_ids), q.type, prompt])
+    return derive_id(q.card_ids, q.type, q.prompt)
+
+
+def derive_id(card_ids: Iterable[str], kind: str, prompt: str) -> str:
+    prompt = unicodedata.normalize("NFC", prompt.strip())
+    key = "\x1f".join([*sorted(card_ids), kind, prompt])
     return "q_" + hashlib.sha256(key.encode()).hexdigest()[:16]

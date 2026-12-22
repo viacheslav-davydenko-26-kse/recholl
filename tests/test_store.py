@@ -23,11 +23,11 @@ def row(day: str, cost: str) -> UsageRow:
 def test_schema_has_every_design_table_and_migrating_twice_is_a_no_op(tmp_path: Path) -> None:
     path = tmp_path / DB_FILE
     store = SqliteStore(path)
-    assert store.version == len(migrations()) == 3
+    assert store.version == len(migrations()) == 4
     store.close()
     store = SqliteStore(path)  # reopening runs migrate() again
     names = {r[0] for r in store._rows("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert names == TABLES and store.version == 3
+    assert names == TABLES and store.version == 4
 
 
 def test_spending_and_the_monthly_notice_survive_a_restart(tmp_path: Path) -> None:

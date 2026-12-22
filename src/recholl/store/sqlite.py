@@ -241,7 +241,7 @@ class SqliteStore:
         q = question
         values = (q.id, q.note_id, json.dumps(list(q.card_ids)), q.type, q.prompt, q.options)
         values += (q.correct, q.explanation, q.rubric, q.language, q.generated_by)
-        values += (q.source_commit, q.card_hashes, q.status)
+        values += (q.source_commit, q.card_hashes, q.status, q.origin)
         updates = ", ".join(f"{c} = excluded.{c}" for c in _QUESTION.split(", ")[1:])
         self._run(
             f"INSERT INTO question ({_QUESTION}) VALUES ({', '.join('?' * len(values))})"
@@ -504,7 +504,7 @@ _NOTE = "id, path, status, git_blob_hash, content_hash, last_commit, title, cour
 _CARD = "id, note_id, heading, text, content_hash, words, sections, position, status"
 _QUESTION = (
     "id, note_id, card_ids, type, prompt, options, correct, explanation, rubric, language,"
-    " generated_by, source_commit, card_hashes, status"
+    " generated_by, source_commit, card_hashes, status, origin"
 )
 _ISSUE = (
     "id, note_path, line, quote, kind, suggestion, status, found_at_commit, line_text,"

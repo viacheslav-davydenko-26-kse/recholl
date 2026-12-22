@@ -25,7 +25,7 @@ FAILED = "check_failed"  # sync_state: {path: [hash of the text, days it failed]
 TRIES = 3  # days; then the note waits until it changes, so it can't cost money every day
 
 
-class _Stoppable:
+class Stoppable:
     """Refuses the next call once `stop()` is true. A call already sent is waited for, so that
     what it cost is recorded."""
 
@@ -67,7 +67,7 @@ def check_changed_notes(
     ]
     known = {n.note_path: n for n in (*_checked(store, {}), *given_up)}
     old = NoteIssuesFile(checked_commit=commit, generated_by="recholl", notes=list(known.values()))
-    calls = _Stoppable(adapter, lambda: stopping() or outdated())
+    calls = Stoppable(adapter, lambda: stopping() or outdated())
     run = check_notes(calls, root, old, on_note=on_note, try_last=failed)
     _remember_failures(store, run, failed)
     write_server_report(store)

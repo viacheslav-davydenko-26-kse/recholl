@@ -13,6 +13,8 @@ from recholl.ai.usage import Notice, UsageRow, UsageStore, month_of
 
 log = logging.getLogger(__name__)
 
+BACKGROUND_SHARE = Decimal("0.9")  # of the budget; the rest is only for grading
+
 
 def utc_today() -> date:
     """The budget month is the UTC month, the same on every host (Docker is usually UTC)."""
@@ -21,7 +23,8 @@ def utc_today() -> date:
 
 class GuardedAdapter:
     """Before each call: worst-case cost = prompt estimate + `max_tokens` at the output price.
-    If spent + that estimate is over the budget, make no request, notify once, raise."""
+    If spent + that estimate is over the budget, make no request, notify once, raise.
+    Generation and the note check stop at 90 % of it, so grading always has something left."""
 
     def __init__(
         self,
@@ -46,12 +49,21 @@ class GuardedAdapter:
         estimate = worst_case(price, tokens, request.max_tokens)
         with self._lock:  # check and reserve together, so two threads can't both pass
             spent = self.store.spent(month) + self._reserved
-            if spent + estimate > self.budget:
-                text = (
-                    f"AI budget for {month} reached: spent ${spent:.4f} of ${self.budget:.2f}, "
-                    f"next call could cost up to ${estimate:.4f}. Paid calls are stopped."
-                )
-                if self.store.add_notice(Notice("budget_exceeded", month, text)):
+            grading = request.purpose == "grade"
+            if spent + estimate > self.budget * (1 if grading else BACKGROUND_SHARE):
+                text = f"spent ${spent:.4f} of ${self.budget:.2f}, "
+                text += f"next call could cost up to ${estimate:.4f}. "
+                if grading:
+                    kind = "budget_exceeded"
+                    text = f"AI budget for {month} reached: {text}Paid calls are stopped."
+                else:
+                    kind = "background_paused"
+                    text = (
+                        f"AI budget for {month} is nearly used up: {text}Writing questions and "
+                        f"checking notes are paused; the last {1 - BACKGROUND_SHARE:.0%} is kept "
+                        "for grading your answers."
+                    )
+                if self.store.add_notice(Notice(kind, month, text)):
                     log.warning(text)
                 refused = BudgetExceeded(text)
             else:

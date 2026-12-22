@@ -27,7 +27,7 @@ from recholl.bot.issues import PAGE
 from recholl.bot.reminder import Reminder
 from recholl.check import server
 from recholl.check.config import check_note_errors
-from recholl.serve import check_job, sync_job
+from recholl.serve import check_job, generate_job, sync_job
 from recholl.srs.day import build_day
 from recholl.store.protocol import NoteIssueRow
 from recholl.store.sqlite import SqliteStore, data_dir
@@ -179,6 +179,7 @@ class Server:
         self.job = Reminder(
             self.store, Bot(TOKEN, session=self.session), OWNER, self.clock,
             sync_job(self.store), check_job(self.store, guard, self.stopping), tell_issues=on,
+            generate=generate_job(self.store, guard, self.stopping),
         )  # fmt: skip
 
     def day(self) -> list[str]:
@@ -189,8 +190,8 @@ class Server:
 
         async def go() -> None:
             await self.job.tick()
-            if self.job._check_task:
-                await self.job._check_task
+            if self.job._background:
+                await self.job._background
             self.clock.now += timedelta(minutes=1)
             await self.job.tick()
 
@@ -198,9 +199,8 @@ class Server:
         self.clock.now += timedelta(days=1)
         return [c.text for c in self.session.calls[before:] if isinstance(c, SendMessage)]
 
-    def rows(self) -> int:
-        sql = "SELECT count(*) FROM ai_usage WHERE purpose = 'check'"
-        return self.store._rows(sql)[0][0]
+    def rows(self, purpose: str = "check") -> int:
+        return sum(row.purpose == purpose for row in self.store.usage_rows())
 
 
 @pytest.fixture
@@ -217,11 +217,16 @@ def serving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     return make
 
 
-def test_accept2_switch_off_means_no_check_no_import_no_message(serving) -> None:
+@pytest.mark.parametrize("mode", ["", "server_api"])
+def test_accept2_switch_off_means_no_check_no_import_no_message(serving, monkeypatch, mode) -> None:
+    """Also with generation on (M8a): only `generate` calls, and none in the default mode."""
+    monkeypatch.setenv("GENERATION_MODE", mode)
     s = serving(on=False)
     s.vault.report((BAD, "open"))
     texts = s.day()
-    assert (s.model.calls, s.rows(), s.store.note_issues()) == (0, 0, [])
+    assert (s.rows(), s.store.note_issues()) == (0, [])
+    assert (s.rows("generate") > 0) is (mode == "server_api")
+    assert s.model.calls == s.rows("generate")
     assert texts and not any("a.md, line" in text for text in texts)
     assert not (data_dir() / "reports").exists()
 

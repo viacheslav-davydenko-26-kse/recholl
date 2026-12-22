@@ -14,6 +14,7 @@ from aiogram import Bot
 from recholl.ai.adapter import Adapter, AiError
 from recholl.ai.config import AiConfig
 from recholl.ai.factory import build_adapter
+from recholl.ai.guard import GuardedAdapter
 from recholl.ai.pricing import price_for
 from recholl.ai.redact import install_logging_redaction
 from recholl.api.app import create_app
@@ -22,6 +23,8 @@ from recholl.bot.config import DEFAULT_WEB_BASE_URL, BotConfig, BotConfigError, 
 from recholl.bot.reminder import Reminder, build_scheduler
 from recholl.check.config import check_note_errors
 from recholl.check.server import check_changed_notes, write_server_report
+from recholl.generate.config import generation_mode, generation_timing
+from recholl.generate.server import generate_missing
 from recholl.store.protocol import Store
 from recholl.store.sqlite import SqliteStore
 from recholl.sync import git
@@ -61,6 +64,17 @@ def check_job(
     return lambda: check_changed_notes(store, cfg.notes_dir, adapter, stopping.is_set)
 
 
+def generate_job(
+    store: Store, adapter: GuardedAdapter | None, stopping: threading.Event
+) -> Callable[[], object] | None:
+    """Write the missing questions with the AI, or None: your own agent writes them."""
+    if generation_mode() != "server_api" or adapter is None:  # no key: `main` refuses to start
+        return None
+    waits = check_job(store, adapter, stopping) is not None
+    timing = generation_timing()
+    return lambda: generate_missing(store, adapter, timing, waits, stopping.is_set)
+
+
 def build_server(
     store: Store,
     host: str,
@@ -86,12 +100,12 @@ async def run(
     bot: Bot | None,
     owner_chat_id: int = 0,
     sync_notes: Callable[[], None] | None = None,
-    adapter: Adapter | None = None,
+    adapter: GuardedAdapter | None = None,
     base_url: str = DEFAULT_WEB_BASE_URL,
     stopping: threading.Event | None = None,
 ) -> int:
     """Run until SIGINT/SIGTERM (0), or until the API or the bot fails (1).
-    `stopping` is set on the way out: a note check in its thread then makes no more calls."""
+    `stopping` is set on the way out: the job in the background then makes no more calls."""
     stopping = stopping or threading.Event()
     check_errors = check_note_errors()
 
@@ -110,8 +124,9 @@ async def run(
             dp = build_dispatcher(store, owner_chat_id, clock, adapter, base_url, check_errors)
             check = check_job(store, adapter, stopping)
             reminder = Reminder(
-                store, bot, owner_chat_id, clock, sync_notes, check, tell_issues=check_errors
-            )
+                store, bot, owner_chat_id, clock, sync_notes, check, tell_issues=check_errors,
+                generate=generate_job(store, adapter, stopping),
+            )  # fmt: skip
             scheduler = build_scheduler(reminder)
             scheduler.start()
             polling = asyncio.create_task(
@@ -129,8 +144,8 @@ async def run(
         git.stop_all()  # a slow pull must not hold up the shutdown
         if scheduler is not None:
             scheduler.pause()
-            if reminder.checking():
-                log.info("waiting for the note check's current AI call, so its cost is recorded")
+            if reminder.working():
+                log.info("waiting for the current AI call, so its cost is recorded")
             try:  # let a send in progress finish and be recorded
                 await asyncio.wait_for(reminder.busy.acquire(), timeout=8)
             except TimeoutError:
@@ -159,6 +174,9 @@ def main(host: str, port: int) -> int:
         base_url = web_base_url()
         ai = AiConfig.from_env()
         check_note_errors()  # a bad value stops the start, not the first sync
+        generation_timing()
+        if generation_mode() == "server_api" and not ai.enabled:
+            raise ValueError("GENERATION_MODE=server_api needs AI_API_KEY (or a local AI_BASE_URL)")
     except (BotConfigError, AiError, ValueError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2

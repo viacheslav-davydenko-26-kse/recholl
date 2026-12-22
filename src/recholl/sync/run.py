@@ -5,7 +5,8 @@
 3. scan the checkout with the ignore rules: active, ignored, deleted
 4. cards of each active note, carrying ReviewState to new card IDs (renames, merges, splits)
 5. import `.recholl/questions/` of active notes with the `validate` rules; mark stale ones;
-   retire ones no longer in their file or whose note is gone
+   retire ones no longer in their file or whose note is gone. The server's own questions are in
+   no file: they follow their card's text instead
 
 All store writes happen in one transaction. Nothing here writes to the notes checkout
 except git's own clone/pull. Ignored notes are never read: their stored text is blanked.
@@ -25,7 +26,13 @@ from pydantic import ValidationError
 from recholl.check.issues import follow_note, forget_notes, import_report, rename_issues
 from recholl.format import layout
 from recholl.format.lang import note_language
-from recholl.format.models import ChoiceQuestion, OpenQuestion, QuestionsFile, question_id
+from recholl.format.models import (
+    ChoiceQuestion,
+    OpenQuestion,
+    QuestionsFile,
+    derive_id,
+    question_id,
+)
 from recholl.format.validate import STALE, question_problems
 from recholl.notes.cards import read_note, split_cards
 from recholl.notes.ignore import is_excluded, iter_notes
@@ -291,6 +298,7 @@ def _sync_questions(
         if note.status != "active":
             continue
         cards = {c.id: c for c in all_cards[note.id]}
+        own = {q.id: q for q in store.questions(note.id) if q.origin == "server"}
         lang = note_language(c.text for c in cards.values()) if cards else None
         rel = layout.data_path(layout.QUESTIONS, note.path)
         kept: set[str] = set()
@@ -306,10 +314,49 @@ def _sync_questions(
             status = "stale" if msgs else "active"
             rep.questions += 1
             rep.stale += status == "stale"
-            store.save_question(_question_row(qid, note.id, q, status))
+            if status == "active" or qid not in own:  # else the server wrote it again since
+                store.save_question(question_row(qid, note.id, q, status))
         for old in store.questions(note.id):
-            if old.id not in kept and old.status != "retired":
+            if old.origin == "repo" and old.id not in kept and old.status != "retired":
                 store.save_question(replace(old, status="retired"))
+        _follow_cards(store, note, all_cards[note.id])
+
+
+def _follow_cards(store: Store, note: NoteRow, cards: list[Card]) -> None:
+    """The server's questions for a note. One is in use while its card has the text it was
+    written for, also under a new ID (a renamed note or parent heading) or when an old text comes
+    back, so nothing is paid for twice. A card with a fresh question in the repo uses only those."""
+    rows = store.questions(note.id)
+    from_repo = {c for q in rows if q.origin == "repo" and q.status == "active" for c in q.card_ids}
+    in_use = {q.id for q in rows if q.origin == "repo" and q.status == "active"}
+    by_id = {c.id: c for c in cards}
+    by_hash = {c.content_hash: c for c in reversed(cards)}  # the first of two equal texts
+    result: dict[str, QuestionRow] = {}
+    for q in rows:
+        if q.origin != "server" or not q.prompt:  # no prompt: blanked, the note was ignored
+            continue
+        (card_id,) = q.card_ids
+        written_for = json.loads(q.card_hashes)[card_id]
+        card = by_id.get(card_id)
+        if card is None or card.content_hash != written_for:
+            result.setdefault(q.id, replace(q, status="stale" if card else "retired"))
+            if (card := by_hash.get(written_for)) is None:
+                continue
+            q = _moved(q, card)
+            if q.id in in_use:  # the agent wrote the same question
+                continue
+        status = "retired" if card.id in from_repo else "active"
+        result[q.id] = replace(q, status=status)
+    for q in result.values():
+        store.save_question(q)
+
+
+def _moved(q: QuestionRow, card: Card) -> QuestionRow:
+    """The same question for a card with a new ID. Its own ID is derived from the card's."""
+    hashes = json.dumps({card.id: card.content_hash})
+    return replace(
+        q, id=derive_id([card.id], q.type, q.prompt), card_ids=(card.id,), card_hashes=hashes
+    )
 
 
 def _sync_issues(
@@ -358,8 +405,8 @@ def _read_questions(
     return list(qf.questions)
 
 
-def _question_row(
-    qid: str, note_id: int, q: ChoiceQuestion | OpenQuestion, status: str
+def question_row(
+    qid: str, note_id: int, q: ChoiceQuestion | OpenQuestion, status: str, origin: str = "repo"
 ) -> QuestionRow:
     options = json.dumps(q.options, ensure_ascii=False) if q.type == "choice" else None
     rubric = (
@@ -382,6 +429,7 @@ def _question_row(
         q.source_commit,
         json.dumps(q.card_hashes, sort_keys=True),
         status,
+        origin,
     )
 
 
