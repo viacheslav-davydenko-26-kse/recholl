@@ -25,7 +25,9 @@ class Request:
     user: str
     max_tokens: int
     purpose: str = "grade"  # grade | generate | check (the AiUsage `purpose`)
-    thinking: bool = False  # let the model think first; billed as output, inside max_tokens
+    thinking: bool = (
+        False  # let the model think first; billed as output, inside max_tokens (Anthropic only)
+    )
 
     def __post_init__(self) -> None:
         if self.max_tokens < 1:  # a zero would zero the worst-case estimate

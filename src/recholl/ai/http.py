@@ -44,6 +44,8 @@ def post_json(
             resp = client.post(url, headers=headers, json=body, timeout=timeout or client.timeout)
         except httpx2.HTTPError as exc:  # exc.request holds the key header: don't keep exc
             problem = f"{type(exc).__name__} while calling the AI provider"
+            if isinstance(exc, httpx2.ReadTimeout):
+                break  # it may be billed, and we can't count it: don't pay for it again
         else:
             if resp.status_code < 400:
                 try:
