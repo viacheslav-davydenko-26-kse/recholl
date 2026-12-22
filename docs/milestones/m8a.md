@@ -34,10 +34,10 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | Accept item (from `docs/design.md` §M8a) | Measured value | How measured |
 |---|---|---|
 | 1. Server output for the fixtures passes the M2 validator | 41 questions on 12 cards, 0 problems, 0 cards left | `tests/test_generate.py::test_accept1_recorded_server_output_passes_the_m2_validator` (real replies of run 5) |
-| 2. Monthly cost ≤ $2 | about **$0.31** in a heavy month, **$0.73** in the worst first month | table below, from measured tokens |
+| 2. Monthly cost ≤ $2 | about **$0.32** in a heavy month, **$0.75** in the worst first month | table below, from measured tokens |
 | 3. Budget reached → one notice, no more calls | done except: M8a-2 | – |
 | 4. Unchanged cards → 0 calls | done except: M8a-2 | – |
-| Your sample: ≥ 27 of 30 correct | **waiting for you** | – |
+| Your sample: ≥ 27 of 30 correct | **not made yet:** it needs one more vault run, which waits for your approval | – |
 
 ### All paid runs
 2026-12-22, model `claude-haiku-5-5`, `scripts/eval_generation.py`.
@@ -61,7 +61,7 @@ Total: 82 calls, $0.089, of the 116 calls and $0.40 you approved. In runs 2 and 
 - 3 came from a card with only a shell command, and use facts that aren't in the note.
 - A few explanations mention "the card" or what a good answer should contain.
 
-The final prompt has a rule against each of these. Run 5 shows none of the first three, but the fixtures have no such cards, so only a new vault sample can show whether it worked. V1 is not your sample, because the prompt was changed after it.
+The final prompt has a rule against each of these. Run 5 shows none of the first three, but the fixtures have no such cards, so only a new vault sample can show whether it worked. The last one is still there in run 5: one explanation says what an answer should contain, and one mentions "the first option", which is misleading because options are shuffled. V1 is not your sample, because the prompt was changed after it.
 
 ### Monthly cost
 Measured in V1: 1,269 tokens in and 2,031 out per card, **$0.00114 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
@@ -71,9 +71,9 @@ Measured in V1: 1,269 tokens in and 2,031 out per card, **$0.00114 a card**. Che
 | Generation: one whole note edited every day (184 cards) | $0.21 | $0.21 |
 | Generation: all 252 cards once | – | $0.29 |
 | Note check (M7): one note a day | $0.10 | $0.10 |
-| Note check: all notes once | – | $0.13 |
+| Note check: all notes once | – | $0.14 |
 | Grading 60 open answers | $0.01 | $0.01 |
-| **Total** | **$0.31** | **$0.73** |
+| **Total** | **$0.32** | **$0.75** |
 
 Your git history shows less: about 200 new or changed cards in 8 weeks, so about $0.13 a month for generation.
 
@@ -82,4 +82,5 @@ Your git history shows less: about 200 new or changed cards in 8 weeks, so about
 - Passing the validator doesn't prove a question is right. Nothing on the server checks that a wrong option is really wrong.
 - The prompt was written by a Claude model and the questions were read by one. Your sample is the independent check.
 - The code check covers only questions with a complete program.
+- An explanation can still mention "the first option" or what a good answer contains. No code checks for it.
 - Other models (OpenAI-compatible, local) were not tried.

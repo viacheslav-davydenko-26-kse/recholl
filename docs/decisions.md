@@ -373,7 +373,7 @@ All cheap to undo.
 ## 2026-12-22: M8a-1 build details (Claude, cheap to change)
 1. **One call per card,** so one bad card can't spoil or block others. 2 choice + 1 open under 120 words, otherwise 3 + 1, as in the skill.
 2. **The model writes only content.** Code adds IDs, hashes, language, commit and the `note › heading` citation. The right option is written once, so it can't differ from its copy among the options.
-3. **An open question has equal points per idea.** With points in nested objects, 2 of 24 replies (runs 2 and 3) were not valid JSON; after the change, none of 44.
+3. **An open question has equal points per idea.** With points in nested objects, 2 of 26 replies (runs 2 and 3) were not valid JSON; after the change, none of 44.
 4. **Thinking is on.** Without it the questions more often repeated the card's own examples and definitions. It costs about twice as much.
 5. **Good questions are kept when others in the reply are bad.** Only a reply with no usable question is asked for once more. A refusal is not repeated.
 6. **A card that teaches nothing gets no questions,** and that isn't a failure. In the first vault sample a card with only a shell command got three questions made up from general knowledge.

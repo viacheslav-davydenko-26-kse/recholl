@@ -22,10 +22,10 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: judge the 30-question sample of M8a-1 (at least 27 must be correct). Then M8a-2 connects the generator to the server.
+Owner: approve one more vault run (20 cards, about $0.03), then judge the 30-question sample made from it (at least 27 must be correct). Then M8a-2 connects the generator to the server.
 
 ## Open items for the owner
-- M8a-1: the sample check above.
+- M8a-1: the vault run and the sample check above.
 
 ## Last updated
 2026-12-22: M8 started; plan approved (four PRs). M8a-1: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).
