@@ -187,9 +187,9 @@ These come from the owner's real notes in `tests/fixtures/notes/`.
 
 Every milestone has these properties:
 - it is a vertical slice that ends in something the owner can run
-- it changes about 400 lines per PR at most (bigger work is split into `a`/`b`)
+- it changes about 400 lines of code per PR at most, not counting tests, docs and lock files (bigger work is split into `a`/`b`)
 - it has a testable **Accept** list, and each item says how it is measured
-- it is done when `/verify Mn` passes, the reviewer's findings are handled, and the PR is open with its report and `status.md` updated
+- it is done when `/verify Mn` passes, the reviewer's findings are handled, and its last PR is ready with the report and `status.md` updated
 
 The spikes (M1–M3) come first because they are the biggest risks.
 

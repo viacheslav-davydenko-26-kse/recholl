@@ -23,7 +23,7 @@ Not-met items say "done except …".
 
 ## Checklist
 - [ ] `scripts/check.sh` passes; CI green **on this PR**
-- [ ] `/verify M<n>` verdict: PASS
+- [ ] `/verify M<n>` verdict: PASS (only the milestone's last PR; earlier ones list the Accept items still open)
 - [ ] `docs/status.md` and the milestone report updated
 - [ ] Decisions logged in `docs/decisions.md`
 - [ ] Nothing private tracked (`.env`, `.local/`, keys)

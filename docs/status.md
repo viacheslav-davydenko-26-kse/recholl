@@ -1,6 +1,6 @@
 # Status
 
-> **Rule:** update this file in the same PR as the work, including small fixes outside milestones. A new session starts here.
+> **Rule:** update this file in the same PR as the work, including small fixes outside milestones. A milestone's last PR already says "done": it becomes true on merge. A new session starts here.
 
 | Milestone | State | In plain words | Report |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M8 is done. Next is M9: export and restore, packaging, README.
+M8 is done. Next is M9: export and restore, packaging, README. Start it with `/milestone M9` in a fresh session.
 
 ## Open items for the owner
 - Set the daily reminder time with `/start` in the bot: `data/` has none, so nothing is sent each day.
@@ -30,6 +30,7 @@ M8 is done. Next is M9: export and restore, packaging, README.
 - Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
 
 ## Last updated
+2026-12-23: new workflow rules: the `/milestone` and `desk` skills, PR size counted without tests and docs, faster CI for docs-only PRs. No product code changed.
 2026-12-22: small fix: a tap on the `/agent` token copies it. M8 is done (#40 merged).
 2026-12-22: M8b-2 in review: `/agent`, `recholl agent login/pull/grade`, the agent grades open answers, takes over "not an error" decisions and writes more questions for used-up cards. M8b-1 (#39) is merged.
 2026-12-22: M8b-1 in review: the bot says when questions run out or a note has none, once a day. M8a is done (#37 and #38 merged).

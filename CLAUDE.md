@@ -18,25 +18,17 @@ Recholl is a self-hosted, single-user, MIT-licensed tool that turns your Markdow
 - **Limits:** ≤ 512 MB RAM. No paid service is required apart from an AI key.
 
 ## Workflow
-1. Read `docs/status.md`.
-2. Branch from an up-to-date `main`.
-3. Plan first.
-4. Build.
-5. `/verify M<n>`.
-6. Run the `reviewer` agent.
-7. Open a PR listing each Accept item with its evidence (`.github/pull_request_template.md`).
-8. The owner merges.
+- **Milestones:** `/milestone M<n>` plans, builds and hands over, one PR at a time, and continues a half-done milestone. If asked for a milestone prompt, answer with that command.
+- **Small fixes** use the same order: read `docs/status.md` → branch from an up-to-date `main` → plan → approval → build → draft PR → `reviewer` agent → fixes → PR ready.
+- **Approval, in any permission mode:** change nothing except the plan and `desk.md` until the owner approves the plan and has answered every open question.
+- **PR size:** about 400 changed lines of code, without tests, docs and lock files. Above 600, stop and ask.
+- `docs/status.md` changes in the same PR as the work. A milestone's last PR already says "done"; there is no separate PR for that.
+- CI must be green **on the PR**. The owner merges.
 
-Update `docs/status.md` and the milestone report (`docs/milestones/TEMPLATE.md`) in the same PR. CI must be green **on the PR**.
+## The owner's desk
+The owner reads `desk.md`, not long chat replies. Everything the owner has to decide, do or know goes there through the `desk` skill, in Ukrainian. The chat reply is then at most 3 lines.
 
-## Decisions
-Ask in this format:
-- **Context:** two plain lines.
-- **Options:** what each changes (cost, time, what becomes hard later).
-- **Recommendation** and why.
-- **Reversibility.**
-
-Cheap to undo: decide, then log it in `docs/decisions.md`. Expensive to undo (data model, scope, money, accounts, dependencies, targets): ask the owner first.
+Cheap to undo: decide, then log it in `docs/decisions.md`. Expensive to undo (data model, scope, money, accounts, dependencies, targets): ask the owner on the desk first.
 
 ## Never
 Never change `docs/design.md`, add a dependency or move a target or threshold without asking.
