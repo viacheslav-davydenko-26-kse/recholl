@@ -69,6 +69,7 @@ def main() -> int:
     parser.add_argument("--cards", type=int)
     parser.add_argument("--no-thinking", action="store_true")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--skip", type=Path, nargs="*", default=[], help="runs with known cards")
     parser.add_argument("--limit", type=Decimal, default=Decimal("0.10"), help="USD, this run")
     args = parser.parse_args()
     if args.cards is not None and args.cards < 1:
@@ -82,6 +83,8 @@ def main() -> int:
         note: note_language(c.text for c in cards if c.note_path == note) or "en"
         for note in {c.note_path for c in cards}
     }
+    known = {i for run in args.skip for i in json.loads((run / "replies.json").read_text("utf-8"))}
+    cards = [c for c in cards if c.id not in known]
     chosen = cards if args.cards is None else pick(cards, args.cards, args.seed)
     config = AiConfig.from_env()
     store = SqliteStore.open_default()
