@@ -29,7 +29,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "/stats: your progress\n/issues: possible errors in your notes\n"
         "/web: a link to the Today page in the browser\n"
         "/web revoke: turn off all such links\n"
-        "/agent: let your agent grade answers",
+        "/agent: let your agent grade answers\n/export: a backup file of everything",
+        "export_done": "Your backup: cards, questions and progress. It holds the text of your "
+        "notes, so keep it to yourself. To restore it, run recholl import on the server.",
+        "export_too_big": "The backup is too big for Telegram (over 50 MB). Run recholl export "
+        "on the server.",
+        "export_failed": "Telegram did not take the file. Try again, or run recholl export on "
+        "the server.",
         "issues_new": "Possible errors in your notes: {count} new",
         "issues_rest": "Here are the first {shown}. See all: /issues",
         "issues_open": "Possible errors in your notes: {count}. Their cards wait until you fix the "
@@ -218,7 +224,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "/stats: твій прогрес\n/issues: можливі помилки в нотатках\n"
         "/web: посилання на сторінку «Сьогодні» в браузері\n"
         "/web revoke: вимкнути всі такі посилання\n"
-        "/agent: доступ для агента, що оцінює відповіді",
+        "/agent: доступ для агента, що оцінює відповіді\n"
+        "/export: файл із резервною копією всього",
+        "export_done": "Твоя резервна копія: картки, питання і прогрес. У ній є текст нотаток, "
+        "тож нікому її не передавай. Щоб відновити, запусти recholl import на сервері.",
+        "export_too_big": "Копія завелика для Telegram (понад 50 МБ). Запусти recholl export "
+        "на сервері.",
+        "export_failed": "Telegram не прийняв файл. Спробуй ще раз або запусти recholl export "
+        "на сервері.",
         "issues_new": "Нові можливі помилки в нотатках: {count}",
         "issues_rest": "Ось перші {shown}. Побачити всі: /issues",
         "issues_open": "Можливі помилки в нотатках: {count}. Їхні картки чекають, доки ти не "

@@ -1,6 +1,7 @@
 """What the rest of the app may ask of storage (design §3). `sqlite.SqliteStore` implements
 it; sync (M4a-2) and the daily session (M4b) depend only on this."""
 
+from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -10,6 +11,7 @@ from recholl.ai.usage import Notice
 NoteStatus = Literal["active", "ignored", "deleted"]
 CardStatus = Literal["active", "gone"]
 QuestionStatus = Literal["active", "stale", "retired"]
+Tables = dict[str, list[dict]]  # table → rows as {column: value}
 QuestionOrigin = Literal["repo", "server"]  # imported from .recholl/, or written by the server
 
 
@@ -136,6 +138,16 @@ class Store(Protocol):
         """All writes inside commit together or not at all. Never `await` or call the AI
         inside one: AI spending must commit on its own, so the usage methods refuse to run
         inside a transaction."""
+
+    @property
+    def version(self) -> int:
+        """The database version: the number of the last migration."""
+
+    def dump(self, names: Iterable[str]) -> Tables:
+        """These tables' rows as stored, in the order they were added."""
+
+    def load(self, tables: Tables) -> None:
+        """Replace the rows of these tables, given parents first. All or nothing."""
 
     def notes(self) -> list[NoteRow]: ...
 

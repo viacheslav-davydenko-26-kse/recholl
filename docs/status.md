@@ -17,19 +17,20 @@
 | M7 | done | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
 | M8a | done | The server can generate questions itself | [m8a](milestones/m8a.md) |
 | M8b | done | Reminds you to generate; grades open answers later | [m8b](milestones/m8b.md) |
-| M9 | not started | Export and restore, install in 15 min | — |
+| M9 | in progress | Export and restore, install in 15 min | [m9](milestones/m9.md) |
 
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M8 is done. Next is M9: export and restore, packaging, README. Start it with `/milestone M9` in a fresh session.
+M9a (export and import) is in review. After its merge: the owner moves the server to the always-on computer, and M9b (README, `cloudflared` profile, arm64) starts with `/milestone M9`.
 
 ## Open items for the owner
-- Set the daily reminder time with `/start` in the bot: `data/` has none, so nothing is sent each day.
+- Move the server to the always-on computer after M9a (`docs/dev.md` → "Backup and moving to another computer"). The 7 days of reminders count from then.
 - Optional: connect your agent (`docs/dev.md` → "Your agent as the grader"). Needed once questions run out.
 - Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
 
 ## Last updated
+2026-12-23: M9 started; plan approved (three PRs). M9a in review: `recholl export`, `recholl import` and `/export`.
 2026-12-23: new workflow rules: the `/milestone` and `desk` skills, PR size counted without tests and docs, faster CI for docs-only PRs. No product code changed.
 2026-12-22: small fix: a tap on the `/agent` token copies it. M8 is done (#40 merged).
 2026-12-22: M8b-2 in review: `/agent`, `recholl agent login/pull/grade`, the agent grades open answers, takes over "not an error" decisions and writes more questions for used-up cards. M8b-1 (#39) is merged.

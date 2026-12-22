@@ -10,7 +10,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -28,6 +28,7 @@ from recholl.store.protocol import (
     QuestionRow,
     QuizRow,
     ReviewState,
+    Tables,
     WebTokenRow,
 )
 
@@ -73,7 +74,8 @@ class SqliteStore:
     Outside `transaction()` each write commits on its own.
     """
 
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, up_to: int | None = None) -> None:
+        """`up_to`: stop at this database version (an old archive is imported through it)."""
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
@@ -83,7 +85,7 @@ class SqliteStore:
         self._db.execute("PRAGMA busy_timeout = 5000")
         if str(path) != ":memory:":
             self._set_wal()
-        self._migrate()
+        self.migrate(up_to)
 
     def _set_wal(self) -> None:
         """Switching to WAL needs a moment alone with the file, and SQLite doesn't wait for
@@ -112,12 +114,12 @@ class SqliteStore:
         with self._lock:
             return self._db.execute("PRAGMA user_version").fetchone()[0]
 
-    def _migrate(self) -> None:
+    def migrate(self, up_to: int | None = None) -> None:
         """Apply each migration above `user_version` in one write transaction. The version
         is re-read after the write lock is taken, so two processes starting together
         don't apply the same migration twice."""
         with self._lock:
-            for number, sql in migrations():
+            for number, sql in migrations()[:up_to]:
                 self._db.execute("BEGIN IMMEDIATE")
                 try:
                     if self._db.execute("PRAGMA user_version").fetchone()[0] < number:
@@ -170,6 +172,32 @@ class SqliteStore:
     def _rows(self, sql: str, args: tuple = ()) -> list[tuple]:
         with self._lock:  # fetched under the lock: the connection is shared by threads
             return self._db.execute(sql, args).fetchall()
+
+    # --- whole tables, for export and import (Store) ---
+
+    def _columns(self, table: str) -> list[str]:
+        return [r[1] for r in self._rows(f"PRAGMA table_info({table})")]
+
+    def dump(self, names: Iterable[str]) -> Tables:
+        out = {}
+        for name in names:
+            columns = self._columns(name)
+            rows = self._rows(f"SELECT {', '.join(columns)} FROM {name} ORDER BY rowid")
+            out[name] = [dict(zip(columns, row, strict=True)) for row in rows]
+        return out
+
+    def load(self, tables: Tables) -> None:
+        with self.transaction():
+            for name in reversed(tables):
+                self._run(f"DELETE FROM {name}")
+            for name, rows in tables.items():
+                columns = self._columns(name)
+                marks = ", ".join("?" * len(columns))
+                sql = f"INSERT INTO {name} ({', '.join(columns)}) VALUES ({marks})"
+                for row in rows:
+                    if row.keys() != set(columns):
+                        raise ValueError(f"a row of {name} has other columns than expected")
+                    self._run(sql, tuple(row[c] for c in columns))
 
     # --- notes, cards, progress (Store) ---
 

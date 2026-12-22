@@ -436,3 +436,13 @@ Three PRs: export and import, installing, proof. The full plan is in `docs/miles
 1. **Up to $0.10 of AI calls** for the memory measurement.
 2. **The `cloudflared` profile is included, off by default.** The owner will test it with a real domain.
 3. **The 7-day reminder check runs on another, always-on computer,** not on the laptop. The server moves there with the new export after M9a, so the 7 days start later.
+
+## 2026-12-23: M9a, export and import
+Build details (Claude, cheap to change):
+1. **Import reads only `progress.json`,** which holds every row. The `.recholl/` files are the content in use now, for reading or committing to a notes repo; stale and retired questions are only in `progress.json`, because `validate` would refuse them.
+2. **The rows go through the usual migrations** in a temporary in-memory database at the archive's version, so an old archive keeps working after the tables change. A newer archive is refused.
+3. **Access tokens are left out,** also as hashes, and the new server's own tokens survive an import.
+4. **An import never lowers the month's AI spending:** the calls in the archive and on the server are joined, and a call in both counts once. Otherwise restoring a backup would give the budget back.
+5. **Import refuses a server with answers or reviews** unless `--replace` is given. It then first writes an archive of what was there to `$DATA_DIR/exports/`.
+6. **`recholl export` never overwrites a file.**
+7. **A new table fails a test** until it is exported or listed as left out.
