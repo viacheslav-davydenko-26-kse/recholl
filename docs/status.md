@@ -25,7 +25,7 @@ States: not started · in progress · in review (PR open) · done · blocked.
 Owner: merge M8a-2. Then M8b-1: the supply reminder.
 
 ## Open items for the owner
-- M8a-2: copy the database before you start the new version (it upgrades to version 4), then merge.
+- M8a-2: merge. The database upgrades itself to version 4; a copy from before is in `data/recholl-before-m8a.sqlite3`.
 
 ## Last updated
 2026-12-22: M8a-2 in review: `GENERATION_MODE`, `GENERATION_TIMING`, server questions in the database (version 4), generation after the reminder, 10% of the budget kept for grading. M8a-1 (#37) is merged; the owner accepted its sample at 26 of 30 (the mark is 27).

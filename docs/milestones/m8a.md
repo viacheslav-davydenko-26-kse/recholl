@@ -3,13 +3,13 @@
 > Written for the owner. Plain words first; evidence at the end. M8a ships as two PRs: **M8a-1** (#37, merged: the generator, the measurement, your sample) and **M8a-2** (this one: storage, sync, the daily job, the switch).
 
 ## 1. What you can do now
-Let the server write questions for cards that have none. First copy the database, because it is upgraded to version 4 and older code can't open it again:
+Let the server write questions for cards that have none. First copy the database: it is upgraded to version 4, and older code would put the server's questions aside:
 ```
 cp data/recholl.sqlite3 data/recholl-before-m8a.sqlite3     # with the server stopped
 # in .env: GENERATION_MODE=server_api
 uv run --env-file .env recholl serve
 ```
-What you should see: after the next daily reminder, a log line like `generation: cards=58 questions=… failed=0 nothing=… left=0`. The new questions are asked from the next day.
+What you should see: after the next daily reminder, a log line like `generation: cards=… questions=… failed=0 nothing=… left=0`. The new questions are asked from the next day.
 
 It is off by default: with `GENERATION_MODE` empty the server makes no generation calls.
 
@@ -24,7 +24,7 @@ To look at questions without the server: `uv run --env-file .env python scripts/
 - **Which cards:** active, no open note issue, no fresh question from your agent or the server. With the note check on, a card waits until its note was checked.
 - **Stored** in SQLite only, with a new column `question.origin` (`repo` or `server`). Sync keeps a server question as long as its card's text is the same, also after a rename, a restore or a revert.
 - **Your agent wins:** if it writes fresh questions for a card, the server's are put aside.
-- **Failures:** a card that fails goes last the next day and is left alone after 3 days until its text changes. Two cards in a row without an answer, or 5 without a usable question, end the day's run.
+- **Failures:** a card that fails goes last the next day and is left alone after 3 days until its text changes (7 days if nothing else got an answer either, because then it may be the connection). You get a message. Two cards in a row without an answer, or 5 without a usable question, end the day's run.
 - **Budget:** questions and note checks stop at 90% of the monthly limit; the rest is for grading. After that there are no generation calls until next month or a higher limit.
 
 ## 3. Changed files
@@ -32,11 +32,12 @@ To look at questions without the server: `uv run --env-file .env python scripts/
 |---|---|
 | `src/recholl/generate/generator.py` | the prompt, reply parsing, one card → questions |
 | `scripts/eval_generation.py` | the measurement and the sheet for reading |
-| `tests/test_generate.py`, `tests/test_eval_generation.py`, `tests/data/m8/replies.json` | tests; the real replies of run 5 |
+| `tests/test_generate.py`, `tests/test_eval_generation.py`, `tests/data/m8/replies.json` | tests; the real replies of run 6 |
 | `src/recholl/generate/server.py`, `generate/config.py` | which cards, saving, failures, pause; the two settings |
 | `src/recholl/store/migrations/004_question_origin.sql`, `store/` | who owns a question (database version 4) |
 | `src/recholl/sync/run.py` | keeps the server's questions with their cards |
 | `src/recholl/ai/guard.py` | the 90% limit for everything except grading |
+| `src/recholl/check/server.py` | a note whose check never gets an answer is given up too, or its cards would wait forever |
 | `src/recholl/serve.py`, `bot/reminder.py` | generation after the reminder and the check |
 | `tests/test_generate_server.py`, `tests/test_check_bot.py` | tests; the M7 "switch off" test now covers generation |
 | `docs/`, `.env.example` | status, decisions, dev notes, this report, the settings |
@@ -137,6 +138,9 @@ Your git history shows less: about 200 new or changed cards in 8 weeks, so about
 ## 6. Not done / known risks
 - The server job hasn't run against the real AI yet: the tests use recorded and fake replies. A dry run on a copy of your database (fake AI) kept all 684 of your agent's questions and asked only about the 8 cards without any.
 - After a refusal at the 90% limit, two messages in one month are possible: "nearly used up", and later "reached" if grading also hits the full limit.
+- Without a Telegram bot or a reminder time the server writes no questions; it logs a warning at the start.
+- A section moved to another note is paid for again, about $0.0012.
+- Stopping the container waits 30 s. If an AI call takes longer than that, its cost isn't recorded (the same as for the note check).
 - A question that is moved to a renamed card gets a new ID, so it counts as not asked yet.
 - Passing the validator doesn't prove a question is right. Nothing on the server checks that a wrong option is really wrong.
 - The prompt was written by a Claude model and the questions were read by one. The samples were judged by Claude too, at your request, so there is no independent check yet.
