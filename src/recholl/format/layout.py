@@ -11,6 +11,7 @@ QUESTIONS = f"{ROOT}/questions"
 SKILL = f"{ROOT}/skill"
 REPORTS = f"{ROOT}/reports"
 NOTE_ISSUES = f"{REPORTS}/note-issues.json"
+NOTE_ISSUES_MD = f"{REPORTS}/note-issues.md"
 
 
 def data_path(folder: str, note_path: str) -> str:

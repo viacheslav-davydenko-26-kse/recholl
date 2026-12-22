@@ -46,6 +46,11 @@ def build_parser() -> argparse.ArgumentParser:
     today.add_argument("--json", action="store_true", help="print the day as JSON")
     errors = sub.add_parser("check", help="find errors in notes with the AI (paid); edits no note")
     errors.add_argument("dir", type=Path, help="notes repo; writes .recholl/reports/ there")
+    issues = sub.add_parser("issues", help="list the open issues in .recholl/reports/")
+    issues.add_argument("dir", type=Path, nargs="?", default=Path("."), help="notes repo")
+    issues.add_argument(
+        "--write", action="store_true", help="first set the lines and rewrite the report files"
+    )
     serve = sub.add_parser("serve", help="run the API, the bot and the daily reminder")
     serve.add_argument("--host", default="127.0.0.1", help="address for the API")
     serve.add_argument("--port", type=int, default=8000, help="port for the API")
@@ -198,7 +203,8 @@ def cmd_check(root: Path) -> int:
     from recholl.ai.adapter import AiError
     from recholl.ai.config import AiConfig
     from recholl.ai.factory import build_adapter
-    from recholl.check.checker import check_notes, load_report, write_report
+    from recholl.check.checker import check_notes
+    from recholl.check.report import load_report, write_report
     from recholl.store.sqlite import SqliteStore
     from recholl.sync import git
 
@@ -226,18 +232,48 @@ def cmd_check(root: Path) -> int:
     if run.unpriced:
         text = f"{run.unpriced} failed call(s) were billed too; their cost is not in the total"
         print(f"note: {text}", file=sys.stderr)
-    issues = [(n.note_path, i) for n in run.report.notes for i in n.issues if i.status == "open"]
-    for note, i in issues:
-        print(f"{note}:{i.line}: [{i.kind}] {i.quote}\n    {i.suggestion}")
+    count = _print_issues(run.report)
     for problem in run.problems:
         print(f"problem: {problem}", file=sys.stderr)
     print(
-        f"issues={len(issues)} notes checked={run.checked} unchanged={run.reused} "
+        f"issues={count} notes checked={run.checked} unchanged={run.reused} "
         f"dropped={len(run.dropped)} tokens in={run.tokens_in} out={run.tokens_out} "
         f"cost=${run.cost:.6f} ({config.model})\nreport: {path}",
         file=sys.stderr,
     )
     return 1 if run.problems else 0
+
+
+def _print_issues(report) -> int:
+    issues = [(n.note_path, i) for n in report.notes for i in n.issues if i.status == "open"]
+    for note, i in issues:
+        print(f"{note}:{i.line}: [{i.kind}] {i.quote}\n    {i.suggestion}")
+    return len(issues)
+
+
+def cmd_issues(root: Path, write: bool) -> int:
+    from recholl.check.report import committed_report, load_report, tidy, write_report
+
+    problems: list[str] = []
+    try:
+        report = load_report(root)
+        if report is None:
+            print("no report yet: ask your agent to check your notes, or run recholl check")
+            return 0
+        if write:
+            report, problems = tidy(root, report, committed_report(root))
+            if not problems:
+                write_report(root, report)
+    except (ValueError, OSError) as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+    if problems:
+        for problem in problems:
+            print(f"problem: {problem}", file=sys.stderr)
+        print("nothing was written: fix note-issues.json and run it again", file=sys.stderr)
+        return 1
+    print(f"open issues={_print_issues(report)}", file=sys.stderr)
+    return 0
 
 
 def cmd_init(repo: Path, force: bool) -> int:
@@ -325,6 +361,8 @@ def cmd_validate(root: Path, as_json: bool, commit: str | None) -> int:
             "questions": report.question_count,
             "cards": report.card_count,
             "languages": report.languages,
+            "to_check": report.to_check,
+            "blocked": report.blocked,
         }
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
@@ -349,6 +387,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_grade(args.question, args.id, args.answer)
     if args.command == "check":
         return cmd_check(args.dir)
+    if args.command == "issues":
+        return cmd_issues(args.dir, args.write)
     if args.command == "today":
         return cmd_today(args.date, args.seed, args.json)
     if args.command == "sync":

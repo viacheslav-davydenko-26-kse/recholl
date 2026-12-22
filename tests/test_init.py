@@ -16,7 +16,8 @@ from recholl.notes.ignore import iter_notes
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "notes"
 SCHEMAS = ("cards", "note-issues", "questions")
-SKILL_FILES = ["SKILL.md", *(f"schemas/{name}.schema.json" for name in SCHEMAS)]
+SKILL_FILES = ["SKILL.md", "check-notes.md", "question-examples.md"]
+SKILL_FILES += [*(f"schemas/{name}.schema.json" for name in SCHEMAS)]
 EXPECTED = sorted(
     [".recholl/version", ".recholl-ignore"]
     + [f"{d}/{f}" for d in (".claude/skills/recholl", ".recholl/skill") for f in SKILL_FILES]
@@ -125,8 +126,8 @@ def test_wrong_kind_in_the_way_is_refused_before_any_write(repo: Path) -> None:
 
 
 def test_skill_examples_are_valid_questions() -> None:
-    text = (skill_source() / "SKILL.md").read_text()
-    assert text.startswith("---\nname: recholl\n")
+    assert (skill_source() / "SKILL.md").read_text().startswith("---\nname: recholl\n")
+    text = (skill_source() / "question-examples.md").read_text()
     examples = re.findall(r"^```json\n(.*?)^```$", text, flags=re.S | re.M)
     types = {ChoiceQuestion: "choice", OpenQuestion: "open"}
     found = set()

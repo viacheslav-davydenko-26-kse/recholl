@@ -12,12 +12,10 @@ from recholl.check.checker import (
     BadReply,
     build_requests,
     check_notes,
-    load_report,
-    merge_findings,
     parse_reply,
-    write_report,
 )
 from recholl.check.locate import broken_lines, locate
+from recholl.check.report import load_report, merge_findings, write_report
 from recholl.cli import main
 from recholl.format.models import NoteIssuesFile
 
@@ -110,7 +108,8 @@ def test_check_writes_only_the_report_and_skips_unchanged_notes(repo: Path) -> N
     write_report(repo, run.report)
     assert [(n.note_path, len(n.issues)) for n in run.report.notes] == [("a.md", 1), ("b.md", 0)]
     status = git(repo, "status", "--porcelain", "-uall").splitlines()
-    assert status == ["?? .recholl/reports/note-issues.json"]
+    reports = ".recholl/reports/note-issues"
+    assert status == [f"?? {reports}.json", f"?? {reports}.md"]
 
     (repo / "b.md").write_text(NOTE.replace("cat", "cow"), encoding="utf-8")
     fake = Fake(reply(), reply())
@@ -190,7 +189,10 @@ def test_an_interrupted_run_keeps_the_finished_notes(repo: Path) -> None:
     with pytest.raises(RuntimeError):
         check_notes(fake, repo, save=lambda report: write_report(repo, report))
     assert [n.note_path for n in load_report(repo).notes] == ["a.md"]
-    assert [p.name for p in (repo / ".recholl" / "reports").iterdir()] == ["note-issues.json"]
+    assert sorted(p.name for p in (repo / ".recholl" / "reports").iterdir()) == [
+        "note-issues.json",
+        "note-issues.md",
+    ]
 
 
 def test_an_endless_line_number_is_dropped() -> None:

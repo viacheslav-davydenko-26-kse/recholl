@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from recholl.check.report import blocked_cards
 from recholl.store.protocol import CardRow, QuestionRow, ReviewState, Store
 
 MAX_DAY_WORDS = 400  # ≈ 2 min at 200 words/min (decisions: card size)
@@ -122,10 +123,7 @@ def selectable_cards(store: Store) -> list[CardRow]:
         if note.status != "active":
             continue
         cards = [c for c in store.cards(note.id) if c.status == "active"]
-        quotes = issues.get(note.path, [])
-        blocked = {c.id for q in quotes for c in cards if q and q in c.text}
-        if any(not any(q and q in c.text for c in cards) for q in quotes):
-            blocked = {c.id for c in cards}  # can't tell which card: block the note
+        blocked = blocked_cards(issues.get(note.path, []), {c.id: c.text for c in cards})
         out += [c for c in cards if c.id not in blocked]
     return out
 

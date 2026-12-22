@@ -10,17 +10,19 @@ from unicodedata import normalize
 
 from pydantic import ValidationError
 
+from recholl.check.report import blocked_cards, issue_problems, render, text_hash
 from recholl.format import layout
 from recholl.format.lang import note_language, prompt_language
 from recholl.format.models import (
     FORMAT_VERSION,
     ChoiceQuestion,
+    NoteIssuesFile,
     OpenQuestion,
     QuestionsFile,
     question_id,
 )
-from recholl.notes.cards import cards_for_dir
-from recholl.notes.ignore import is_excluded
+from recholl.notes.cards import cards_for_dir, read_note
+from recholl.notes.ignore import is_excluded, iter_notes
 from recholl.notes.model import Card
 from recholl.sync import git
 
@@ -46,6 +48,8 @@ class Report:
     question_count: int = 0
     card_count: int = 0
     languages: dict[str, str | None] = field(default_factory=dict)  # note path → uk / en
+    to_check: dict[str, str] = field(default_factory=dict)  # note path → hash; not checked yet
+    blocked: list[str] = field(default_factory=list)  # card IDs with an open issue; not in todo
 
 
 def _by_note(cards: list[Card]) -> dict[str, list[Card]]:
@@ -194,8 +198,42 @@ def validate_repo(root: Path) -> Report:
             rep.problems += [Problem(rel, f"questions[{i}]", f"{m} [{snippet}]") for m in msgs]
             if not msgs:
                 covered.update(q.card_ids)
-    rep.todo = [c.id for c in cards if c.id not in covered]
+    _check_issues(root, notes, rep)
+    rep.todo = [c.id for c in cards if c.id not in covered and c.id not in rep.blocked]
     return rep
+
+
+def _check_issues(root: Path, notes: dict[str, list[Card]], rep: Report) -> None:
+    """`note-issues.json`: its problems, the notes it doesn't cover, and the blocked cards. A
+    note that changed since its check isn't a problem, it is only due again."""
+    paths = {normalize("NFC", p.relative_to(root).as_posix()): p for p in iter_notes(root)}
+    texts = {note: read_note(paths[note]) or "" for note in notes}
+    rep.to_check = {note: text_hash(text) for note, text in texts.items()}
+    rel, path = layout.NOTE_ISSUES, root / layout.NOTE_ISSUES
+    if not path.is_file() or (data := _load(path, rel, rep.problems)) is _BAD:
+        return
+    try:
+        report = NoteIssuesFile.model_validate(data)
+    except ValidationError as exc:
+        rep.problems.extend(_schema_problems(rel, exc))
+        return
+    for n, note in enumerate(report.notes):
+        if note.note_path not in texts:
+            message = f"note is missing, ignored or has no cards: {note.note_path}"
+            rep.problems.append(Problem(rel, f"notes[{n}]", message))
+            continue
+        text = texts[note.note_path]
+        if note.content_hash == rep.to_check[note.note_path]:
+            del rep.to_check[note.note_path]
+            for i, message in issue_problems(note, text):
+                rep.problems.append(Problem(rel, f"notes[{n}].issues[{i}]", message))
+        quotes = [i.quote for i in note.issues if i.status == "open" and i.quote in text]
+        cards = {c.id: c.text for c in notes[note.note_path]}
+        rep.blocked += sorted(blocked_cards(quotes, cards))
+    summary = root / layout.NOTE_ISSUES_MD
+    if not summary.is_file() or summary.read_text("utf-8", errors="replace") != render(report):
+        message = "doesn't match note-issues.json; run `recholl issues . --write`"
+        rep.problems.append(Problem(layout.NOTE_ISSUES_MD, "", message))
 
 
 def check_commit(root: Path, rev: str) -> list[Problem]:

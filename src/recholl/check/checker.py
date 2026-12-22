@@ -1,8 +1,6 @@
 """Check notes for errors through the AI adapter (`recholl check`). Reads notes, never writes."""
 
-import hashlib
 import json
-import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -11,8 +9,8 @@ from pathlib import Path
 from unicodedata import normalize
 
 from recholl.ai.adapter import Adapter, AiError, Request
-from recholl.check.locate import Place, broken_lines, locate
-from recholl.format import layout
+from recholl.check.locate import Place, locate
+from recholl.check.report import keep_dismissed, merge_findings, text_hash
 from recholl.format.lang import note_language
 from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.grading import LANGUAGES
@@ -69,11 +67,6 @@ Reply with one JSON object and nothing else:
 - suggestion: the corrected text and, in one short sentence, why. Write it in {language_name}.
 - No mistakes: {{"issues": []}}"""
 
-BROKEN_TEXT = {
-    "uk": "Пошкоджений символ ({codes}), ймовірно після копіювання з PDF. Впишіть правильний.",
-    "en": "Broken character ({codes}), probably from copying a PDF. Type the right one.",
-}
-
 
 class BadReply(Exception):
     """The model's reply can't be read; the note stays unchecked and the run goes on."""
@@ -91,11 +84,6 @@ class CheckRun:
     cost: Decimal = Decimal(0)  # without the `unpriced` calls; the budget counts those too
     unpriced: int = 0  # calls that were billed but refused or empty
     problems: list[str] = field(default_factory=list)
-
-
-def text_hash(text: str) -> str:
-    """The same hash the server stores as the note's `content_hash`."""
-    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def build_requests(text: str, language: str, thinking: bool = True) -> list[Request]:
@@ -142,48 +130,6 @@ def parse_reply(reply: str, text: str) -> tuple[list[tuple[Place, NoteIssue]], l
     return found, dropped
 
 
-def merge_findings(text: str, language: str, found: list[tuple[Place, NoteIssue]]):
-    """Broken characters found by code first, then the AI's findings that don't overlap an
-    earlier one; in line order."""
-    kept = []
-    for place, codes in broken_lines(text):
-        suggestion = BROKEN_TEXT[language].format(codes=codes)
-        fields = dict(kind="broken_char", suggestion=suggestion)
-        kept.append((place, NoteIssue(line=place.line, quote=place.quote, **fields)))
-    broken = list(kept)
-    for place, issue in found:
-        # A different error next to a broken character is still reported.
-        rivals = broken if issue.kind == "broken_char" else kept[len(broken) :]
-        if not any(place.overlaps(other) for other, _ in rivals):
-            kept.append((place, issue))
-    return [issue for _, issue in sorted(kept, key=lambda k: (k[0].line, k[0].start))]
-
-
-def load_report(root: Path) -> NoteIssuesFile | None:
-    path = Path(root) / layout.NOTE_ISSUES
-    if not path.is_file():
-        return None
-    try:
-        return NoteIssuesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    except (ValueError, OSError) as exc:
-        # Stop: overwriting it would lose the owner's dismissals.
-        raise ValueError(f"can't read {layout.NOTE_ISSUES}: {str(exc).splitlines()[0]}") from None
-
-
-def write_report(root: Path, report: NoteIssuesFile) -> Path:
-    root = Path(root).resolve()
-    path = root / layout.NOTE_ISSUES
-    if path.resolve() != path:
-        raise ValueError(f"refusing to write through a symlink: {layout.NOTE_ISSUES}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data = report.model_dump(mode="json")
-    new = path.with_name(f".{path.name}.tmp")
-    new.unlink(missing_ok=True)  # left by a crash; never followed if it is a symlink
-    new.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(new, path)  # a crash can't leave half a report
-    return path
-
-
 def _ask(adapter: Adapter, request: Request, text: str, run: CheckRun):
     """One call, asked once more if the reply isn't readable JSON (it happens)."""
     for last in (False, True):
@@ -205,22 +151,6 @@ def _ask(adapter: Adapter, request: Request, text: str, run: CheckRun):
         except BadReply:
             if last:
                 raise
-
-
-def keep_dismissed(text: str, old: CheckedNote | None, issues: list[NoteIssue]) -> list[NoteIssue]:
-    """What the owner dismissed stays dismissed while its text is in the note, whether or not
-    this check reported it again."""
-    kept: list[tuple[Place, NoteIssue]] = []
-    for issue in old.issues if old else []:
-        if issue.status == "dismissed" and (place := locate(text, issue.quote, issue.line)):
-            fields = dict(line=place.line, quote=place.quote)
-            kept.append((place, issue.model_copy(update=fields)))
-    out = [issue for _, issue in kept]
-    for issue in issues:
-        place = locate(text, issue.quote, issue.line)
-        if not any(place and place.overlaps(other) for other, _ in kept):
-            out.append(issue)
-    return sorted(out, key=lambda i: i.line)
 
 
 def check_notes(

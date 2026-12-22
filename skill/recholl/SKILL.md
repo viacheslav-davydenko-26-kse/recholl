@@ -1,9 +1,12 @@
 ---
 name: recholl
-description: Generate Recholl quiz questions from the Markdown notes in this repo and write them under .recholl/. Use when the owner says "generate with recholl", "generate recholl questions" or asks to refresh Recholl questions for some notes.
+description: Generate Recholl quiz questions from the Markdown notes in this repo, or check the notes for errors, and write the result under .recholl/. Use when the owner says "generate with recholl", "generate recholl questions", asks to refresh Recholl questions for some notes, or says "check my notes with recholl".
 ---
 
 # Recholl: generate questions from notes
+
+**Asked to check notes for errors?** Follow `check-notes.md` next to this file instead of the
+steps below. Never check notes unless the owner asked for it.
 
 You write quiz questions for the notes in this git repo. The Recholl server trusts only files
 that pass `recholl validate`. Work from the repo root.
@@ -27,12 +30,14 @@ that pass `recholl validate`. Work from the repo root.
 4. `recholl cards . --write` refreshes the snapshots in `.recholl/cards/`.
 5. `recholl validate . --json` prints on stdout
    `{"problems": [{file, where, message}], "todo": [card ids], "questions": N, "cards": M,
-   "languages": {note path: "uk" | "en"}}` and a summary line on stderr (don't merge the two
+   "languages": {note path: "uk" | "en"},
+   "to_check": {note path: hash}, "blocked": [card ids]}` and a summary line on stderr (don't merge the two
    streams when parsing). `todo` lists cards with no fresh question; `languages` is the
    language each note's questions must use. If the owner named notes, write new questions only
    for those. Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
    `todo`, only images or links) is normal: it has no snapshot and needs no questions; mention
-   such notes in step 10.
+   such notes in step 10. `blocked` cards have an open issue in `.recholl/reports/`: they are not
+   in `todo` and get no questions. `to_check` is only for `check-notes.md`.
 6. `recholl cards . --json` prints every card: `{id, note_path, heading[], text, content_hash,
    words, sections[]}`. Read the `text` of each todo card; it is the only source of facts.
 7. For each note with todo cards, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
@@ -44,14 +49,15 @@ that pass `recholl validate`. Work from the repo root.
    - add new questions for the todo cards: **2 choice + 1 open** per card under 120 words,
      **3 choice + 1 open** for 120 words or more.
 8. `recholl validate .` prints `file: where: message` lines, then the summary on stderr. Fix
-   every problem and re-run until it exits 0. A schema error hides the other checks for that
-   file, so expect a few rounds.
+   every problem and re-run until none is left, except problems in `.recholl/reports/`: leave
+   those files alone and tell the owner to say "check my notes with recholl". A schema error
+   hides the other checks for that file, so expect a few rounds.
 9. `git add .recholl && git commit -m "chore(recholl): generate questions" -- .recholl`, then
    `recholl validate . --commit HEAD` (checks the commit touched only `.recholl/`; on success
    its output looks like plain `validate`, a failure adds `HEAD: <path>: …` lines). If it
    reports paths outside `.recholl/`, stop and tell the owner; never amend, reset or rewrite
    history yourself.
-10. Tell the owner: notes done, questions added/kept/dropped, cards skipped and why.
+10. Tell the owner: notes done, questions added/kept/dropped, cards skipped and why, blocked cards.
 
 ## File format
 One file per note: `{"note_path": "<path>.md", "questions": [...]}`, UTF-8, 2-space indent,
@@ -82,41 +88,5 @@ non-ASCII kept as is. JSON Schemas: `schemas/questions.schema.json` and
   that own words are fine.
 - Don't repeat a kept question; spread questions over the card's ideas.
 
-## Example (from `CS201-Programing_Basics/Списки.md` and `CS101-Computer_Science/Системи контролю версій.md`)
-Each question lives in its own note's file. The IDs, hashes and `source_commit` below are
-placeholders, and these are the quality-bar questions themselves: never copy them into a file.
-```json
-{
-  "card_ids": ["c_0000000000000001"],
-  "type": "choice",
-  "prompt": "Що виведе цей код?\n\n```python\nlst = [1, 2, 3]\nlst.append([4, 5])\nprint(len(lst))\n```",
-  "options": ["5", "4", "3", "TypeError"],
-  "correct": "4",
-  "explanation": "`append` додає один елемент у кінець — тут це список `[4, 5]`, тому `lst = [1, 2, 3, [4, 5]]` і довжина 4. Поелементно додає `extend` (було б 5). Списки.md › Вбудовані методи списку › Додавання та вставка",
-  "language": "uk",
-  "generated_by": "claude-code/<model id>",
-  "source_commit": "0123456789abcdef0123456789abcdef01234567",
-  "card_hashes": {
-    "c_0000000000000001": "1111111111111111111111111111111111111111111111111111111111111111"
-  }
-}
-```
-```json
-{
-  "card_ids": ["c_0000000000000002"],
-  "type": "open",
-  "prompt": "Чому Git називають децентралізованою системою контролю версій і що це дає, якщо центральний сервер зламався?",
-  "correct": "У Git кожен користувач має повну копію репозиторію з усією історією, а не лише останню версію файлів. Тому якщо центральний сервер зламався, історію можна відновити з будь-якої локальної копії.",
-  "rubric": [
-    {"points": 0.5, "criterion": "Кожен учасник має повну копію з усією історією. Терміни не обовʼязкові, якщо суть передана своїми словами."},
-    {"points": 0.5, "criterion": "Наслідок: історію можна відновити з будь-якої локальної копії."}
-  ],
-  "explanation": "Кожен користувач має повну копію всієї системи, всю історію, тому її можна відновити з будь-якого локального репозиторію. Системи контролю версій.md › Збій в роботі серверу",
-  "language": "uk",
-  "generated_by": "claude-code/<model id>",
-  "source_commit": "0123456789abcdef0123456789abcdef01234567",
-  "card_hashes": {
-    "c_0000000000000002": "2222222222222222222222222222222222222222222222222222222222222222"
-  }
-}
-```
+## Examples
+`question-examples.md` next to this file has one valid question of each type.
