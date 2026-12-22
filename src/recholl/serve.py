@@ -128,6 +128,7 @@ async def run(
             reminder = Reminder(
                 store, bot, owner_chat_id, clock, sync_notes, check, tell_issues=check_errors,
                 generate=generate_job(store, adapter, stopping),
+                tell_supply=generation_mode() == "local_agent",
             )  # fmt: skip
             scheduler = build_scheduler(reminder)
             scheduler.start()

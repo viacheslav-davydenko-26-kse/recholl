@@ -18,11 +18,14 @@ from recholl.bot.issues import announce
 from recholl.bot.quiz import start_keyboard
 from recholl.bot.send import send, send_html
 from recholl.i18n import t
+from recholl.srs.supply import low_supply
 from recholl.store.protocol import Store
 
 log = logging.getLogger(__name__)
 
 SYNC_WAIT = 40.0  # seconds; a slower sync goes on, and the reminder is still on time
+SUPPLY = "supply_checked"  # sync_state: the last date the supply of questions was checked
+MAX_NAMES = 5  # notes named in the supply reminder
 PROGRESS = "reminder_progress"  # sync_state: "<date> <messages delivered>"
 
 
@@ -37,17 +40,18 @@ class Reminder:
         check: Callable[[], object] | None = None,
         tell_issues: bool = False,
         generate: Callable[[], object] | None = None,
+        tell_supply: bool = False,
     ) -> None:
         """`sync` pulls and imports the notes. After the reminder `check` looks for errors in them,
         then `generate` writes questions. All block, so they run in a thread. `tell_issues`:
-        send a message about new ones."""
+        send a message about new ones. `tell_supply`: say when questions run out."""
         self.store, self.bot, self.chat = store, bot, owner_chat_id
         self.clock, self.sync = clock, sync
         self.busy = asyncio.Lock()  # held during a tick: shutdown waits for it
         self.check, self.tell_issues = check, tell_issues
         self._synced: date | None = None
         self._sync_task: asyncio.Future | None = None
-        self.generate = generate
+        self.generate, self.tell_supply = generate, tell_supply
         self._checking = False
         self._background: asyncio.Task | None = None
 
@@ -61,6 +65,10 @@ class Reminder:
                 await self._send_issues()
             except Exception:
                 log.exception("could not send the note issues; trying again in a minute")
+            try:
+                await self._send_supply()
+            except Exception:
+                log.exception("could not send the supply reminder; trying again in a minute")
             day = daily.due_day(self.store, self.clock())
             if day is None:
                 return
@@ -98,6 +106,34 @@ class Reminder:
             return
         lang = self._language()
         await announce(self.bot, self.chat, self.store, lang, self._stamp())
+
+    async def _send_supply(self) -> None:
+        """Once a day, in the tick after the daily reminder, when the day's sync is done: new
+        questions may be in it. The date is stored, so a restart doesn't repeat it."""
+        if not self.tell_supply or (self._sync_task is not None and not self._sync_task.done()):
+            return
+        day = daily.today(self.store, self.clock())
+        session = self.store.daily_session(day.isoformat())
+        if session is None or session.sent_at is None:
+            return
+        if self.store.sync_value(SUPPLY) == day.isoformat():
+            return
+        if supply := low_supply(self.store, day):
+            lang = self._language()
+            lines = []
+            if supply.low:
+                counts = {"count": supply.unused, "per_day": supply.per_day}
+                lines.append(t(lang, "supply_low", **counts))
+            if names := supply.empty_notes:
+                lines.append(t(lang, "supply_notes", count=len(names)))
+                lines += [f"• {name}" for name in names[:MAX_NAMES]]
+                if len(names) > MAX_NAMES:
+                    lines.append(t(lang, "supply_more", count=len(names) - MAX_NAMES))
+            lines.append(t(lang, "supply_do"))
+            if names:
+                lines.append(t(lang, "supply_ignore"))
+            await send(self.bot, self.chat, "\n".join(lines))
+        self.store.set_sync_value(SUPPLY, day.isoformat())
 
     def _language(self) -> str:
         return "uk" if self.store.setting("language") == "uk" else "en"

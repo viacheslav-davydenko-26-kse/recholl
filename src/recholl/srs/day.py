@@ -90,7 +90,6 @@ def build_day(store: Store, day: date, seed: int = 0) -> Day:
         today.append(card)
         words += card.words
 
-    ids = {c.id for c in cards}
     today_ids = {c.id for c in today}
     pools = {
         "today": [c.id for c in today],
@@ -99,16 +98,22 @@ def build_day(store: Store, day: date, seed: int = 0) -> Day:
     }
     placed = today_ids | set(pools["due"]) | set(pools["new"])
     pools["other"] = [c.id for c in cards if c.id not in placed]
-    questions = [
+    questions = askable_questions(store, cards)
+    asked = {a.question_id: a.answered_at for a in store.answers()}  # oldest first: last wins
+    quiz = _quiz(questions, pools, n_questions, rng, asked)
+    return Day(day, today, quiz, len(due), len(new))
+
+
+def askable_questions(store: Store, cards: list[CardRow]) -> list[QuestionRow]:
+    """Active questions about these selectable cards only."""
+    ids = {c.id for c in cards}
+    return [
         q
         for note in store.notes()
         if note.status == "active"
         for q in store.questions(note.id)
         if q.status == "active" and set(q.card_ids) <= ids
     ]
-    asked = {a.question_id: a.answered_at for a in store.answers()}  # oldest first: last wins
-    quiz = _quiz(questions, pools, n_questions, rng, asked)
-    return Day(day, today, quiz, len(due), len(new))
 
 
 def selectable_cards(store: Store) -> list[CardRow]:
