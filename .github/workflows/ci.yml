@@ -10,22 +10,36 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# Both jobs are required checks, so they always run and report. A PR that changes only docs
+# skips their heavy steps. A paths filter on the trigger would leave such a PR waiting forever.
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        run: scripts/ci_docs_only.sh >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v6
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked
+        if: steps.changes.outputs.docs_only != 'true'
       - run: scripts/check.sh
+        if: steps.changes.outputs.docs_only != 'true'
 
   docker-build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        run: scripts/ci_docs_only.sh >> "$GITHUB_OUTPUT"
       - run: docker build --tag recholl:ci .
+        if: steps.changes.outputs.docs_only != 'true'
