@@ -329,5 +329,6 @@ Each entry gives the decision, the options considered, why, and who decided. New
 2. **The model's line number only chooses between equal quotes.** The code finds the quote and grows it until it occurs once in the note.
 3. **Private-use characters and U+FFFD are found by code.**
 4. **`recholl check` is a command the owner runs, so it ignores the `CHECK_NOTE_ERRORS` switch,** which will control the server's own checks (M7c, M7d).
-5. **An unreadable reply is asked for once more;** after that the note stays unchecked until the next run. A budget or provider error stops the run and keeps what is done.
-6. **An unreadable report file stops the run,** so the dismissals in it are never overwritten.
+5. **An unreadable reply is asked for once more;** after that the note stays unchecked until the next run. A refused or empty reply skips only that note. A budget, key or connection error stops the run. The report is saved after each note, and a note that couldn't be checked keeps its old entry.
+6. **An unreadable report file stops the run,** so the dismissals in it are never overwritten. A dismissed issue is kept while its text is in the note, whether or not the new check reports it.
+7. **A read timeout is never retried, for any AI call** (it was, twice). It may be billed and can't be counted, so a retry could spend past what the budget knows.
