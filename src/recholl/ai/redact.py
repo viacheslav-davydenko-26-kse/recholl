@@ -19,6 +19,8 @@ _PATTERNS = (
 _TELEGRAM = re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}")
 # A web token in its cookie (`recholl_token=…`) or in a `/web` link (`…/login#…`).
 _WEB_TOKEN = re.compile(r"(recholl_token=\"?|/login#)[^\s;,'\"&]+")
+# A token for the local agent (`/agent` in the bot).
+_AGENT_TOKEN = re.compile(r"rcla_[A-Za-z0-9_-]{8,}")
 MASK = "[REDACTED]"
 
 
@@ -32,6 +34,7 @@ def scrub(text: str) -> str:
         text = text.replace(secret, MASK)
     text = _TELEGRAM.sub(MASK, text)
     text = _WEB_TOKEN.sub(rf"\1{MASK}", text)
+    text = _AGENT_TOKEN.sub(MASK, text)
     text = _PATTERNS[0].sub(MASK, text)
     text = _PATTERNS[1].sub(rf"\1 {MASK}", text)
     return _PATTERNS[2].sub(rf"\1\2{MASK}", text)

@@ -259,8 +259,9 @@ def _grade_pending(
     failure: Literal["budget", "error"] | None = None
     for item in quiz.items:
         question = store.question(item.question.id)  # a sync may have wiped it meanwhile
-        if question is None or not replace(item, question=question).to_grade:
-            continue
+        now = next((a for a in store.answers(quiz_id) if a.question_id == item.question.id), None)
+        if question is None or not replace(item, question=question, answer=now).to_grade:
+            continue  # or the owner's agent graded it: don't pay for it
         try:
             if _grade_one(store, adapter, quiz_id, question, item.answer.given, clock):
                 graded.append(question.id)
@@ -276,6 +277,48 @@ def _grade_pending(
     return Grading(tuple(graded), failure)
 
 
+def rubric_of(question: QuestionRow) -> list[dict]:
+    return json.loads(question.rubric or "[]")
+
+
+def waiting(store: Store) -> list[tuple[int, QuestionRow, AnswerRow]]:
+    """Open answers of submitted quizzes without a score, oldest first, for the owner's agent.
+    Those the AI is grading right now are left out."""
+    out = []
+    for a in store.answers():
+        if a.score is not None or is_grading(a.quiz_id):
+            continue
+        row, question = store.quiz(a.quiz_id), store.question(a.question_id)
+        if row and question and row.status == "submitted" and Item(0, question, a).to_grade:
+            out.append((a.quiz_id, question, a))
+    return out
+
+
+def save_agent_grade(
+    store: Store, quiz_id: int, question_id: str, score: float, feedback: str, by: str, at: datetime
+) -> bool:
+    """A grade from the owner's agent. False (and no change) if that answer isn't waiting."""
+    with store.transaction():
+        row, question = store.quiz(quiz_id), store.question(question_id)
+        given = next((a for a in store.answers(quiz_id) if a.question_id == question_id), None)
+        if row is None or question is None or row.status != "submitted":
+            return False
+        if not Item(0, question, given).to_grade:
+            return False
+        return _save_grade(store, quiz_id, question, score, feedback, by, at)
+
+
+def _save_grade(
+    store: Store, quiz_id: int, question: QuestionRow, score: float, feedback: str, by: str,
+    at: datetime,
+) -> bool:  # fmt: skip
+    """The score and its review, together and once. Call it inside a transaction."""
+    if not store.set_grade(quiz_id, question.id, score, feedback, by):
+        return False
+    record_answer(store, list(question.card_ids), score, at)
+    return True
+
+
 def _grade_one(
     store: Store,
     adapter: Adapter,
@@ -284,14 +327,12 @@ def _grade_one(
     given: str,
     clock: Callable[[], datetime],
 ) -> bool:
-    rubric = tuple((r["points"], r["criterion"]) for r in json.loads(question.rubric or "[]"))
+    rubric = tuple((r["points"], r["criterion"]) for r in rubric_of(question))
     case = GradingInput(question.prompt, question.correct, rubric, question.language)
     done = grade(adapter, case, given)  # never inside a transaction
     with store.transaction():  # the score and its review, together and once
         now = store.question(question.id)
         # If its note was ignored during the call, the feedback about it isn't kept.
         feedback = done.feedback if now and now.prompt else ""
-        if not store.set_grade(quiz_id, question.id, done.score, feedback, adapter.model):
-            return False
-        record_answer(store, list(question.card_ids), done.score, clock())
-        return True
+        by = adapter.model
+        return _save_grade(store, quiz_id, question, done.score, feedback, by, clock())

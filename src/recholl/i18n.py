@@ -28,7 +28,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "help": "/start: set up the daily cards\n/settings: see or change settings\n"
         "/stats: your progress\n/issues: possible errors in your notes\n"
         "/web: a link to the Today page in the browser\n"
-        "/web revoke: turn off all such links",
+        "/web revoke: turn off all such links\n"
+        "/agent: let your agent grade answers",
         "issues_new": "Possible errors in your notes: {count} new",
         "issues_rest": "Here are the first {shown}. See all: /issues",
         "issues_open": "Possible errors in your notes: {count}. Their cards wait until you fix the "
@@ -55,6 +56,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "It works until {until}. Anyone with this link can open your day, so keep it to "
         "yourself. /web revoke turns off all links.",
         "web_revoked": "Links turned off: {count}. Send /web for a new one.",
+        "agent_token": "A token for your agent. On the computer with your notes run:\n"
+        "recholl agent login\n\nAddress: {url}\nToken: {token}\n\n"
+        "Don't give the token to the agent itself, and delete this message afterwards. An earlier "
+        "token no longer works. To turn it off: /agent revoke",
+        "agent_revoked": "The agent's token is off. Send /agent for a new one.",
+        "agent_none": "The agent has no token. Send /agent for one.",
+        "agent_usage": "/agent: a token for your agent\n/agent revoke: turn it off",
+        "agent_graded": "Your agent graded your open answers: {count}. See them in History: /web",
         "web_usage": "/web: a link to the Today page\n/web revoke: turn off all links",
         "stats": "Cards learned: {learned} of {cards}\nDue today: {due}\n"
         "Answers: {answers}\nAccuracy: {accuracy}",
@@ -208,7 +217,8 @@ MESSAGES: dict[str, dict[str, str]] = {
         "/settings: переглянути або змінити налаштування\n"
         "/stats: твій прогрес\n/issues: можливі помилки в нотатках\n"
         "/web: посилання на сторінку «Сьогодні» в браузері\n"
-        "/web revoke: вимкнути всі такі посилання",
+        "/web revoke: вимкнути всі такі посилання\n"
+        "/agent: доступ для агента, що оцінює відповіді",
         "issues_new": "Нові можливі помилки в нотатках: {count}",
         "issues_rest": "Ось перші {shown}. Побачити всі: /issues",
         "issues_open": "Можливі помилки в нотатках: {count}. Їхні картки чекають, доки ти не "
@@ -235,6 +245,14 @@ MESSAGES: dict[str, dict[str, str]] = {
         "Воно діє до {until}. Будь-хто з цим посиланням може відкрити твій день, тож не "
         "передавай його нікому. /web revoke вимикає всі посилання.",
         "web_revoked": "Вимкнено посилань: {count}. Надішли /web, щоб отримати нове.",
+        "agent_token": "Токен для твого агента. На комп'ютері з нотатками запусти:\n"
+        "recholl agent login\n\nАдреса: {url}\nТокен: {token}\n\n"
+        "Самому агентові токен не показуй, а це повідомлення потім видали. Попередній токен "
+        "більше не діє. Щоб вимкнути: /agent revoke",
+        "agent_revoked": "Токен агента вимкнено. Надішли /agent, щоб отримати новий.",
+        "agent_none": "Агент не має токена. Надішли /agent, щоб отримати.",
+        "agent_usage": "/agent: токен для твого агента\n/agent revoke: вимкнути його",
+        "agent_graded": "Твій агент оцінив відкриті відповіді: {count}. Дивись в історії: /web",
         "web_usage": "/web: посилання на сторінку «Сьогодні»\n/web revoke: вимкнути всі посилання",
         "stats": "Вивчено карток: {learned} з {cards}\nНа сьогодні: {due}\n"
         "Відповідей: {answers}\nТочність: {accuracy}",

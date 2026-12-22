@@ -72,14 +72,14 @@ def valid(request: Request, token: str | None) -> bool:
     return _row(request, token) is not None
 
 
-def _bearer_token(request: Request) -> str | None:
+def bearer_token(request: Request) -> str | None:
     scheme, _, value = request.headers.get("authorization", "").partition(" ")
     return value.strip() if scheme.lower() == "bearer" and value.strip() else None
 
 
 def presented(request: Request) -> str | None:
     """The token the request carries: a Bearer header first, else the cookie."""
-    return _bearer_token(request) or request.cookies.get(COOKIE)
+    return bearer_token(request) or request.cookies.get(COOKIE)
 
 
 def _host_port(netloc: str, scheme: str) -> tuple[str | None, int | None]:
@@ -118,7 +118,7 @@ def require_token(
     del credentials  # declared so the scheme is HTTP Bearer; `presented` reads it
     if not valid(request, presented(request)):
         raise HTTPException(401, "a valid token is required", {"WWW-Authenticate": "Bearer"})
-    by_cookie = _bearer_token(request) is None
+    by_cookie = bearer_token(request) is None
     if by_cookie and request.method in UNSAFE and not same_origin(request):
         raise HTTPException(403, "cross-site request refused")
 

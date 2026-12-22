@@ -15,6 +15,9 @@ from recholl.format import layout
 from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.store.protocol import NoteCheckRow, NoteIssueRow, Store
 
+# sync_state: [id]. "Not an error" was taken back here, but the agent's report may not know yet.
+UNDONE = "issues_undone"
+TOLD = "issues_told"  # sync_state: {id: the decision the agent's last pull got}
 _FIRST = {"dismissed": 0, "open": 1, "fixed": 2}  # whose issue a finding is, if several fit
 
 
@@ -64,6 +67,7 @@ def record_findings(
     rows = [r for r in store.note_issues() if r.note_path == note_path]
     lines = _lines(text)
     pairs = _pair(rows, issues, lines)
+    undone = _undone(store)
     checked = next((c.content_hash for c in store.note_checks() if c.note_path == note_path), None)
 
     def settled(row: NoteIssueRow) -> bool:
@@ -85,7 +89,8 @@ def record_findings(
             kind=issue.kind,
             suggestion=issue.suggestion,
         )
-        if "dismissed" in (issue.status, row.status):
+        reported = "open" if row.id in undone else issue.status  # else an older decision wins
+        if "dismissed" in (reported, row.status):
             store.save_note_issue(replace(now, status="dismissed"))
         elif row.status == "open":
             store.save_note_issue(now)
@@ -162,8 +167,44 @@ def set_status(store: Store, issue_id: int, status: str) -> bool:
             return True
         if status == "fixed" and row.status == "open" and row.reopened:
             row = replace(row, last_seen_commit=None)
+        if status == "dismissed":
+            _set_undone(store, _undone(store) - {row.id})
+        elif status == "open" and row.status == "dismissed":
+            _set_undone(store, _undone(store) | {row.id})
         store.save_note_issue(replace(row, status=status))
         return True
+
+
+def _undone(store: Store) -> set[int]:
+    return set(json.loads(store.sync_value(UNDONE) or "[]"))
+
+
+def _set_undone(store: Store, ids: set[int]) -> None:
+    store.set_sync_value(UNDONE, json.dumps(sorted(ids)))
+
+
+def _told(store: Store) -> dict[str, str]:
+    return json.loads(store.sync_value(TOLD) or "{}")
+
+
+def tell_decisions(store: Store) -> list[NoteIssueRow]:
+    """`decisions`, and remember that the agent has them now."""
+    with store.transaction():
+        rows = decisions(store)
+        told = _told(store) | {str(r.id): r.status for r in rows}
+        store.set_sync_value(TOLD, json.dumps(told))
+        return rows
+
+
+def decisions(store: Store) -> list[NoteIssueRow]:
+    """For the agent's report: what is "not an error", and what was and no longer is ("open")."""
+    active = {n.path for n in store.notes() if n.status == "active"}
+    undone = _undone(store)
+    return [
+        r if r.status == "dismissed" else replace(r, status="open")
+        for r in store.note_issues()
+        if r.note_path in active and (r.status == "dismissed" or r.id in undone)
+    ]
 
 
 def open_issues(store: Store) -> list[NoteIssueRow]:
@@ -190,13 +231,38 @@ def forget_notes(store: Store, ignored: Callable[[str], bool]) -> None:
     for path in filter(ignored, paths):
         store.delete_note_issues(path)
         store.delete_note_check(path)
+    left = {r.id for r in store.note_issues()}  # a deleted row's ID can be given to a new one
+    if _undone(store) - left:
+        _set_undone(store, _undone(store) & left)
+    told = {i: status for i, status in _told(store).items() if int(i) in left}
+    if told != _told(store):
+        store.set_sync_value(TOLD, json.dumps(told))
 
 
 def _dismiss_known(store: Store, note: CheckedNote, text: str) -> None:
     quotes = {i.quote for i in note.issues if i.status == "dismissed" and i.quote in text}
+    undone = _undone(store)
     for row in store.note_issues():
+        if row.id in undone:
+            continue
         if row.note_path == note.note_path and row.quote in quotes and row.status == "open":
             store.save_note_issue(replace(row, status="dismissed"))
+
+
+def _forget_undone(store: Store, note: CheckedNote) -> None:
+    """The report shows an undone issue as open: from now on its word counts again. Not if the
+    agent only heard of the dismissal: then this report is older and that one is on its way."""
+    quotes = {i.quote for i in note.issues if i.status == "open"}
+    told = _told(store)
+    agreed = {
+        r.id
+        for r in store.note_issues()
+        if r.note_path == note.note_path
+        and r.quote in quotes
+        and told.get(str(r.id)) != "dismissed"
+    }
+    if (undone := _undone(store)) & agreed:
+        _set_undone(store, undone - agreed)
 
 
 def import_report(store: Store, root: Path, texts: Callable[[str], str | None], commit: str):
@@ -219,6 +285,7 @@ def import_report(store: Store, root: Path, texts: Callable[[str], str | None], 
         text = texts(note.note_path)
         if text is None:
             continue
+        _forget_undone(store, note)
         if text_hash(text) != note.content_hash:
             _dismiss_known(store, note, text)
             continue

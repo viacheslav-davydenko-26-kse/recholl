@@ -153,7 +153,8 @@ def tidy(
             problems += bad
         else:
             notes.append(note)
-            if note != before.get(note.note_path):  # an old entry may wait for its next check
+            # An old entry may wait for its next check; the owner's decisions can still change.
+            if _undecided(note) != _undecided(before.get(note.note_path)):
                 problems.append(f"{note.note_path}: content_hash is not the one in `to_check`")
     listed = {n.note_path for n in report.notes}
     for path, old in before.items():
@@ -164,6 +165,13 @@ def tidy(
         ):
             notes.append(old)
     return report.model_copy(update=dict(notes=notes)), problems
+
+
+def _undecided(note: CheckedNote | None) -> CheckedNote | None:
+    if note is None:
+        return None
+    issues = [i.model_copy(update=dict(status="open")) for i in note.issues]
+    return note.model_copy(update=dict(issues=issues))
 
 
 def _tidy_note(

@@ -1,12 +1,14 @@
 ---
 name: recholl
-description: Generate Recholl quiz questions from the Markdown notes in this repo, or check the notes for errors, and write the result under .recholl/. Use when the owner says "generate with recholl", "generate recholl questions", asks to refresh Recholl questions for some notes, or says "check my notes with recholl".
+description: Generate Recholl quiz questions from the Markdown notes in this repo, check the notes for errors, or grade the owner's open answers. Writes only under .recholl/. Use when the owner says "generate with recholl", "generate recholl questions", asks to refresh Recholl questions for some notes, says "check my notes with recholl" or "grade my recholl answers".
 ---
 
 # Recholl: generate questions from notes
 
 **Asked to check notes for errors?** Follow `check-notes.md` next to this file instead of the
 steps below. Never check notes unless the owner asked for it.
+
+**Asked only to grade answers?** Follow `grade-answers.md` next to this file instead.
 
 You write quiz questions for the notes in this git repo. The Recholl server trusts only files
 that pass `recholl validate`. Work from the repo root.
@@ -27,6 +29,13 @@ that pass `recholl validate`. Work from the repo root.
    (nothing staged anywhere). If not, stop and ask the owner to commit or discard those
    changes first.
 3. `git pull`, then `git rev-parse HEAD`: this full hash is `source_commit` for every new question.
+   Then `recholl agent pull .` asks the server what waits for you. It prints
+   `{"answers", "more_answers", "cards", "issues_changed"}`: `cards` are IDs of cards whose
+   questions are used up or running out. It also copies the owner's "not an error" decisions
+   into `.recholl/reports/`, which step 9 commits. If it fails, go on without it (no `cards`, no
+   `answers`) and tell the owner its message in step 11. Never open or print its login file.
+   If `git log --oneline @{u}.. -- .recholl/questions` prints commits, ignore `cards`: the server
+   hasn't seen those questions yet, so it asks for the same cards again.
 4. `recholl cards . --write` refreshes the snapshots in `.recholl/cards/`.
 5. `recholl validate . --json` prints on stdout
    `{"problems": [{file, where, message}], "todo": [card ids], "questions": N, "cards": M,
@@ -34,20 +43,23 @@ that pass `recholl validate`. Work from the repo root.
    "to_check": {note path: hash}, "blocked": [card ids]}` and a summary line on stderr (don't merge the two
    streams when parsing). `todo` lists cards with no fresh question; `languages` is the
    language each note's questions must use. If the owner named notes, write new questions only
-   for those. Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
+   for those (`cards` too). Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
    `todo`, only images or links) is normal: it has no snapshot and needs no questions; mention
-   such notes in step 10. `blocked` cards have an open issue in `.recholl/reports/`: they are not
+   such notes in step 11. `blocked` cards have an open issue in `.recholl/reports/`: they are not
    in `todo` and get no questions. `to_check` is only for `check-notes.md`.
 6. `recholl cards . --json` prints every card: `{id, note_path, heading[], text, content_hash,
-   words, sections[]}`. Read the `text` of each todo card; it is the only source of facts.
-7. For each note with todo cards, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
+   words, sections[]}`. Read the `text` of each todo card and of those in `cards` (step 3); it is the only source of facts.
+7. For each note with todo cards or cards from `cards`, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
    (`a/b.md` → `.recholl/questions/a/b.json`) if it exists:
    - keep every question whose cards all exist and whose `card_hashes` equal their current
      `content_hash`; do not touch its text or key order;
    - drop questions whose cards are missing or stale (hash changed), in any note; delete a
      questions file whose note is gone or ignored;
    - add new questions for the todo cards: **2 choice + 1 open** per card under 120 words,
-     **3 choice + 1 open** for 120 words or more.
+     **3 choice + 1 open** for 120 words or more;
+   - for each card in `cards` from step 3 that still exists and isn't in `todo` or `blocked`, add
+     as many new ones and keep the old. Ask about ideas or cases its questions don't cover yet. If
+     the card has nothing new to ask, skip it and say so in step 11.
 8. `recholl validate .` prints `file: where: message` lines, then the summary on stderr. Fix
    every problem and re-run until none is left, except problems in `.recholl/reports/`: leave
    those files alone and tell the owner to say "check my notes with recholl". A schema error
@@ -57,7 +69,8 @@ that pass `recholl validate`. Work from the repo root.
    its output looks like plain `validate`, a failure adds `HEAD: <path>: …` lines). If it
    reports paths outside `.recholl/`, stop and tell the owner; never amend, reset or rewrite
    history yourself.
-10. Tell the owner: notes done, questions added/kept/dropped, cards skipped and why, blocked cards.
+10. If step 3 gave `answers`, grade them now: follow `grade-answers.md` next to this file.
+11. Tell the owner: notes done, questions added/kept/dropped, cards skipped and why, blocked cards, answers graded.
 
 ## File format
 One file per note: `{"note_path": "<path>.md", "questions": [...]}`, UTF-8, 2-space indent,
