@@ -339,3 +339,4 @@ Each entry gives the decision, the options considered, why, and who decided. New
 3. **A changed note is not a `validate` problem,** only listed in `to_check`, as `todo` does for questions. An open issue whose text is gone blocks nothing.
 4. **Cards with an open issue leave `todo`** and are listed in `blocked`. `validate` and the daily selection share one rule (`check/report.blocked_cards`).
 5. **The agent checks notes only when asked;** that request is the opt-in on the agent's side. `CHECK_NOTE_ERRORS` is for the server (M7c).
+6. **The rule against reporting foreign words and accepted word forms stays (owner).** It was written after seeing the false positives on the two test notes; without it, 2 of 3 skill runs met the target instead of 3 of 3.
