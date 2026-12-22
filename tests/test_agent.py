@@ -226,8 +226,10 @@ def test_a_revoked_or_replaced_token_gets_401(store: SqliteStore) -> None:
 def test_the_bot_issues_and_revokes_it(store: SqliteStore, caplog) -> None:
     chat = Chatting(store)
     with caplog.at_level(logging.DEBUG):
-        [text] = texts(chat.say("/agent"))
-        token = re.search(r"rcla_\S+", text)[0]
+        [message] = chat.say("/agent")
+        text = message.text
+        token = re.search(r"<code>(rcla_[\w-]+)</code>", text)[1]  # Telegram copies it on a tap
+        assert message.parse_mode == "HTML"
         assert api(store, token).get("/api/agent/pending").status_code == 200
         logging.getLogger("x").warning("oops")
     assert "recholl agent login" in text and token not in caplog.text
