@@ -1,7 +1,7 @@
 """M8a: generate questions with the real AI and print them for reading. Costs money.
 
     uv run --env-file .env python scripts/eval_generation.py tests/fixtures/notes --out DIR
-        [--cards N] [--no-thinking] [--seed S] [--limit USD]
+        [--cards N] [--no-thinking] [--seed S] [--skip DIR ...] [--limit USD]
 
 Never writes to the notes. `--out` gets `sheet.md` (each question next to its card), `run.json`
 (tokens and cost) and `replies.json` (raw replies, for a recorded test). For your own notes use a
@@ -46,6 +46,12 @@ def pick(cards: list[Card], count: int, seed: int) -> list[Card]:
     return [g[i] for i in range(longest) for g in groups if i < len(g)][:count]
 
 
+def asked_before(runs: list[Path]) -> set[str]:
+    """Cards with a reply in these runs. A card refused by `--limit` has none and may be asked."""
+    replies = [json.loads((run / "replies.json").read_text(encoding="utf-8")) for run in runs]
+    return {card_id for run in replies for card_id, texts in run.items() if texts}
+
+
 def sheet(card: Card, result: Generated) -> str:
     rows = [f"## {card.note_path} › {' › '.join(card.heading)}\n"]
     quoted = "\n".join(f"> {line}" for line in card.text.split("\n"))
@@ -76,6 +82,9 @@ def main() -> int:
         parser.error("--cards must be at least 1")
     if args.out.resolve().is_relative_to(args.notes.resolve()):
         parser.error("--out must not be inside the notes")
+    for run_dir in args.skip:
+        if not (run_dir / "replies.json").is_file():
+            parser.error(f"--skip: {run_dir} holds no run")
     if (args.out / "run.json").exists():
         parser.error(f"{args.out} already holds a run; every paid run is kept")
     cards = cards_for_dir(args.notes)
@@ -83,8 +92,10 @@ def main() -> int:
         note: note_language(c.text for c in cards if c.note_path == note) or "en"
         for note in {c.note_path for c in cards}
     }
-    known = {i for run in args.skip for i in json.loads((run / "replies.json").read_text("utf-8"))}
+    known = asked_before(args.skip)
     cards = [c for c in cards if c.id not in known]
+    if not cards:
+        parser.error("no cards left to ask about")
     chosen = cards if args.cards is None else pick(cards, args.cards, args.seed)
     config = AiConfig.from_env()
     store = SqliteStore.open_default()
