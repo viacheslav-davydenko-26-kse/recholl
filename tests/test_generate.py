@@ -86,12 +86,24 @@ def test_the_citation_does_not_break_a_code_block() -> None:
             "Варіант 4 виникає, якщо рахувати з одиниці.",
             "Варіант 4 виникає, якщо рахувати з одиниці.",
         ),
+        ("The **last** option is wrong. Lists\nkeep order.", "Lists\nkeep order."),
+        ("True. Lists keep order, e.g. the first option ignores it. Fine.", "True. Fine."),
+        ("Перші два варіанти хибні. Порядок є.", "Порядок є."),
+        ("Другорядний варіант теж є.", "Другорядний варіант теж є."),
+        ("The first option of `ls` is `-l`.", "The first option of `ls` is `-l`."),
+        ("Two facts:\n\n- a.\n- b.\n\nThe last option is wrong.", "Two facts:\n\n- a.\n- b."),
     ],
 )
 def test_an_explanation_does_not_name_an_option_by_its_place(said, kept) -> None:
     (one,), _ = parse(choice(explanation=said))
     assert one.explanation == f"{kept} Lists.md › One › Three"
     assert parse(choice(explanation="See the first option."))[0] == []
+
+
+def test_dropping_a_sentence_keeps_the_code_before_it() -> None:
+    code = "It runs twice.\n```python\n# Done. The first option\nprint(1)\n```"
+    (one,), _ = parse(choice(explanation=f"{code}\nThe third option counts from one."))
+    assert one.explanation == f"{code}\n\nLists.md › One › Three"
 
 
 def test_headings_ignore_comments_in_code() -> None:

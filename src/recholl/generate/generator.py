@@ -22,11 +22,16 @@ MAX_TOKENS_THINKING = 16_000  # thinking counts toward the limit
 SHORT_CARD = 120  # words; a shorter card gets one choice question less (decisions: M2, 5)
 
 # "The third option": the options are shuffled before they are shown, so this names a wrong one.
+# Catches the common forms only; "the first option of `ls`" is about something else.
 _BY_POSITION = re.compile(
-    r"\b(first|second|third|fourth|last) (option|choice)\b"
-    r"|\b(перш|друг|трет|четверт|останн)\w* варіант",
+    r"\b(first|second|third|fourth|last)\W{1,4}((two|three)\s+)?(option|choice)s?\b(?!\s+of\b)"
+    r"|\b(перш|друг|трет|четверт|останн)(ий|ій|ого|ього|ому|ьому|им|ім|і|их|іх)"
+    r"\W{1,4}((два|три)\s+)?варіант",
     re.IGNORECASE,
 )
+_FENCED = re.compile(r"(```.*?(?:```|\Z))", re.DOTALL)
+# Not before a lowercase letter: "e.g. the" is inside a sentence.
+_SENTENCE_END = re.compile(r"((?<=[.!?])[ \t]+(?=[^\sa-zа-яіїєґ])|\s*\n\s*)")
 
 SYSTEM = """You write quiz questions that help a student remember their own study notes. You get \
 one card, a piece of a note, and write exactly {choice} multiple-choice questions and {open} open \
@@ -160,8 +165,16 @@ def _without_positions(text: str) -> str:
     """Without the sentences that name an option by its place."""
     if not _BY_POSITION.search(text):
         return text
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    return " ".join(s for s in sentences if not _BY_POSITION.search(s))
+    kept = []
+    for n, part in enumerate(_FENCED.split(text)):
+        if n % 2:  # code
+            kept.append(part)
+            continue
+        pieces = _SENTENCE_END.split(part)  # sentence, the space after it, sentence, …
+        for sentence, space in zip(pieces[::2], [*pieces[1::2], ""], strict=True):
+            if not _BY_POSITION.search(sentence):
+                kept += [sentence, space]
+    return "".join(kept).strip()
 
 
 def _question(
