@@ -370,7 +370,7 @@ def _agent_grade(by: str, file: Path | None) -> int:
 
 
 def cmd_export(file: str) -> int:
-    from recholl.export.archive import build_archive
+    from recholl.export.archive import build_archive, write_private
     from recholl.store.sqlite import DB_FILE, SqliteStore, data_dir
 
     path = data_dir() / DB_FILE
@@ -388,8 +388,7 @@ def cmd_export(file: str) -> int:
             sys.stdout.buffer.write(data)
             sys.stdout.buffer.flush()
         else:
-            with open(file, "xb") as out:  # never over an older backup
-                out.write(data)
+            write_private(Path(file), data)  # never over an older backup
     except (OSError, sqlite3.Error) as exc:
         print(f"recholl: can't export: {exc}", file=sys.stderr)
         return 2
@@ -399,16 +398,18 @@ def cmd_export(file: str) -> int:
 
 def cmd_import(file: str, replace: bool) -> int:
     from recholl.export.restore import ArchiveError, restore
+    from recholl.lock import Busy, data_lock
     from recholl.store.sqlite import SqliteStore, data_dir
 
     try:
         data = sys.stdin.buffer.read() if file == "-" else Path(file).read_bytes()
-        store = SqliteStore.open_default()
-        try:
-            done = restore(store, data, datetime.now(UTC), data_dir() / "exports", replace)
-        finally:
-            store.close()
-    except (ArchiveError, OSError, sqlite3.Error) as exc:
+        with data_lock(data_dir()):  # a running server would go on with what it read before
+            store = SqliteStore.open_default()
+            try:
+                done = restore(store, data, datetime.now(UTC), data_dir() / "exports", replace)
+            finally:
+                store.close()
+    except (ArchiveError, Busy, OSError, sqlite3.Error) as exc:
         print(f"recholl: can't import: {exc}", file=sys.stderr)
         return 2
     if done.backup:

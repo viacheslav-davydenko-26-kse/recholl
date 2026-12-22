@@ -7,8 +7,10 @@
 
 import io
 import json
+import os
 import zipfile
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from recholl import __version__
 from recholl.api.agent import TOKEN as AGENT_TOKEN
@@ -38,10 +40,33 @@ def without_tokens(tables: Tables) -> Tables:
     return tables | {"sync_state": state}
 
 
-def build_archive(store: Store, now: datetime) -> bytes:
+def write_private(path: Path, data: bytes) -> None:
+    """A new file that only its owner can read: it holds the text of the notes."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with open(fd, "wb") as out:
+            out.write(data)
+    except BaseException:  # e.g. a full disk: half a backup must not look like one
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _without_ignored_text(tables: Tables) -> Tables:
+    """An ignored note's questions are blank in the store, but answers to them may quote it."""
+    blank = {q["id"] for q in tables["question"] if not q["prompt"]}
+    answers = [
+        a | {"given": "", "feedback": None} if a["question_id"] in blank else a
+        for a in tables["answer"]
+    ]
+    return tables | {"answer": answers}
+
+
+def build_archive(store: Store, now: datetime, content: bool = True) -> bytes:
+    """Without `content` only `progress.json`, made without looking into the rows, so a damaged
+    database can still be saved."""
     with store.transaction():  # one moment, also while the server is running
-        tables = without_tokens(store.dump(TABLES))
-        files = _content(store)
+        tables = _without_ignored_text(without_tokens(store.dump(TABLES)))
+        files = _content(store) if content else {}
     progress = {
         "format": ARCHIVE_FORMAT,
         "database_version": store.version,

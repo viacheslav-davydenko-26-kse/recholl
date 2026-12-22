@@ -443,6 +443,9 @@ Build details (Claude, cheap to change):
 2. **The rows go through the usual migrations** in a temporary in-memory database at the archive's version, so an old archive keeps working after the tables change. A newer archive is refused.
 3. **Access tokens are left out,** also as hashes, and the new server's own tokens survive an import.
 4. **An import never lowers the month's AI spending:** the calls in the archive and on the server are joined, and a call in both counts once. Otherwise restoring a backup would give the budget back.
-5. **Import refuses a server with answers or reviews** unless `--replace` is given. It then first writes an archive of what was there to `$DATA_DIR/exports/`.
+5. **Import refuses a server with answers or reviews** unless `--replace` is given. Whatever was there, also only settings, is first saved to `$DATA_DIR/exports/`; that copy is made without parsing the rows, so `--replace` can repair a damaged database.
 6. **`recholl export` never overwrites a file.**
 7. **A new table fails a test** until it is exported or listed as left out.
+8. **Every value the server parses is checked before an import** (JSON, dates, numbers, costs ≥ 0), and an archive must have exactly the tables of its database version. Reviewer finding: SQLite alone took a cost of -100 and an archive without answers.
+9. **`serve` holds a lock on the data folder** (`server.lock`), so an import refuses to run next to a server, and a second server on the same folder refuses to start.
+10. **Answers to an ignored note's questions are blank in the archive,** because they may quote it. The server itself keeps them as before.

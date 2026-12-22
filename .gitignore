@@ -43,3 +43,7 @@ exports/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Backups (`recholl export`): they hold the text of the notes
+recholl-*.zip
+*.part

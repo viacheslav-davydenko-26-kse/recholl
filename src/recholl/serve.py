@@ -25,8 +25,9 @@ from recholl.check.config import check_note_errors
 from recholl.check.server import check_changed_notes, write_server_report
 from recholl.generate.config import generation_mode, generation_timing
 from recholl.generate.server import generate_missing
+from recholl.lock import Busy, data_lock
 from recholl.store.protocol import Store
-from recholl.store.sqlite import SqliteStore
+from recholl.store.sqlite import SqliteStore, data_dir
 from recholl.sync import git
 from recholl.sync.run import SyncConfig, fetch, sync
 
@@ -185,6 +186,15 @@ def main(host: str, port: int) -> int:
     except (BotConfigError, AiError, ValueError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
+    try:
+        with data_lock(data_dir()):
+            return _serve(host, port, config, base_url, ai)
+    except Busy as exc:
+        print(f"recholl: {exc}", file=sys.stderr)
+        return 2
+
+
+def _serve(host: str, port: int, config: BotConfig | None, base_url: str, ai: AiConfig) -> int:
     store = SqliteStore.open_default()
     try:
         if config is None:

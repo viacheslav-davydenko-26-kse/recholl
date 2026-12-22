@@ -106,22 +106,30 @@ Lets the agent in your notes repo grade open answers without an AI key, take ove
 ## Backup and moving to another computer (M9)
 **Back up:** send `/export` to the bot, or on the server (this one doesn't go through Telegram):
 ```
-docker compose exec -T recholl recholl export - > recholl-backup.zip
+docker compose exec -T recholl recholl export - > new.part && mv new.part recholl-$(date +%F).zip
 ```
-The file holds the text of your notes, so keep it private. `.recholl/` in it is the content, `progress.json` is everything (import reads only that). It has no `.env`, keys or access tokens.
+The `.part` step matters: with `> backup.zip` alone, the shell empties an older backup of that name even when the export then fails. The file holds the text of your notes, so keep it private. `.recholl/` in it is the content, `progress.json` is everything (import reads only that). It has no `.env`, keys or access tokens.
 
-**Move or restore:**
-1. On the old computer: export, then `docker compose down`. Two servers with one bot token break each other.
-2. On the new one: clone this repo and copy over the .zip, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`.
-3. Build and import before the first start:
+**Move to another computer:**
+1. On the old one, update and rebuild (`git pull && docker compose build`), because an older version has no `export`. Then stop the server and export, so no answer is lost in between:
+   ```
+   docker compose stop recholl
+   docker compose run --rm -T recholl recholl export - > new.part && mv new.part recholl-move.zip
+   ```
+   Go on only if it said `exported … bytes`. Keep the old server stopped: two servers with one bot token break each other.
+2. On the new one: clone this repo and copy over `recholl-move.zip`, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`.
+3. Import before the first start:
    ```
    docker compose build
-   docker compose run --rm -T recholl recholl import - < recholl-backup.zip
+   docker compose run --rm -T recholl recholl import - < recholl-move.zip
    docker compose up -d
    ```
 4. Send `/stats` to the bot: the numbers are the old ones. Then send `/web` and `/agent` again, because old links and tokens don't work there.
+5. When that works, run `docker compose down` on the old computer. Its data volume stays until you remove it.
 
-- Import refuses a server that already has progress. `--replace` overwrites it and first saves what was there to `exports/` in the data folder; importing that file undoes it.
+**Restore on the same server:** `docker compose stop recholl`, the import command with `--replace`, then `docker compose up -d`. Import refuses to run next to a running server.
+
+- Import refuses a server that already has progress; `--replace` overwrites it. Whatever was there is first saved to `exports/` in the data folder, and importing that file undoes it.
 - The month's AI spending is never lowered by an import.
 - An archive from an older Recholl works; one from a newer version asks you to update first.
 

@@ -5,6 +5,7 @@ import json
 import shutil
 import sqlite3
 import zipfile
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +27,8 @@ from recholl.export.archive import LEFT_OUT, PROGRESS, TABLES, build_archive, fi
 from recholl.export.restore import ArchiveError, read_archive, restore
 from recholl.format import layout
 from recholl.format.validate import validate_repo
+from recholl.lock import data_lock
+from recholl.serve import main as serve_main
 from recholl.srs.day import build_day
 from recholl.store.protocol import (
     NoteCheckRow,
@@ -130,8 +133,9 @@ def test_progress_is_replaced_only_when_asked_and_a_copy_is_kept(
     assert build_archive(store, LATER) == before and not (tmp_path / "exports").exists()
 
     done = restore(store, earlier, LATER, tmp_path / "exports", replace=True)
-    assert store.answers() == [] and done.backup.read_bytes() == before
-    restore(store, done.backup.read_bytes(), LATER, tmp_path / "exports", replace=False)
+    assert store.answers() == [] and progress(done.backup.read_bytes()) == progress(before)
+    assert done.backup.stat().st_mode & 0o777 == 0o600
+    restore(store, done.backup.read_bytes(), MORNING, tmp_path / "exports", replace=False)
     assert build_archive(store, LATER) == before  # undone
 
 
@@ -141,8 +145,8 @@ def test_a_restore_never_gives_the_budget_back(store: SqliteStore, tmp_path: Pat
     store.add(call)  # the same call twice: both count
     store.add(UsageRow(DAY1, "check", "m", 9, 9, Decimal("1.5")))
     spent = store.spent("2026-12")
-    for _ in range(2):
-        restore(store, data, LATER, tmp_path, replace=True)
+    for day in range(2):
+        restore(store, data, LATER + timedelta(days=day), tmp_path, replace=True)
         assert store.spent("2026-12") == spent
 
 
@@ -168,7 +172,20 @@ def test_a_damaged_or_foreign_archive_changes_nothing(
         "columns": changed(good, tables=tables | {"settings": [{"key": "a", "x": "b"}]}),
         "value": changed(good, tables=tables | {"settings": [{"key": "a", "value": []}]}),
         "orphan": changed(good, tables=tables | {"card": orphan}),
+        "no tables": changed(good, tables={}),
+        "a table less": changed(good, tables={k: v for k, v in tables.items() if k != "answer"}),
+        "a table more": changed(good, tables=tables | {"web_token": []}),
     }
+    for table, column, value in (
+        ("card", "heading", "x{"), ("card", "sections", "{}"), ("question", "card_hashes", "[]"),
+        ("question", "options", "x"), ("review_state", "due", "zz"),
+        ("review_state", "due", "2026-12-20"), ("review_state", "stability", "x"),
+        ("ai_usage", "cost", "NaN"), ("ai_usage", "cost", "abc"), ("ai_usage", "cost", "-100"),
+        ("ai_usage", "date", "zz"), ("quiz", "question_ids", "x"), ("answer", "score", "x"),
+    ):  # fmt: skip
+        first, *rest = tables[table]
+        rows = [first | {column: value}, *rest]
+        bad[f"{column}={value}"] = changed(good, tables=tables | {table: rows})
     before = build_archive(fresh, LATER)
     for name, data in bad.items():
         with pytest.raises(ArchiveError):
@@ -263,3 +280,53 @@ def test_export_works_while_another_connection_writes(tmp_path: Path) -> None:
     other.commit()
     assert any(r["key"] == "x" for r in progress(build_archive(store, LATER))["tables"]["settings"])
     assert datetime.fromisoformat(progress(build_archive(store, LATER))["created_at"]).tzinfo == UTC
+
+
+def test_a_corrupted_or_lying_zip_is_refused(store: SqliteStore, fresh, tmp_path, monkeypatch):
+    good = build_archive(store, LATER)
+    middle = good.index(PROGRESS.encode()) + 200
+    for at in range(middle, middle + 2000, 50):
+        data = bytearray(good)
+        data[at] ^= 0xFF
+        with pytest.raises(ArchiveError):
+            read_archive(bytes(data))
+    monkeypatch.setattr("recholl.export.restore.MAX_BYTES", 1000)
+    with pytest.raises(ArchiveError, match="too big"):
+        read_archive(good)
+
+
+def test_replace_repairs_a_database_with_unreadable_rows(store: SqliteStore, tmp_path) -> None:
+    good = build_archive(store, LATER)
+    store._run("UPDATE card SET heading = 'x{'")
+    done = restore(store, good, LATER, tmp_path, replace=True)
+    assert build_archive(store, LATER) == good
+    assert progress(done.backup.read_bytes())["tables"]["card"][0]["heading"] == "x{"
+
+
+def test_settings_alone_are_saved_before_an_import(store, fresh: SqliteStore, tmp_path) -> None:
+    fresh.set_setting("notify_time", "07:00")
+    done = restore(fresh, build_archive(store, LATER), LATER, tmp_path, replace=False)
+    saved = progress(done.backup.read_bytes())["tables"]["settings"]
+    assert saved == [{"key": "notify_time", "value": "07:00"}]
+
+
+def test_answers_about_an_ignored_note_are_blank_in_the_archive(store: SqliteStore) -> None:
+    answer = store.answers()[0]
+    question = store.question(answer.question_id)
+    store.save_question(replace(question, prompt="", options=None, correct="", status="retired"))
+    rows = progress(build_archive(store, LATER))["tables"]["answer"]
+    [row] = [r for r in rows if r["question_id"] == answer.question_id]
+    assert (row["given"], row["feedback"], row["score"]) == ("", None, answer.score)
+    assert store.answers()[0] == answer  # the server keeps it
+
+
+def test_no_import_and_no_second_server_while_one_runs(tmp_path, monkeypatch, capsys) -> None:
+    used_store(tmp_path / "data" / DB_FILE).close()
+    target = tmp_path / "backup.zip"
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    with data_lock(tmp_path / "data"):
+        assert main(["export", str(target)]) == 0  # reading is fine
+        assert main(["import", str(target), "--replace"]) == 2
+        assert serve_main("127.0.0.1", 0) == 2
+        assert capsys.readouterr().err.count("stop it first") == 2
+    assert main(["import", str(target), "--replace"]) == 0

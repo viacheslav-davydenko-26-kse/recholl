@@ -178,6 +178,9 @@ class SqliteStore:
     def _columns(self, table: str) -> list[str]:
         return [r[1] for r in self._rows(f"PRAGMA table_info({table})")]
 
+    def has_table(self, name: str) -> bool:
+        return bool(self._columns(name))
+
     def dump(self, names: Iterable[str]) -> Tables:
         out = {}
         for name in names:
