@@ -7,7 +7,7 @@ from aiogram import Dispatcher, F, Router
 from aiogram.types import Message
 
 from recholl.ai.adapter import Adapter
-from recholl.bot import agent, day, issues, quiz, settings, web
+from recholl.bot import agent, day, export, issues, quiz, settings, web
 from recholl.bot.config import DEFAULT_WEB_BASE_URL
 from recholl.bot.owner import OwnerOnly
 from recholl.i18n import t
@@ -40,7 +40,7 @@ def build_dispatcher(
     dp.update.outer_middleware(OwnerOnly(owner_chat_id))
     dp.update.outer_middleware(dp.fsm)
     dp.include_routers(settings.router(), day.router(), web.router(web_base_url))
-    dp.include_router(agent.router(web_base_url))
+    dp.include_routers(agent.router(web_base_url), export.router())
     # Commands before the quiz: typed text goes to an open question, but a command must not.
     dp.include_routers(issues.router(check_errors), quiz.router(), _fallback())
     return dp

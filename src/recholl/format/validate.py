@@ -59,7 +59,7 @@ def _by_note(cards: list[Card]) -> dict[str, list[Card]]:
     return out
 
 
-def _snapshots(cards: list[Card]) -> dict[str, str]:
+def card_files(cards: list[Card]) -> dict[str, str]:
     """`.recholl/cards/...json` path → the text `write_cards` writes there."""
     return {
         layout.data_path(layout.CARDS, note): json.dumps(
@@ -147,7 +147,7 @@ def validate_repo(root: Path) -> Report:
     merged_into = {s: c.id for c in cards for s in c.sections[1:]}
     card_note = {c.id: c.note_path for c in cards}
 
-    expected = _snapshots(cards)
+    expected = card_files(cards)
     on_disk = dict(_files(root, layout.CARDS))
     for rel in sorted(expected.keys() - on_disk.keys()):
         rep.problems.append(Problem(rel, "", f"missing; {STALE_SNAPSHOT}"))
@@ -251,7 +251,7 @@ def write_cards(root: Path) -> list[str]:
     base = root.resolve() / layout.CARDS
     if (root / layout.CARDS).resolve() != base:
         raise ValueError(f"refusing to write through a symlink: {layout.CARDS}")
-    expected = _snapshots(cards_for_dir(root))
+    expected = card_files(cards_for_dir(root))
     changed = []
     for rel, text in expected.items():
         path = root / rel

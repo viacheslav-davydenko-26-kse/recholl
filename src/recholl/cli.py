@@ -8,7 +8,7 @@ import sys
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from recholl import __version__
@@ -64,6 +64,13 @@ def build_parser() -> argparse.ArgumentParser:
         "file", type=Path, nargs="?", help="deleted once sent (default: standard input)"
     )
     post.add_argument("--by", required=True, help="who graded, like claude-code/<model id>")
+    export = sub.add_parser("export", help="save content and progress to a .zip")
+    export.add_argument("file", help="the new file, or - for standard output")
+    restore = sub.add_parser("import", help="restore an export on this server")
+    restore.add_argument("file", help="the .zip, or - for standard input")
+    restore.add_argument(
+        "--replace", action="store_true", help="also over existing progress (a copy is saved)"
+    )
     serve = sub.add_parser("serve", help="run the API, the bot and the daily reminder")
     serve.add_argument("--host", default="127.0.0.1", help="address for the API")
     serve.add_argument("--port", type=int, default=8000, help="port for the API")
@@ -362,6 +369,56 @@ def _agent_grade(by: str, file: Path | None) -> int:
     return 0
 
 
+def cmd_export(file: str) -> int:
+    from recholl.export.archive import build_archive, write_private
+    from recholl.store.sqlite import DB_FILE, SqliteStore, data_dir
+
+    path = data_dir() / DB_FILE
+    try:
+        if not path.is_file():  # opening it would make an empty one
+            raise FileNotFoundError(f"no database at {path}")
+        if file == "-" and sys.stdout.isatty():
+            raise OSError("this would print a .zip to the terminal: add > file.zip")
+        store = SqliteStore(path)
+        try:
+            data = build_archive(store, datetime.now(UTC))
+        finally:
+            store.close()
+        if file == "-":
+            sys.stdout.buffer.write(data)
+            sys.stdout.buffer.flush()
+        else:
+            write_private(Path(file), data)  # never over an older backup
+    except (OSError, sqlite3.Error) as exc:
+        print(f"recholl: can't export: {exc}", file=sys.stderr)
+        return 2
+    print(f"exported {len(data)} bytes; it holds the text of your notes", file=sys.stderr)
+    return 0
+
+
+def cmd_import(file: str, replace: bool) -> int:
+    from recholl.export.restore import ArchiveError, restore
+    from recholl.lock import Busy, data_lock
+    from recholl.store.sqlite import SqliteStore, data_dir
+
+    try:
+        data = sys.stdin.buffer.read() if file == "-" else Path(file).read_bytes()
+        with data_lock(data_dir()):  # a running server would go on with what it read before
+            store = SqliteStore.open_default()
+            try:
+                done = restore(store, data, datetime.now(UTC), data_dir() / "exports", replace)
+            finally:
+                store.close()
+    except (ArchiveError, Busy, OSError, sqlite3.Error) as exc:
+        print(f"recholl: can't import: {exc}", file=sys.stderr)
+        return 2
+    if done.backup:
+        print(f"what was here before is in {done.backup}")
+    print("imported: " + " ".join(f"{name}={n}" for name, n in done.counts.items()))
+    print("next: start the server, then send /web and /agent to the bot for new links and tokens")
+    return 0
+
+
 def cmd_init(repo: Path, force: bool) -> int:
     from recholl.init import InitError, init_repo
 
@@ -481,6 +538,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_today(args.date, args.seed, args.json)
     if args.command == "sync":
         return cmd_sync(args.no_pull)
+    if args.command == "export":
+        return cmd_export(args.file)
+    if args.command == "import":
+        return cmd_import(args.file, args.replace)
     if args.command == "serve":
         from recholl.serve import main as serve_main
 
