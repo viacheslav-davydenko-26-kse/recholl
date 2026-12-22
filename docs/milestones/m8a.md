@@ -52,7 +52,6 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | 5 | fixtures | rules from V1 | on | 12 | 12 | 41 of 41 | 17261/23486 | $0.013469 |
 | V2 | your vault, 20 other cards | title and headings are data | on | 20 | 20 | 71 of 74 | 28347/41824 | $0.023747 |
 | V3 | your vault, 30 other cards | final: graded facts must be in the card | on | 30 | 30 | 98 of 105 | 47010/62564 | $0.035983 |
-
 | Checker test | the 60 judged questions, 54 cards | checking prompt, not in the code | on | 54 | 54 | – | 70284/27796 | $0.020926 |
 
 Total: 186 calls, $0.170. The plan had 116 calls and $0.40 with one vault run; you approved V2, V3 and the checker test separately. In runs 2 and 3 one reply wasn't valid JSON and was asked for again.
