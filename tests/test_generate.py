@@ -72,6 +72,11 @@ def test_code_fills_in_everything_but_the_content() -> None:
     assert (one.source_commit, one.generated_by, one.language) == (COMMIT, "recholl/m", "en")
 
 
+def test_the_citation_does_not_break_a_code_block() -> None:
+    (one,), _ = parse(choice(explanation="Because:\n```\nx\n```"))
+    assert one.explanation.endswith("\n```\n\nLists.md › One › Three")
+
+
 def test_headings_ignore_comments_in_code() -> None:
     assert headings(CARD) == [("One", "Two"), ("One", "Three")]
 
@@ -79,7 +84,11 @@ def test_headings_ignore_comments_in_code() -> None:
 @pytest.mark.parametrize(
     ("bad", "why"),
     [
-        (choice(wrong=["order", "size"]), "duplicates"),
+        (choice(wrong=["order", "size"]), "malformed"),
+        (choice(wrong=["`order` ", "size"]), "malformed"),
+        (choice(wrong="size"), "malformed"),
+        (choice(wrong={"a": 1, "b": 2}), "malformed"),
+        (choice(explanation=" "), "malformed"),
         (choice(wrong=["size"]), "at least 3"),
         (choice(prompt="Що зберігає цей список у Python завжди?"), "reads as 'uk'"),
         (choice(wrong=None), "malformed"),
