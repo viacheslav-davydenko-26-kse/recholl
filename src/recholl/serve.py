@@ -125,6 +125,8 @@ async def run(
             clock = lambda: datetime.now(UTC)  # noqa: E731
             dp = build_dispatcher(store, owner_chat_id, clock, adapter, base_url, check_errors)
             check = check_job(store, adapter, stopping)
+            if not store.setting("notify_time"):
+                log.warning("no reminder time is set (/start in the bot): no daily messages")
             reminder = Reminder(
                 store, bot, owner_chat_id, clock, sync_notes, check, tell_issues=check_errors,
                 generate=generate_job(store, adapter, stopping),

@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -108,6 +109,42 @@ def test_accept2_at_most_once_a_day(store: SqliteStore) -> None:
     assert len(ticks(again)) == 1
 
 
+def test_a_move_west_does_not_repeat_it(store: SqliteStore) -> None:
+    new_note(store, "new.md")
+    r = job(store)
+    assert len(ticks(r)) == 1
+    daily.update_settings(store, SettingsPatch(timezone="Pacific/Honolulu"), LONG_AGO)
+    yesterday = DAY1 - timedelta(days=1)
+    daily.mark_sent(store, yesterday, MORNING)
+    assert daily.today(store, r.clock.now) == yesterday
+    assert len(ticks(r)) == 1
+    r.clock.now += timedelta(hours=4)  # midnight there: 7 December for the second time
+    assert daily.today(store, r.clock.now) == DAY1
+    assert len(ticks(r)) == 1
+
+
+def test_stale_and_blocked_questions(store: SqliteStore) -> None:
+    [first, second, *_] = store.notes()
+    for q in store.questions(first.id):
+        store.save_question(replace(q, status="stale"))
+    cards = [c.id for c in store.cards(second.id)]
+    for i, q in enumerate(store.questions(second.id)):  # left: one about a blocked card too
+        both = replace(q, card_ids=(cards[0], cards[1]))
+        store.save_question(replace(q, status="retired") if i else both)
+    issue = NoteIssueRow(None, second.path, 1, "text 6", "typo", "better", "open")
+    store.save_note_issue(issue)
+    supply = low_supply(store, DAY1)
+    assert (supply.unused, supply.empty_notes) == (40, [first.path])
+
+
+def test_not_before_the_daily_reminder(store: SqliteStore) -> None:
+    new_note(store, "new.md")
+    daily.get_or_create_session(store, DAY1)  # /today, early in the morning
+    r = job(store)
+    r.clock.now = MORNING - timedelta(hours=1)
+    assert ticks(r) == []
+
+
 def test_only_when_the_owners_agent_writes_the_questions(store: SqliteStore) -> None:
     new_note(store, "new.md")
     assert ticks(job(store, on=False)) == []
@@ -149,9 +186,9 @@ def test_a_failed_send_is_tried_again(store: SqliteStore) -> None:
 
 def test_many_notes_are_cut_short(store: SqliteStore) -> None:
     for i in range(8):
-        new_note(store, f"new{i}.md", number=900 + i)
+        new_note(store, f"new{i}{'x' * 840}.md", number=900 + i)
     [text] = ticks(job(store))
-    assert text.count("•") == 5 and "and 3 more" in text
+    assert text.count("•") == 5 and "and 3 more" in text and len(text) < 4096
 
 
 @pytest.mark.parametrize(("mode", "expected"), [("local_agent", True), ("server_api", False)])

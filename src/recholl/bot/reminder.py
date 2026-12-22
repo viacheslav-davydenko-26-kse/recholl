@@ -14,7 +14,7 @@ from apscheduler.triggers.cron import CronTrigger
 from recholl import daily
 from recholl.bot.cards import card_messages
 from recholl.bot.day import read_keyboard
-from recholl.bot.issues import announce
+from recholl.bot.issues import announce, clip
 from recholl.bot.quiz import start_keyboard
 from recholl.bot.send import send, send_html
 from recholl.i18n import t
@@ -116,7 +116,9 @@ class Reminder:
         session = self.store.daily_session(day.isoformat())
         if session is None or session.sent_at is None:
             return
-        if self.store.sync_value(SUPPLY) == day.isoformat():
+        if (
+            self.store.sync_value(SUPPLY) or ""
+        ) >= day.isoformat():  # >: moved to a zone further west
             return
         if supply := low_supply(self.store, day):
             lang = self._language()
@@ -126,7 +128,7 @@ class Reminder:
                 lines.append(t(lang, "supply_low", **counts))
             if names := supply.empty_notes:
                 lines.append(t(lang, "supply_notes", count=len(names)))
-                lines += [f"• {name}" for name in names[:MAX_NAMES]]
+                lines += [f"• {clip(name, 150)}" for name in names[:MAX_NAMES]]
                 if len(names) > MAX_NAMES:
                     lines.append(t(lang, "supply_more", count=len(names) - MAX_NAMES))
             lines.append(t(lang, "supply_do"))
