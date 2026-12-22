@@ -159,9 +159,11 @@ def check_notes(
     old: NoteIssuesFile | None = None,
     thinking: bool = True,
     save: Callable[[NoteIssuesFile], object] | None = None,
+    on_note: Callable[[CheckedNote, str], object] | None = None,
 ) -> CheckRun:
     """Check every note that has cards and changed since `old`. `save` gets the report after
-    each checked note, so an interrupted run keeps what was paid for. A note that couldn't be
+    each checked note, so an interrupted run keeps what was paid for; `on_note` gets the note's
+    entry and the text that was checked. A note that couldn't be
     checked keeps its old entry; the old hash makes the next run check it."""
     root = Path(root).absolute()
     head = git.head(root)
@@ -202,6 +204,8 @@ def check_notes(
         run.checked += 1
         issues = keep_dismissed(text, before.get(rel), merge_findings(text, language, found))
         entries[rel] = CheckedNote(note_path=rel, content_hash=text_hash(text), issues=issues)
+        if on_note:
+            on_note(entries[rel], text)
         if save:
             save(report())
     run.report = report()
