@@ -14,7 +14,7 @@
 | M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | done | The whole quiz in Telegram | [m5b](milestones/m5b.md) |
 | M6 | done | The same day in the browser | [m6](milestones/m6.md) |
-| M7 | in progress | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
+| M7 | in review | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
 | M8a | not started | The server can generate questions itself | — |
 | M8b | not started | Reminds you to generate; grades open answers later | — |
 | M9 | not started | Export and restore, install in 15 min | — |
@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge the M7c PR. Then M7d: the bot list and buttons, and the check inside `serve`.
+Owner: merge the M7d PR, which finishes M7. Then try it: set `CHECK_NOTE_ERRORS=on` and send `/issues`. Next is M8a.
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-22: M7d in review: `/issues` with "not an error" and "fixed", the message about new issues, the server's own check after the daily reminder. M7c (#35) is merged.
 2026-12-22: M7c in review: `CHECK_NOTE_ERRORS`, the report import, how an issue is recognised on the next check, database version 3. M7a (#33) and M7b (#34) are merged.
 2026-12-22: M7b in review: the skill checks notes for errors, `recholl issues`, report rules in `validate`. The skill finds 7 or 8 of the 8 known errors with 1 or 2 false positives (3 runs of the final text).
 2026-12-22: M7 started; plan approved (four PRs). M7a in review: report format, `recholl check` and the eval script. The server checker finds 7 or 8 of the 8 known errors with 1 or 2 false positives (5 scored runs of the final setup).
