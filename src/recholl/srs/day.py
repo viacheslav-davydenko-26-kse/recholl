@@ -123,7 +123,7 @@ def selectable_cards(store: Store) -> list[CardRow]:
         if note.status != "active":
             continue
         cards = [c for c in store.cards(note.id) if c.status == "active"]
-        blocked = blocked_cards(issues.get(note.path, []), {c.id: c.text for c in cards})
+        blocked = blocked_cards(issues.get(note.path, []), cards)
         out += [c for c in cards if c.id not in blocked]
     return out
 

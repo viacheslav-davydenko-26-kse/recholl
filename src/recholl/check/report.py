@@ -4,8 +4,9 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Protocol
 from unicodedata import normalize
 
 from recholl.check.locate import Place, broken_lines, locate
@@ -14,6 +15,7 @@ from recholl.format.lang import note_language
 from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.notes.cards import read_note
 from recholl.notes.ignore import iter_notes
+from recholl.notes.parse import EMBEDS
 from recholl.sync import git
 
 BROKEN_TEXT = {
@@ -197,13 +199,34 @@ def issue_problems(note: CheckedNote, text: str) -> list[tuple[int, str]]:
     return out
 
 
-def blocked_cards(quotes: Iterable[str], cards: Mapping[str, str]) -> set[str]:
-    """IDs of the cards (ID → text) that open issues point at: the card whose text holds the
+class CardText(Protocol):
+    @property
+    def id(self) -> str: ...
+    @property
+    def heading(self) -> Sequence[str]: ...
+    @property
+    def text(self) -> str: ...
+
+
+def _plain(text: str) -> str:
+    """Without embeds, link targets, square brackets and heading marks. Cards lose some of these,
+    and a quote may cut a link in half, so both sides are compared without them."""
+    for pattern in EMBEDS:
+        text = pattern.sub("", text)
+    text = re.sub(r"\]\[[^\]\n]*\]?", "]", text)
+    return " ".join(re.sub(r"^#+\s|[\[\]]", "", text).split())
+
+
+def blocked_cards(quotes: Iterable[str], cards: Iterable[CardText]) -> set[str]:
+    """IDs of the cards that open issues point at: the card whose text (or heading) holds the
     quote, or all of the note's cards if one quote is in none of them (can't tell which)."""
+    cards = list(cards)
     blocked: set[str] = set()
     for quote in quotes:
-        hit = {cid for cid, text in cards.items() if quote and quote in text}
+        hit = {c.id for c in cards if quote and quote in c.text}
+        if not hit and (plain := _plain(quote)):
+            hit = {c.id for c in cards if any(plain in _plain(t) for t in (*c.heading, c.text))}
         if not hit:
-            return set(cards)
+            return {c.id for c in cards}
         blocked |= hit
     return blocked

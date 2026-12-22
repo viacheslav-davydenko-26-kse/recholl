@@ -12,6 +12,7 @@ from recholl.cli import main
 from recholl.format.layout import NOTE_ISSUES, NOTE_ISSUES_MD
 from recholl.format.models import NoteIssuesFile
 from recholl.format.validate import validate_repo, write_cards
+from recholl.notes.model import Card
 
 BODY = "word " * 100
 NOTE = f"# One\n{BODY}\nthe cat sat\n\n# Two\n{BODY}\nthe cat ran `x`\n"
@@ -130,10 +131,16 @@ def test_tidy_leaves_a_committed_old_entry_alone(repo: Path) -> None:
     assert tidy(repo, report, report) == (report, [])
 
 
-def test_blocked_cards_falls_back_to_the_whole_note() -> None:
-    cards = {"c1": "one", "c2": "two"}
-    assert blocked_cards(["one"], cards) == {"c1"}
-    assert blocked_cards(["one", "elsewhere"], cards) == {"c1", "c2"}
+def test_blocked_cards_match_links_and_headings_or_fall_back_to_the_whole_note() -> None:
+    def card(cid: str, heading: str, text: str) -> Card:
+        return Card(cid, "a.md", (heading,), text, "", 1, (cid,))
+
+    cards = [card("c1", "Fristh", "by Linus and `a[0]`"), card("c2", "Second", "two")]
+    assert blocked_cards(["two"], cards) == {"c2"}
+    for quote in ("[Linus]", "by [Linus][1.1]", "## Fristh", "![[x.png]] by Linus", "a[0]"):
+        assert blocked_cards([quote], cards) == {"c1"}, quote
+    assert blocked_cards(["two", "elsewhere"], cards) == {"c1", "c2"}
+    assert blocked_cards(["[]"], cards) == {"c1", "c2"}
     assert blocked_cards([], cards) == set()
 
 

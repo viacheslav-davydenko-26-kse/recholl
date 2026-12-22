@@ -228,8 +228,7 @@ def _check_issues(root: Path, notes: dict[str, list[Card]], rep: Report) -> None
             for i, message in issue_problems(note, text):
                 rep.problems.append(Problem(rel, f"notes[{n}].issues[{i}]", message))
         quotes = [i.quote for i in note.issues if i.status == "open" and i.quote in text]
-        cards = {c.id: c.text for c in notes[note.note_path]}
-        rep.blocked += sorted(blocked_cards(quotes, cards))
+        rep.blocked += sorted(blocked_cards(quotes, notes[note.note_path]))
     summary = root / layout.NOTE_ISSUES_MD
     if not summary.is_file() or summary.read_text("utf-8", errors="replace") != render(report):
         message = "doesn't match note-issues.json; run `recholl issues . --write`"
