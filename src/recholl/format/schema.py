@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from recholl.format.models import CardsFile, QuestionsFile
+from recholl.format.models import CardsFile, NoteIssuesFile, QuestionsFile
 
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "skill" / "recholl" / "schemas"
 
@@ -15,7 +15,8 @@ SCHEMA_DIR = Path(__file__).resolve().parents[3] / "skill" / "recholl" / "schema
 def schemas() -> dict[str, str]:
     """File name → JSON text, as committed."""
     out = {}
-    for name, model in (("cards", CardsFile), ("questions", QuestionsFile)):
+    models = {"cards": CardsFile, "questions": QuestionsFile, "note-issues": NoteIssuesFile}
+    for name, model in models.items():
         schema = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
         schema |= model.model_json_schema()
         out[f"{name}.schema.json"] = json.dumps(schema, ensure_ascii=False, indent=2) + "\n"

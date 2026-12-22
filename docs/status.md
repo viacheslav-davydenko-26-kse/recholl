@@ -14,7 +14,7 @@
 | M5a | done | The daily reminder arrives in Telegram | [m5a](milestones/m5a.md) |
 | M5b | done | The whole quiz in Telegram | [m5b](milestones/m5b.md) |
 | M6 | done | The same day in the browser | [m6](milestones/m6.md) |
-| M7 | not started | Finds errors in your notes (opt-in) | — |
+| M7 | in progress | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
 | M8a | not started | The server can generate questions itself | — |
 | M8b | not started | Reminds you to generate; grades open answers later | — |
 | M9 | not started | Export and restore, install in 15 min | — |
@@ -22,12 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M7, note-error checking (`docs/design.md` §M7). Write the plan first.
+Owner: merge the M7a PR. Then M7b: the skill section, `validate` support and the skill score.
 
 ## Open items for the owner
 None.
 
 ## Last updated
+2026-12-22: M7 started; plan approved (four PRs). M7a in review: report format, `recholl check` and the eval script. The server checker finds 7 or 8 of the 8 known errors with 1 or 2 false positives (5 scored runs of the final setup).
 2026-12-19: M6 done (#31 merged). The owner opened the page on the phone through Tailscale Serve (tailnet only) and accepted it.
 2026-12-19: M6 in review: `/web` link with a 30-day hashed token and `/web revoke`, the Today and History pages in plain JS, uk/en. Plan approved; built as part 0 then two parallel parts.
 2026-12-17: M5b done. #29 brought parts 2 to 5 to `main`; the owner ran the whole day on the phone in Docker and accepted it.

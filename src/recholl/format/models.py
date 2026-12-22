@@ -13,7 +13,9 @@ CardId = Annotated[str, StringConstraints(pattern=r"^c_[0-9a-f]{16}$")]
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Commit = Annotated[str, StringConstraints(pattern=r"^([0-9a-f]{40}|[0-9a-f]{64})$")]
 Text = Annotated[str, StringConstraints(pattern=r"\S")]  # at least one non-space character
+OneLine = Annotated[str, StringConstraints(pattern=r"^[^\r\n]*\S[^\r\n]*$")]
 Language = Literal["uk", "en"]
+IssueKind = Literal["fact", "code", "typo", "broken_char"]
 
 
 class _Model(BaseModel):
@@ -104,6 +106,43 @@ class QuestionsFile(_Model):
 
     note_path: str = Field(description="Note path relative to the repo root, POSIX, NFC.")
     questions: list[Question]
+
+
+class NoteIssue(_Model):
+    """One error found in a note. The note itself is never edited."""
+
+    line: int = Field(ge=1, description="1-based line of the note file that holds `quote`.")
+    quote: OneLine = Field(
+        description="The wrong text, copied exactly from that one line. Short, but long enough "
+        "to occur only once in the note (at most the whole line)."
+    )
+    kind: IssueKind
+    suggestion: Text = Field(description="The fix and why, in the note's language.")
+    status: Literal["open", "dismissed"] = Field(
+        default="open", description="dismissed: the owner said it is not an error."
+    )
+
+
+class CheckedNote(_Model):
+    """A note that was checked; no issues means it is clean."""
+
+    note_path: str = Field(description="Note path relative to the repo root, POSIX, NFC.")
+    content_hash: Sha256 = Field(description="Hash of the note text that was checked.")
+    issues: list[NoteIssue]
+
+
+class NoteIssuesFile(_Model):
+    """`.recholl/reports/note-issues.json`: the errors found in all checked notes."""
+
+    checked_commit: Commit = Field(description="Notes repo commit at the last check.")
+    generated_by: Text = Field(description="Who checked, e.g. claude-code/claude-opus-5-5.")
+    notes: list[CheckedNote]
+
+    @model_validator(mode="after")
+    def _one_entry_per_note(self):
+        if len({n.note_path for n in self.notes}) != len(self.notes):
+            raise ValueError("notes has two entries for the same note_path")
+        return self
 
 
 def question_id(q: ChoiceQuestion | OpenQuestion) -> str:

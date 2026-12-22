@@ -17,6 +17,7 @@ Setup steps and gotchas. Add a lesson here the same day something breaks.
 ## Running with the AI key
 - The app doesn't read `.env` itself (compose passes it in). For the CLI use `uv run --env-file .env recholl grade --question tests/fixtures/grading/cases.json --id list-slice --answer "…"`.
 - `scripts/grade_eval.py` (M3 measurement) is run the same way and spends cents.
+- `scripts/eval_note_errors.py --server` (M7 measurement) costs under a cent; `--report <file>` scores a report for free. Results vary between runs: record every run in `docs/milestones/m7.md`.
 - Spending is kept in `$DATA_DIR/recholl.sqlite3` (default `./data/`), so the monthly limit holds across runs. To look: `sqlite3 data/recholl.sqlite3 'select * from ai_usage'`.
 
 ## Notes repo (M4a)

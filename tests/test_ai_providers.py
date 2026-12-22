@@ -194,3 +194,26 @@ def test_providers_are_only_reached_through_the_factory() -> None:
         if p.parent.name != "ai" and pattern.search(p.read_text(encoding="utf-8"))
     ]
     assert offenders == []
+
+
+def test_thinking_is_sent_and_long_replies_get_a_longer_timeout() -> None:
+    server = Server(anthropic_ok())
+    adapter = build_adapter(config(), SqliteStore(":memory:"), server.client())
+    adapter.complete(Request("sys", "text", max_tokens=16_000, thinking=True))
+    adapter.complete(REQ)
+    long, short = server.seen
+    assert json.loads(long.content)["thinking"] == {"type": "adaptive"}
+    assert (long.extensions["timeout"]["read"], short.extensions["timeout"]["read"]) == (400, 60)
+
+
+def test_a_read_timeout_is_not_retried() -> None:
+    seen = []
+
+    def slow(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        raise httpx2.ReadTimeout("too slow", request=request)
+
+    client = httpx2.Client(transport=httpx2.MockTransport(slow))
+    with pytest.raises(AiError, match="ReadTimeout"):
+        build_adapter(config(), SqliteStore(":memory:"), client).complete(REQ)
+    assert len(seen) == 1  # it may have been billed

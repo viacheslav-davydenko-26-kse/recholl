@@ -4,7 +4,7 @@ import httpx2
 
 from recholl.ai.adapter import AiError, Completion, Request
 from recholl.ai.config import AiConfig
-from recholl.ai.http import new_client, post_json
+from recholl.ai.http import new_client, post_json, timeout_for
 
 VERSION = "2026-10-21"  # the `anthropic-version` header shown in the platform docs
 
@@ -25,15 +25,15 @@ class AnthropicAdapter:
             "max_tokens": request.max_tokens,
             "system": request.system,
             "messages": [{"role": "user", "content": request.user}],
-            # Haiku 5.5 thinks by default and thinking is billed as output: grading doesn't need it.
-            "thinking": {"type": "disabled"},
+            # Haiku 5.5 thinks by default and thinking is billed as output: off unless asked for.
+            "thinking": {"type": "adaptive" if request.thinking else "disabled"},
         }
         headers = {
             "x-api-key": self._key,
             "anthropic-version": VERSION,
             "content-type": "application/json",
         }
-        data = post_json(self._client, self._url, headers, body)
+        data = post_json(self._client, self._url, headers, body, timeout=timeout_for(request))
         usage = data.get("usage") or {}
         # Caching isn't used. If it is turned on, cache writes cost more than this counts.
         tin = sum(
