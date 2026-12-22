@@ -16,19 +16,21 @@
 | M6 | done | The same day in the browser | [m6](milestones/m6.md) |
 | M7 | done | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
 | M8a | done | The server can generate questions itself | [m8a](milestones/m8a.md) |
-| M8b | in progress | Reminds you to generate; grades open answers later | [m8b](milestones/m8b.md) |
+| M8b | in review | Reminds you to generate; grades open answers later | [m8b](milestones/m8b.md) |
 | M9 | not started | Export and restore, install in 15 min | — |
 
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: merge M8b-1. Then M8b-2: the agent channel (grades for open answers, "not an error" decisions, new questions for used-up cards).
+Owner: merge M8b-2; M8 is then done. Next is M9: export and restore, packaging, README.
 
 ## Open items for the owner
 - Set the daily reminder time with `/start` in the bot: `data/` has none, so nothing is sent each day.
-- M8b-1: merge. Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
+- M8b-2: merge, then connect your agent (`docs/dev.md` → "Your agent as the grader").
+- Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
 
 ## Last updated
+2026-12-22: M8b-2 in review: `/agent`, `recholl agent login/pull/grade`, the agent grades open answers, takes over "not an error" decisions and writes more questions for used-up cards. M8b-1 (#39) is merged.
 2026-12-22: M8b-1 in review: the bot says when questions run out or a note has none, once a day. M8a is done (#37 and #38 merged).
 2026-12-22: M8a-2 in review: `GENERATION_MODE`, `GENERATION_TIMING`, server questions in the database (version 4), generation after the reminder, 10% of the budget kept for grading. M8a-1 (#37) is merged; the owner accepted its sample at 26 of 30 (the mark is 27).
 2026-12-22: M8 started; plan approved (four PRs). M8a-1 in review: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).

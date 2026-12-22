@@ -401,3 +401,19 @@ All cheap to undo.
 2. **It is checked in the tick after the daily reminder,** once the day's sync has finished, so questions that were just pulled count. The date is kept in `sync_state`.
 3. **Silent with 0 questions a day,** and for notes whose cards all wait for an open note issue: new questions wouldn't help. A note whose only questions wait for an issue isn't named either.
 4. **A note without questions is named every day** until it has some or is ignored, as the plan says. The message explains how to ignore it.
+
+## 2026-12-22: M8b-2, the agent channel
+Approved by the owner in the M8 plan: two endpoints (`GET /api/agent/pending`, `POST /api/agent/grades`) with no bot-file fallback; one agent token, its hash in `sync_state`, valid until revoked or replaced; the agent writes more questions for used-up cards.
+
+Build details (Claude, cheap to change):
+1. **An undone "not an error" is remembered until the agent's report agrees** (`sync_state`, `issues_undone`). Otherwise the next sync would read the old dismissal in the report and bring it back. `issues_told` keeps what the last pull delivered, so a report from before a dismissal isn't taken for agreement with its undo.
+2. **A decision only changes an issue that the report has.** An issue only the server found isn't added.
+3. **When questions run out, cards with few unused questions are listed too,** enough for about 7 days. A small vault is low before any card is used up, and the reminder must always have a remedy.
+4. **The graded message names only a count.** Notices stay in the database, and an ignored note's text must not.
+5. **`recholl agent login` works only in a terminal,** so an agent can't run it and see the token.
+6. **Reviews are dated when the grade arrives,** as with the AI's grades.
+7. **Answers the AI is grading are left out of a pull, and the AI skips what the agent graded meanwhile.** One call already under way can still be paid for in vain; the first grade counts.
+8. **One decision changes one issue,** the same quote in the same place first, then an overlapping one.
+9. **Grades go through a file that the command deletes once sent.** In the first trial run Claude Code's permissions refused a long shell command, and the agent left a file behind that would have blocked the next run.
+10. **The client uses a proxy only for https to another computer:** over plain http the proxy would see the token.
+11. **A 422 reply no longer repeats the refused value** (all routes): `NaN` in it caused a 500.

@@ -94,6 +94,15 @@ Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spendin
 5. Page weight: `RECHOLL_TOKEN=<token> scripts/page_weight.sh http://127.0.0.1:8000` (limit 100 KB). The test `tests/test_web_page.py` checks the same.
 6. For a 360 px screenshot: `chromium --headless --window-size=360,900 --virtual-time-budget=8000 --screenshot=out.png "http://127.0.0.1:8000/login#<token>"` (the login page sets the cookie, then goes to Today).
 
+## Your agent as the grader (M8b)
+Lets the agent in your notes repo grade open answers without an AI key, take over "not an error" decisions and write more questions where they run out.
+1. Update both sides: `uv tool install --reinstall <recholl checkout>`, then `recholl init --force <notes repo>` and commit the skill files. `--force` overwrites your own edits to the skill.
+2. Send `/agent` to the bot. On the computer with your notes run `recholl agent login` in your own terminal and paste the address and the token. Then delete the message.
+3. Tell the agent "generate with recholl" (questions, decisions and grades) or "grade my recholl answers" (grades only).
+- The address is `WEB_BASE_URL`. Plain http to another computer isn't encrypted: use it only inside a VPN.
+- The token is saved in `~/.config/recholl/agent.json`, readable by you only. `/agent revoke` turns it off; `/agent` again replaces it.
+- By hand: `recholl agent pull <notes repo>` prints what waits.
+
 ## Gotchas
 - **Stacked PRs: merging one puts it into its base branch, not into `main`.** GitHub moves the next PR's base to `main` only when the merged branch is deleted. M5b's #24 to #28 were all "merged", but only #23 reached `main`. After each merge, delete the branch and check that the next PR says "into `main`"; at the end, check `git diff origin/main <last branch>` is empty.
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
