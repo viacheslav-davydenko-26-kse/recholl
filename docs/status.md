@@ -28,7 +28,8 @@ Owner: merge the M7a PR. Then M7b: the skill section, `validate` support and the
 None.
 
 ## Last updated
-2026-12-22: M7 started; plan approved (four PRs). M7a in review: report format, `recholl check` and the eval script. The server checker finds 7 or 8 of the 8 known errors with 1 or 2 false positives (5 scored runs of the final setup). M6 (#31) is merged.
+2026-12-22: M7 started; plan approved (four PRs). M7a in review: report format, `recholl check` and the eval script. The server checker finds 7 or 8 of the 8 known errors with 1 or 2 false positives (5 scored runs of the final setup).
+2026-12-19: M6 done (#31 merged). The owner opened the page on the phone through Tailscale Serve (tailnet only) and accepted it.
 2026-12-19: M6 in review: `/web` link with a 30-day hashed token and `/web revoke`, the Today and History pages in plain JS, uk/en. Plan approved; built as part 0 then two parallel parts.
 2026-12-17: M5b done. #29 brought parts 2 to 5 to `main`; the owner ran the whole day on the phone in Docker and accepted it.
 2026-12-17: #24 to #28 were merged into each other's branches, so only part 1 (#23) reached `main`. One more PR brings the rest.
