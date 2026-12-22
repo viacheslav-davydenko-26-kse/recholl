@@ -5,7 +5,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 
 from recholl import __version__
@@ -49,6 +56,12 @@ def create_app(
     app.state.clock = clock
     app.state.adapter = adapter
     app.state.web_base_url = web_base_url
+
+    @app.exception_handler(RequestValidationError)
+    def refuse(_: Request, exc: RequestValidationError) -> JSONResponse:
+        """422 without the refused values: NaN can't be put in the reply, and they are private."""
+        found = [{k: e[k] for k in ("loc", "msg", "type")} for e in exc.errors()]
+        return JSONResponse({"detail": found}, 422)
 
     @app.get("/health")
     def health() -> dict[str, str]:

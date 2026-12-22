@@ -56,7 +56,13 @@ def build_parser() -> argparse.ArgumentParser:
     what.add_parser("login", help="save the server's address and the token from /agent")
     pull = what.add_parser("pull", help="print what waits for the agent; copy issue decisions")
     pull.add_argument("dir", type=Path, nargs="?", default=Path("."), help="notes repo")
-    post = what.add_parser("grade", help="send grades: a JSON array on standard input")
+    pull.add_argument(
+        "--answers-only", action="store_true", help="only the answers; change no file"
+    )
+    post = what.add_parser("grade", help="send grades: a JSON array")
+    post.add_argument(
+        "file", type=Path, nargs="?", help="deleted once sent (default: standard input)"
+    )
     post.add_argument("--by", required=True, help="who graded, like claude-code/<model id>")
     serve = sub.add_parser("serve", help="run the API, the bot and the daily reminder")
     serve.add_argument("--host", default="127.0.0.1", help="address for the API")
@@ -297,7 +303,9 @@ def cmd_agent(args: argparse.Namespace) -> int:
     try:
         if args.what == "login":
             return _agent_login()
-        return _agent_pull(args.dir) if args.what == "pull" else _agent_grade(args.by)
+        if args.what == "pull":
+            return _agent_pull(args.dir, args.answers_only)
+        return _agent_grade(args.by, args.file)
     except (AgentError, ValueError, OSError) as exc:
         print(f"recholl: {exc}", file=sys.stderr)
         return 2
@@ -307,6 +315,7 @@ def _agent_login() -> int:
     from getpass import getpass
 
     from recholl.agent import AgentError, call, is_private, make_login, save_login
+    from recholl.api.agent import PendingOut
 
     if not sys.stdin.isatty():
         raise AgentError("the owner runs this in their own terminal, so the agent sees no token")
@@ -314,42 +323,42 @@ def _agent_login() -> int:
     login = make_login(url or "http://127.0.0.1:8000", getpass("Token from /agent (hidden): "))
     if not is_private(login):
         print("note: http is not encrypted; use it only inside a VPN such as Tailscale")
-    call(login, "GET", "/pending")  # refuses a wrong address or token before it is saved
+    call(
+        login, "GET", "/pending?answers_only=true", PendingOut
+    )  # refuses a wrong address or token before it is saved
     print(f"logged in; saved in {save_login(login)}")
     return 0
 
 
-def _agent_pull(root: Path) -> int:
+def _agent_pull(root: Path, answers_only: bool) -> int:
     from recholl.agent import AgentError, apply_decisions, call, load_login
+    from recholl.api.agent import PendingOut
 
     if not root.is_dir():
         raise AgentError(f"not a folder: {root}")
-    data = call(load_login(), "GET", "/pending")
-    try:
-        changed = apply_decisions(root, data["decisions"])
-        out = {key: data[key] for key in ("answers", "more_answers", "cards")}
-    except KeyError:
-        raise AgentError("unexpected reply; is the server up to date?") from None
-    print(json.dumps(out | {"issues_changed": changed}, ensure_ascii=False, indent=2))
-    counts = f"answers={len(out['answers'])} cards={len(out['cards'])} issues_changed={changed}"
-    print(counts, file=sys.stderr)
+    path = "/pending?answers_only=true" if answers_only else "/pending"
+    data = call(load_login(), "GET", path, PendingOut)
+    out = data.model_dump(mode="json", exclude={"decisions"})
+    if answers_only:
+        del out["cards"]
+    else:
+        out["issues_changed"] = apply_decisions(root, data.decisions)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
 
 
-def _agent_grade(by: str) -> int:
-    from recholl.agent import call, load_login
+def _agent_grade(by: str, file: Path | None) -> int:
+    from recholl.agent import call, load_login, read_grades
+    from recholl.api.agent import GradesOut
 
     login = load_login()
-    try:
-        grades = json.loads(sys.stdin.read())
-    except ValueError as exc:
-        raise ValueError(f"the grades are not valid JSON: {exc}") from None
-    if not isinstance(grades, list) or not grades:
-        raise ValueError("the grades must be a JSON array with at least one grade")
-    done = call(login, "POST", "/grades", {"graded_by": by, "grades": grades})
-    for question_id in done["skipped"]:
+    grades = read_grades(file.read_text(encoding="utf-8") if file else sys.stdin.read(), by)
+    done = call(login, "POST", "/grades", GradesOut, grades)
+    if file:
+        file.unlink(missing_ok=True)
+    for question_id in done.skipped:
         print(f"skipped (not waiting for a grade): {question_id}", file=sys.stderr)
-    print(f"graded={done['graded']} skipped={len(done['skipped'])}")
+    print(f"graded={done.graded} skipped={len(done.skipped)}")
     return 0
 
 

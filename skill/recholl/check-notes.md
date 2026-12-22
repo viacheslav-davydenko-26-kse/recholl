@@ -12,7 +12,8 @@ and fixes the notes. Work from the repo root.
 ## Steps
 1. Do steps 1–3 of `SKILL.md` (tool present, `.recholl` clean, pull). The full hash from
    `git rev-parse HEAD` is `checked_commit`. `recholl agent pull .` there also copies the owner's
-   "not an error" decisions from the bot; leave its `answers` and `cards` alone in this run.
+   "not an error" decisions from the bot; leave its `answers` and `cards` alone in this run. If it
+   fails, go on without it.
 2. `recholl validate . --json` prints `to_check`: `{note path: content_hash}` of the notes not
    checked since they last changed. Check only those, or those of them the owner named.
 3. Read each of these notes in full, straight from its file, line by line, including code, comments

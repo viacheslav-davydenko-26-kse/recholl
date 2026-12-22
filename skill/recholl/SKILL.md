@@ -34,6 +34,8 @@ that pass `recholl validate`. Work from the repo root.
    questions are used up or running out. It also copies the owner's "not an error" decisions
    into `.recholl/reports/`, which step 9 commits. If it fails, go on without it (no `cards`, no
    `answers`) and tell the owner its message in step 11. Never open or print its login file.
+   If `git log --oneline @{u}.. -- .recholl/questions` prints commits, ignore `cards`: the server
+   hasn't seen those questions yet, so it asks for the same cards again.
 4. `recholl cards . --write` refreshes the snapshots in `.recholl/cards/`.
 5. `recholl validate . --json` prints on stdout
    `{"problems": [{file, where, message}], "todo": [card ids], "questions": N, "cards": M,
@@ -41,13 +43,13 @@ that pass `recholl validate`. Work from the repo root.
    "to_check": {note path: hash}, "blocked": [card ids]}` and a summary line on stderr (don't merge the two
    streams when parsing). `todo` lists cards with no fresh question; `languages` is the
    language each note's questions must use. If the owner named notes, write new questions only
-   for those. Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
+   for those (`cards` too). Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
    `todo`, only images or links) is normal: it has no snapshot and needs no questions; mention
    such notes in step 11. `blocked` cards have an open issue in `.recholl/reports/`: they are not
    in `todo` and get no questions. `to_check` is only for `check-notes.md`.
 6. `recholl cards . --json` prints every card: `{id, note_path, heading[], text, content_hash,
-   words, sections[]}`. Read the `text` of each todo card; it is the only source of facts.
-7. For each note with todo cards, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
+   words, sections[]}`. Read the `text` of each todo card and of those in `cards` (step 3); it is the only source of facts.
+7. For each note with todo cards or cards from `cards`, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
    (`a/b.md` → `.recholl/questions/a/b.json`) if it exists:
    - keep every question whose cards all exist and whose `card_hashes` equal their current
      `content_hash`; do not touch its text or key order;

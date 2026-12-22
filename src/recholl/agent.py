@@ -6,16 +6,18 @@ read. It is never printed, so the agent that runs these commands doesn't see it.
 import json
 import os
 import unicodedata
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx2
+from pydantic import BaseModel, ValidationError
 
 from recholl.ai.redact import register_secret
+from recholl.api.agent import Decision, GradesIn
 from recholl.check.locate import locate
 from recholl.check.report import load_report, write_report
+from recholl.format.models import NoteIssue
 from recholl.notes.cards import read_note
 from recholl.notes.ignore import iter_notes
 
@@ -81,29 +83,45 @@ def load_login() -> Login:
         raise AgentError("can't read the saved login; run `recholl agent login` again") from None
 
 
-def call(login: Login, method: str, path: str, body: dict | None = None, client=None) -> dict:
-    """Redirects are not followed, so the token goes to this one server only."""
+def call[Reply: BaseModel](
+    login: Login, method: str, path: str, reply: type[Reply], body: BaseModel | None = None
+) -> Reply:
+    """Redirects are not followed and plain http takes no proxy, so the token goes to this one
+    server only (through a proxy https stays encrypted)."""
+    local = urlsplit(login.url).hostname in LOCAL_HOSTS
+    proxies = login.url.startswith("https://") and not local
+    options = dict(timeout=30.0, follow_redirects=False, trust_env=proxies)
     headers = {"Authorization": f"Bearer {login.token}"}
+    data = body.model_dump(mode="json") if body else None
     try:
-        with client or httpx2.Client(timeout=30.0) as http:
-            resp = http.request(method, f"{login.url}/api/agent{path}", headers=headers, json=body)
-        status = resp.status_code
-        data = resp.json() if status == 200 else None
-    except httpx2.HTTPError as exc:  # exc.request holds the token: don't keep exc
-        problem = type(exc).__name__
+        with httpx2.Client(**options) as http:
+            resp = http.request(method, f"{login.url}/api/agent{path}", headers=headers, json=data)
+    except (httpx2.HTTPError, httpx2.InvalidURL, ValueError) as exc:
+        problem = type(exc).__name__  # exc.request holds the token: don't keep exc
         raise AgentError(f"can't reach the server at {login.url} ({problem})") from None
-    except ValueError:
-        data = None
-    if status == 401:
+    if resp.status_code == 401:
         raise AgentError("the server refused the token; send /agent to the bot, then log in again")
-    if status == 422:
-        raise AgentError("the server refused the grades: a field is missing or out of range")
-    if not isinstance(data, dict):
-        raise AgentError(f"unexpected reply (HTTP {status}); is this address Recholl, up to date?")
-    return data
+    try:
+        if resp.status_code == 200:
+            return reply.model_validate(resp.json())
+    except ValueError:  # not JSON, or not what this version expects
+        pass
+    code = resp.status_code
+    raise AgentError(f"unexpected reply (HTTP {code}); is this address Recholl, up to date?")
 
 
-def apply_decisions(root: Path, decisions: list[dict]) -> int:
+def read_grades(text: str, by: str) -> GradesIn:
+    try:
+        return GradesIn.model_validate({"graded_by": by, "grades": json.loads(text)})
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(map(str, first["loc"]))
+        raise AgentError(f"nothing was sent: {where}: {first['msg']}") from None
+    except ValueError as exc:
+        raise AgentError(f"nothing was sent: the grades are not valid JSON: {exc}") from None
+
+
+def apply_decisions(root: Path, decisions: list[Decision]) -> int:
     """Copy the owner's decisions from the bot into `note-issues.json`; how many issues changed.
     An issue is found by its place in the note, because the server may word its quote longer."""
     report = load_report(root)
@@ -113,35 +131,37 @@ def apply_decisions(root: Path, decisions: list[dict]) -> int:
     paths = {
         unicodedata.normalize("NFC", p.relative_to(root).as_posix()): p for p in iter_notes(root)
     }
-    by_note: dict[str, list[dict]] = {}
+    by_note: dict[str, list[Decision]] = {}
     for d in decisions:
-        by_note.setdefault(d["note_path"], []).append(d)
+        by_note.setdefault(d.note_path, []).append(d)
     changed, notes = 0, []
     for note in report.notes:
         wanted = by_note.get(note.note_path, [])
         text = read_note(paths[note.note_path]) if wanted and note.note_path in paths else None
-        issues = []
-        for issue in note.issues:
-            status = _decided(issue, wanted, text) if text is not None else None
-            if status and status != issue.status:
-                issue = issue.model_copy(update=dict(status=status))
+        issues = list(note.issues)
+        for n, status in enumerate(_decided(issues, wanted, text) if text is not None else []):
+            if status != issues[n].status:
+                issues[n] = issues[n].model_copy(update=dict(status=status))
                 changed += 1
-            issues.append(issue)
         notes.append(note.model_copy(update=dict(issues=issues)))
     if changed:
         write_report(root, report.model_copy(update=dict(notes=notes)))
     return changed
 
 
-def _decided(issue, wanted: list[dict], text: str) -> str | None:
-    if (place := locate(text, issue.quote, issue.line)) is None:
-        return None
-    fits: list[Callable] = [
-        lambda d, other: d["quote"] == issue.quote and other.line == place.line,
-        lambda d, other: place.overlaps(other),
-    ]
-    places = [(d, p) for d in wanted if (p := locate(text, d["quote"], d["line"]))]
-    for fit in fits:
-        if found := next((d for d, p in places if fit(d, p)), None):
-            return found["status"]
-    return None
+def _decided(issues: list[NoteIssue], wanted: list[Decision], text: str) -> list[str]:
+    """Each issue's status now. One decision is for one issue: first those with the same quote
+    in the same place, then those that overlap."""
+    status = [i.status for i in issues]
+    left = {n: p for n, i in enumerate(issues) if (p := locate(text, i.quote, i.line))}
+    places = [(d, p) for d in wanted if (p := locate(text, d.quote, d.line))]
+    for exact in (True, False):
+        for d, place in list(places):
+            for n, mine in left.items():
+                same = d.quote == issues[n].quote and place.line == mine.line
+                if same if exact else place.overlaps(mine):
+                    status[n] = d.status
+                    del left[n]
+                    places.remove((d, place))
+                    break
+    return status

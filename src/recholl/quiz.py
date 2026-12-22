@@ -259,8 +259,9 @@ def _grade_pending(
     failure: Literal["budget", "error"] | None = None
     for item in quiz.items:
         question = store.question(item.question.id)  # a sync may have wiped it meanwhile
-        if question is None or not replace(item, question=question).to_grade:
-            continue
+        now = next((a for a in store.answers(quiz_id) if a.question_id == item.question.id), None)
+        if question is None or not replace(item, question=question, answer=now).to_grade:
+            continue  # or the owner's agent graded it: don't pay for it
         try:
             if _grade_one(store, adapter, quiz_id, question, item.answer.given, clock):
                 graded.append(question.id)

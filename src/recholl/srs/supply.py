@@ -45,6 +45,9 @@ def cards_to_ask_about(store: Store, day: date) -> list[str]:
     questions run out also those with the fewest left. Without this it would write only for
     new and changed cards, and the reminder would have no remedy. A card with no question at
     all isn't here: `recholl validate` already lists it as `todo`."""
+    per_day = int_setting(store, "questions_per_day", 0, 50)
+    if not per_day:
+        return []
     cards = selectable_cards(store)
     questions = askable_questions(store, cards)
     unused = _unused(store, questions, day)
@@ -53,7 +56,6 @@ def cards_to_ask_about(store: Store, day: date) -> list[str]:
         for c in q.card_ids:
             left[c] += 1
     ranked = sorted((c.id for c in cards if c.id in left), key=lambda c: left[c])  # stable
-    per_day = int_setting(store, "questions_per_day", 0, 50)
     count = sum(n == 0 for n in left.values())
     if len(unused) < MIN_DAYS * per_day:
         missing = FILL_DAYS * per_day - len(unused)

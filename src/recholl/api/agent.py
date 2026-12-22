@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from recholl import daily, quiz
 from recholl.ai.usage import Notice, month_of
 from recholl.api.web_auth import bearer_token, get_store, now, token_hash
-from recholl.check.issues import decisions
+from recholl.check.issues import tell_decisions
 from recholl.i18n import t
 from recholl.srs.supply import cards_to_ask_about
 from recholl.store.protocol import Store
@@ -82,7 +82,7 @@ class GradeIn(BaseModel):
 
     quiz_id: int = Field(ge=1, lt=2**63)
     question_id: str = Field(min_length=1, max_length=200)
-    score: float = Field(ge=0, le=1, allow_inf_nan=False)
+    score: float = Field(ge=0, le=1, allow_inf_nan=False, strict=True)
     feedback: str = Field(max_length=2000)
 
 
@@ -103,7 +103,8 @@ AppStore = Annotated[Store, Depends(get_store)]
 
 
 @router.get("/pending")
-def pending(store: AppStore, request: Request) -> PendingOut:
+def pending(store: AppStore, request: Request, answers_only: bool = False) -> PendingOut:
+    """`answers_only`: the caller won't use the rest, so no decision counts as told."""
     waiting = quiz.waiting(store)
     return PendingOut(
         answers=[
@@ -121,27 +122,28 @@ def pending(store: AppStore, request: Request) -> PendingOut:
         more_answers=max(0, len(waiting) - PAGE),
         decisions=[
             Decision(note_path=r.note_path, quote=r.quote, line=r.line or 1, status=r.status)
-            for r in decisions(store)
+            for r in ([] if answers_only else tell_decisions(store))
         ],
-        cards=cards_to_ask_about(store, daily.today(store, now(request))),
+        cards=[] if answers_only else cards_to_ask_about(store, daily.today(store, now(request))),
     )
 
 
 @router.post("/grades")
 def grades(body: GradesIn, store: AppStore, request: Request) -> GradesOut:
     """Each grade is saved with its review, once. The bot sends one message about them all."""
-    at, skipped = now(request), []
-    for g in body.grades:
-        by = body.graded_by
-        if not quiz.save_agent_grade(
-            store, g.quiz_id, g.question_id, g.score, g.feedback.strip(), by, at
-        ):
-            skipped.append(g.question_id)
-    graded = len(body.grades) - len(skipped)
-    if graded:
-        lang = "uk" if store.setting("language") == "uk" else "en"
-        text = t(lang, "agent_graded", count=graded)  # no note text: a notice is kept for good
-        kind = f"agent_grades:{at.isoformat()}"
-        store.add_notice(Notice(kind, month_of(at.date()), text))
+    at, by, graded, skipped = now(request), body.graded_by, 0, []
+    try:
+        for g in body.grades:
+            grade = (g.score, g.feedback.strip(), by, at)
+            if quiz.save_agent_grade(store, g.quiz_id, g.question_id, *grade):
+                graded += 1
+            else:
+                skipped.append(g.question_id)
+    finally:  # also if one failed: those before it are saved
+        if graded:
+            lang = "uk" if store.setting("language") == "uk" else "en"
+            text = t(lang, "agent_graded", count=graded)  # no note text: a notice is kept
+            kind = f"agent_grades:{at.isoformat()}"
+            store.add_notice(Notice(kind, month_of(at.date()), text))
     log.info("the agent graded %d answer(s), %d skipped", graded, len(skipped))
     return GradesOut(graded=graded, skipped=skipped)

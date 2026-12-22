@@ -12,11 +12,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from gitrepo import commit_all
 from test_api import TOKEN as WEB_TOKEN
 from test_api import add_token
 from test_bot import OWNER, STRANGER, Chatting, snapshot, texts
 from test_check_import import BAD, NOTE, Checked
-from test_quiz_grading import open_rows, reps, to_submit
+from test_quiz_grading import FakeProvider, open_rows, reps, to_submit
 from test_reminder import Clock, reminder, sent
 from test_srs import DAY1, MORNING, cid, live_day, seed_store
 from test_supply import leave_unused
@@ -24,12 +25,13 @@ from test_web_auth import api_routes
 
 from recholl import agent, daily, quiz
 from recholl.ai.redact import scrub
-from recholl.api.agent import issue, revoke
+from recholl.api.agent import Decision, PendingOut, issue, revoke
 from recholl.api.app import create_app
 from recholl.api.web_auth import token_hash
-from recholl.check.issues import set_status
-from recholl.check.report import load_report
+from recholl.check.issues import TOLD, UNDONE, decisions, forget_notes, set_status, tell_decisions
+from recholl.check.report import committed_report, load_report, tidy
 from recholl.cli import main
+from recholl.format.layout import NOTE_ISSUES
 from recholl.srs.review import mark_read
 from recholl.srs.supply import cards_to_ask_about
 from recholl.store.sqlite import SqliteStore
@@ -120,11 +122,54 @@ def test_only_waiting_answers_of_submitted_quizzes_can_be_graded(store: SqliteSt
         grade = dict(quiz_id=quiz_, question_id=question, score=1, feedback="")
         body = dict(graded_by="x", grades=[grade])
         assert client.post("/api/agent/grades", json=body).json()["graded"] == 0
-    for bad in ({"score": 1.1}, {"score": "NaN"}, {"score": None}, {"feedback": "x" * 2001}):
+    for bad in ({"score": 1.1}, {"score": True}, {"score": None}, {"feedback": "x" * 2001}):
         grade = dict(quiz_id=quiz_id, question_id=row.question_id, score=1, feedback="") | bad
         body = dict(graded_by="x", grades=[grade])
         assert client.post("/api/agent/grades", json=body).status_code == 422
+    raw = '{"graded_by": "x", "grades": [{"quiz_id": 1, "question_id": "q", "feedback": %s}]}'
+    for text in ('"", "score": NaN', '"", "score": 1e999', r'"\ud800", "score": 1'):
+        head = {"Content-Type": "application/json"}
+        reply = client.post("/api/agent/grades", content=raw % text, headers=head)
+        assert reply.status_code == 422 and "input" not in reply.text
     assert snapshot(store) == state
+
+
+def test_a_long_list_comes_in_parts(store: SqliteStore, monkeypatch) -> None:
+    submitted(store)
+    monkeypatch.setattr("recholl.api.agent.PAGE", 1)
+    reply = api(store, issue(store)).get("/api/agent/pending")
+    assert len(reply.json()["answers"]) == 1 and reply.json()["more_answers"] == 1
+    assert reply.headers["cache-control"] == "no-store"
+
+
+def test_a_grade_from_the_agent_during_the_ais_round(store: SqliteStore) -> None:
+    """The first call is under way: its result is dropped. The second is never paid for."""
+    quiz_id = submitted(store)
+    client = api(store, issue(store))
+    grades, reviews = grade_all(client), reps(store)
+    ai = FakeProvider(score=1)
+    ai.during = lambda: client.post("/api/agent/grades", json=grades)
+    done = quiz.grade_pending(store, ai, quiz_id, lambda: MORNING)
+    assert done.graded == () and len(ai.requests) == 1
+    assert [a.score for a in open_rows(store, quiz_id)] == [0.5, 0.5]
+    assert reps(store) == reviews + 2
+
+
+def test_what_was_saved_is_told_even_if_a_later_grade_fails(store, monkeypatch) -> None:
+    submitted(store)
+    client = api(store, issue(store))
+    grades, real, calls = grade_all(client), quiz.save_agent_grade, []
+
+    def second_fails(*args) -> bool:
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("disk full")
+        return real(*args)
+
+    monkeypatch.setattr(quiz, "save_agent_grade", second_fails)
+    with pytest.raises(RuntimeError):
+        client.post("/api/agent/grades", json=grades)
+    assert ": 1." in store.notices()[0].text
 
 
 def test_an_answer_the_ai_is_grading_or_an_ignored_note_is_left_out(store: SqliteStore) -> None:
@@ -205,7 +250,12 @@ def cli(store: SqliteStore, tmp_path: Path, monkeypatch, capsys):
     """`recholl agent …` against the app itself, with a real login file. Returns (code, output)."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     app = create_app(store, clock=lambda: MORNING)
-    monkeypatch.setattr(agent.httpx2, "Client", lambda **_: TestClient(app))
+
+    def client(**options) -> TestClient:
+        assert options["trust_env"] is False and options["follow_redirects"] is False
+        return TestClient(app)
+
+    monkeypatch.setattr(agent.httpx2, "Client", client)
 
     def run(*args: str, typed: str = "", token: str = "") -> tuple[int, str]:
         stdin = io.StringIO(typed)
@@ -239,14 +289,35 @@ def test_login_pull_and_grade_never_show_the_token(store, cli, tmp_path, caplog)
         {k: a[k] for k in ("quiz_id", "question_id")} | dict(score=1, feedback="Так.")
         for a in answers
     ]
+    file = tmp_path / "grades.json"
+    file.write_text(json.dumps(grades[:1] + [dict(grades[1], score=float("nan"))]))
+    said.append(cli("grade", "--by", "x", str(file)))
+    assert said[-1][0] == 2 and "grades.1.score" in said[-1][1] and file.exists()
+    file.write_text(json.dumps(grades[:1]))
+    said.append(cli("grade", "--by", "x", str(file)))
+    assert said[-1] == (0, "graded=1 skipped=0\n") and not file.exists()
     said.append(cli("grade", "--by", "x", typed=json.dumps(grades)))
-    assert said[-1] == (0, "graded=2 skipped=0\n")
+    assert said[-1][0] == 0 and "graded=1 skipped=1" in said[-1][1]
     assert cli("grade", "--by", "x", typed="[")[0] == 2
-    assert "out of range" in cli("grade", "--by", "x", typed='[{"score": 5}]')[1]
     revoke(store)
     said.append(cli("pull", str(tmp_path)))
     assert said[-1][0] == 2 and "refused the token" in said[-1][1]
     assert token not in str(said) + caplog.text and token not in repr(agent.load_login())
+
+
+@pytest.mark.parametrize("body", ["[]", "x", '{"answers": 5}', '{"decisions": null}'])
+def test_a_strange_reply_is_an_error_message(monkeypatch, body: str) -> None:
+    real = agent.httpx2.Client
+    reply = agent.httpx2.MockTransport(lambda _: agent.httpx2.Response(200, text=body))
+    monkeypatch.setattr(agent.httpx2, "Client", lambda **o: real(transport=reply, **o))
+    with pytest.raises(agent.AgentError, match="unexpected reply"):
+        agent.call(agent.make_login("http://x", "rcla_12345678"), "GET", "/pending", PendingOut)
+
+
+def test_an_address_that_cannot_be_called_is_an_error_message() -> None:
+    login = agent.make_login(f"http://{'a' * 70}.invalid", "rcla_12345678")
+    with pytest.raises(agent.AgentError, match="can't reach"):
+        agent.call(login, "GET", "/pending", PendingOut)
 
 
 @pytest.mark.parametrize(
@@ -272,7 +343,8 @@ def vault(tmp_path: Path) -> Checked:
 def pulled(vault: Checked) -> int:
     """What `recholl agent pull` does in the owner's copy."""
     client = api(vault.store, issue(vault.store))
-    return agent.apply_decisions(vault.up, client.get("/api/agent/pending").json()["decisions"])
+    reply = PendingOut.model_validate(client.get("/api/agent/pending").json())
+    return agent.apply_decisions(vault.up, reply.decisions)
 
 
 def in_report(vault: Checked) -> list[str]:
@@ -313,7 +385,98 @@ def test_a_decision_finds_its_issue_by_place(vault: Checked) -> None:
     [row] = vault.store.note_issues()
     vault.store.save_note_issue(replace(row, status="dismissed", quote="print(fruits[1])"))
     assert (pulled(vault), in_report(vault)) == (1, ["dismissed"])
-    assert agent.apply_decisions(vault.up, [dict(note_path="b.md", quote=BAD, line=1)]) == 0
+    other = Decision(note_path="b.md", quote=BAD, line=1, status="open")
+    assert agent.apply_decisions(vault.up, [other]) == 0
+
+
+def test_one_decision_changes_one_of_two_overlapping_issues(vault: Checked) -> None:
+    vault.report(("fruits[1]", "open"), ("print(fruits[1])", "open"))
+    vault.go()
+    row = next(r for r in vault.store.note_issues() if r.quote == "fruits[1]")
+    set_status(vault.store, row.id, "dismissed")
+    assert (pulled(vault), in_report(vault)) == (1, ["dismissed", "open"])
+    vault.go()
+    assert sorted(i[3] for i in vault.issues() if i[3] != "fixed") == ["dismissed", "open"]
+
+
+def test_of_two_equal_lines_the_decided_one_changes(vault: Checked) -> None:
+    text = f"# One\n\n{BAD}\nand\n{BAD}\n"
+    vault.write("a.md", text)
+    vault.report((BAD, "open"), (BAD, "open"))
+    data = json.loads((vault.up / NOTE_ISSUES).read_text())
+    data["notes"][0]["issues"][1]["line"] = 5
+    vault.write(NOTE_ISSUES, json.dumps(data))
+    second = Decision(note_path="a.md", quote=BAD, line=5, status="dismissed")
+    assert agent.apply_decisions(vault.up, [second]) == 1
+    assert in_report(vault) == ["open", "dismissed"]
+
+
+def test_an_undo_holds_while_the_older_dismissal_is_not_pushed_yet(vault: Checked) -> None:
+    [row] = vault.store.note_issues()
+    set_status(vault.store, row.id, "dismissed")
+    before = (vault.up / NOTE_ISSUES).read_text()
+    pulled(vault)
+    later = (vault.up / NOTE_ISSUES).read_text()
+    vault.write(NOTE_ISSUES, before)
+    set_status(vault.store, row.id, "open")
+    vault.go()  # the server still sees the report from before
+    vault.write(NOTE_ISSUES, later)
+    vault.go()
+    assert vault.issues()[0][3] == "open"
+
+
+def test_after_an_undo_the_owner_can_still_tell_the_agent(vault: Checked) -> None:
+    """Also when the note changed meanwhile, so the report's entry is an old one."""
+    [row] = vault.store.note_issues()
+    set_status(vault.store, row.id, "dismissed")
+    pulled(vault)
+    vault.go()
+    set_status(vault.store, row.id, "open")
+    vault.write("a.md", NOTE + "\nOne more line.\n")
+    vault.go()
+    assert pulled(vault) == 1
+    vault.go()
+    vault.report((BAD, "dismissed"))
+    assert pulled(vault) == 0
+    vault.go()
+    assert vault.issues()[0][3] == "dismissed"
+
+
+def test_an_undone_and_then_fixed_issue_is_not_dismissed(vault: Checked) -> None:
+    [row] = vault.store.note_issues()
+    for status in ("dismissed", "open", "fixed"):
+        set_status(vault.store, row.id, status)
+        if status == "dismissed":
+            pulled(vault)
+            vault.go()
+    vault.write("b.md", "# Other\n\nchanged\n")
+    vault.go()
+    assert vault.issues()[0][3] == "open"  # the line is still there: asked again
+
+
+def test_a_new_decision_replaces_the_undo_and_ids_are_not_inherited(vault: Checked) -> None:
+    [row] = vault.store.note_issues()
+    for status in ("dismissed", "open", "dismissed"):
+        set_status(vault.store, row.id, status)
+    assert [d.status for d in decisions(vault.store)] == ["dismissed"]
+    assert vault.store.sync_value(UNDONE) == "[]"
+    set_status(vault.store, row.id, "open")
+    note = vault.store.note_by_path("a.md")
+    vault.store.save_note(replace(note, status="ignored"))
+    assert decisions(vault.store) == []  # nothing of an ignored note is sent
+    vault.store.save_note(note)
+    tell_decisions(vault.store)
+    forget_notes(vault.store, lambda path: path == "a.md")
+    assert (vault.store.sync_value(UNDONE), vault.store.sync_value(TOLD)) == ("[]", "{}")
+
+
+def test_the_report_can_be_finished_after_a_decision_on_an_old_entry(vault: Checked) -> None:
+    [row] = vault.store.note_issues()
+    vault.write("a.md", NOTE + "\nOne more line.\n")
+    commit_all(vault.up)
+    set_status(vault.store, row.id, "dismissed")
+    assert pulled(vault) == 1
+    assert tidy(vault.up, load_report(vault.up), committed_report(vault.up))[1] == []
 
 
 # --- cards that need more questions ---
@@ -337,6 +500,9 @@ def test_used_up_cards_are_listed(store: SqliteStore) -> None:
 
 def test_when_questions_run_out_there_is_always_something_to_write(store: SqliteStore) -> None:
     """A small vault is low from the first day, before any card is used up."""
+    store.set_setting("questions_per_day", "0")
+    assert cards_to_ask_about(store, DAY1) == []
+    store.set_setting("questions_per_day", "10")
     for note in store.notes()[1:]:
         store.save_note(replace(note, status="ignored"))
     assert len(cards_to_ask_about(store, DAY1)) == 5  # 20 questions, 70 wanted
