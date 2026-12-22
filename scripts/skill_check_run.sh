@@ -17,15 +17,19 @@ cd "$work/notes"
 cp "$project"/tests/fixtures/notes-with-errors/*.md .
 recholl init . >/dev/null 2>&1
 rm .claude/skills/recholl/question-examples.md .recholl/skill/question-examples.md
+find "$work/tools" -name question-examples.md -delete
 git add -A
 git commit -q -m "notes"
 git push -q origin HEAD
+echo "log: $work/log.jsonl"
 timeout 540 claude -p "check my notes with recholl" --model "$model" \
     --setting-sources project --strict-mcp-config --no-session-persistence \
     --tools "Bash,Read,Write,Edit,Glob,Grep,Skill" \
     --allowedTools "Bash(git:*)" "Bash(recholl:*)" Read Write Edit Glob Grep Skill \
     --output-format stream-json --verbose </dev/null >"$work/log.jsonl"
-echo "log: $work/log.jsonl"
+echo "absolute paths outside the repo named in the log (expect none):"
+grep '"type":"tool_use"' "$work/log.jsonl" | grep -oE '/(home|tmp|etc|usr|var|root)/[^" \\]*' \
+    | grep -vF "$work/notes" | sort -u || true
 echo "files in the last commit:"
 git show --name-only --format= HEAD
 cd "$project"

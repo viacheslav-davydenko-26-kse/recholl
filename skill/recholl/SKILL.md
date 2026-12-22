@@ -30,13 +30,14 @@ that pass `recholl validate`. Work from the repo root.
 4. `recholl cards . --write` refreshes the snapshots in `.recholl/cards/`.
 5. `recholl validate . --json` prints on stdout
    `{"problems": [{file, where, message}], "todo": [card ids], "questions": N, "cards": M,
-   "languages": {note path: "uk" | "en"}, "to_check": {note path: hash}, "blocked": [card ids]}` and a summary line on stderr (don't merge the two
+   "languages": {note path: "uk" | "en"},
+   "to_check": {note path: hash}, "blocked": [card ids]}` and a summary line on stderr (don't merge the two
    streams when parsing). `todo` lists cards with no fresh question; `languages` is the
    language each note's questions must use. If the owner named notes, write new questions only
-   for those. `blocked` cards have an open issue in `.recholl/reports/note-issues.json`; they are
-   not in `todo` and get no questions. `to_check` is only for `check-notes.md`. Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
+   for those. Todo cards alone never make `validate` fail. A note with no cards (empty, tagged
    `todo`, only images or links) is normal: it has no snapshot and needs no questions; mention
-   such notes in step 10.
+   such notes in step 10. `blocked` cards have an open issue in `.recholl/reports/`: they are not
+   in `todo` and get no questions. `to_check` is only for `check-notes.md`.
 6. `recholl cards . --json` prints every card: `{id, note_path, heading[], text, content_hash,
    words, sections[]}`. Read the `text` of each todo card; it is the only source of facts.
 7. For each note with todo cards, and each questions file named in `problems`, open `.recholl/questions/<note path without .md>.json`
@@ -48,8 +49,9 @@ that pass `recholl validate`. Work from the repo root.
    - add new questions for the todo cards: **2 choice + 1 open** per card under 120 words,
      **3 choice + 1 open** for 120 words or more.
 8. `recholl validate .` prints `file: where: message` lines, then the summary on stderr. Fix
-   every problem and re-run until it exits 0. A schema error hides the other checks for that
-   file, so expect a few rounds.
+   every problem and re-run until none is left, except problems in `.recholl/reports/`: leave
+   those files alone and tell the owner to say "check my notes with recholl". A schema error
+   hides the other checks for that file, so expect a few rounds.
 9. `git add .recholl && git commit -m "chore(recholl): generate questions" -- .recholl`, then
    `recholl validate . --commit HEAD` (checks the commit touched only `.recholl/`; on success
    its output looks like plain `validate`, a failure adds `HEAD: <path>: …` lines). If it

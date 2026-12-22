@@ -21,7 +21,8 @@ and fixes the notes. Work from the repo root.
    exactly as they are. For a note you checked again, keep its `dismissed` issues whose text is
    still there. Remove entries of notes that no longer exist.
 5. `recholl issues . --write` sets the line numbers, adds broken characters it finds itself and
-   writes `note-issues.md`. If it prints `problem:` lines, fix those quotes and run it again.
+   writes `note-issues.md`. If it prints `problem:` lines, fix what they name and run
+   it again.
 6. `recholl validate .`: fix every problem it names in `.recholl/reports/`. Problems in other files
    are for a question run; mention them.
 7. `git add .recholl/reports && git commit -m "chore(recholl): check notes" -- .recholl/reports`,
