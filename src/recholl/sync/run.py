@@ -22,6 +22,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from recholl.check.issues import follow_note, forget_notes, import_report, rename_issues
 from recholl.format import layout
 from recholl.format.lang import note_language
 from recholl.format.models import ChoiceQuestion, OpenQuestion, QuestionsFile, question_id
@@ -65,6 +66,7 @@ class SyncReport:
     cards: int = 0
     questions: int = 0  # imported this sync (fresh + stale)
     stale: int = 0
+    issues: int = 0  # note errors open after this sync
     seconds: float = 0.0
     problems: list[str] = field(default_factory=list)  # questions that were not imported
 
@@ -72,8 +74,8 @@ class SyncReport:
         return (
             f"commit={self.commit[:12]} notes: active={self.active} ignored={self.ignored} "
             f"deleted={self.deleted} renamed={self.renamed} cards={self.cards} "
-            f"questions={self.questions} stale={self.stale} problems={len(self.problems)} "
-            f"time={self.seconds:.2f}s"
+            f"questions={self.questions} stale={self.stale} issues={self.issues} "
+            f"problems={len(self.problems)} time={self.seconds:.2f}s"
         )
 
 
@@ -96,8 +98,9 @@ def fetch(cfg: SyncConfig) -> None:
         git.clone(cfg.repo_url, cfg.notes_dir, cfg.ssh)
 
 
-def sync(store: Store, root: Path) -> SyncReport:
-    """Bring the store in line with the checkout at `root` (a git repo's top folder)."""
+def sync(store: Store, root: Path, check_errors: bool = False) -> SyncReport:
+    """Bring the store in line with the checkout at `root` (a git repo's top folder).
+    `check_errors` (CHECK_NOTE_ERRORS) also imports the note-error report."""
     start = time.perf_counter()
     root = Path(root).absolute()
     rep = SyncReport(commit=git.head(root))
@@ -125,6 +128,7 @@ def sync(store: Store, root: Path) -> SyncReport:
                 path = on_disk[note.path]
                 all_cards[note.id] = _sync_cards(store, note, path, moved_from, before)
         _sync_questions(store, root, notes, all_cards, rep)
+        _sync_issues(store, root, on_disk, ignored, rep, check_errors)
         store.set_sync_value(LAST_COMMIT, rep.commit)
     rep.cards = sum(map(len, all_cards.values()))
     rep.seconds = time.perf_counter() - start
@@ -134,6 +138,7 @@ def sync(store: Store, root: Path) -> SyncReport:
 def _apply_renames(store: Store, moves: dict[str, str], rep: SyncReport) -> dict[int, str]:
     """Move live note rows to their new paths. Two passes, so swaps (a↔b) work."""
     rows = [(n, new) for old, new in moves.items() if (n := _live(store, old))]
+    rename_issues(store, {n.path: new for n, new in rows})
     for n, _ in rows:  # free the old paths first: live paths are unique
         store.save_note(replace(n, path=f"\0moving\0{n.id}"))
     for n, new in rows:
@@ -305,6 +310,31 @@ def _sync_questions(
         for old in store.questions(note.id):
             if old.id not in kept and old.status != "retired":
                 store.save_question(replace(old, status="retired"))
+
+
+def _sync_issues(
+    store: Store,
+    root: Path,
+    on_disk: dict[str, Path],
+    ignored: set[str],
+    rep: SyncReport,
+    check_errors: bool,
+) -> None:
+    """With the switch off nothing is imported or reopened, but issues found earlier still
+    close when their line changes; otherwise they would block their cards for good."""
+    forget_notes(store, lambda path: path in ignored or is_excluded(root, path))
+
+    def text(path: str) -> str | None:
+        return read_note(on_disk[path]) if path in on_disk else None
+
+    if check_errors:  # first: a finding on an edited line keeps its issue open
+        _, problems = import_report(store, root, text, rep.commit)
+        rep.problems += problems
+    for path in {i.note_path for i in store.note_issues()}:
+        if (body := text(path)) is not None:
+            follow_note(store, path, body, rep.commit, reopen=check_errors)
+    active = [i for i in store.note_issues() if i.note_path in on_disk]
+    rep.issues = sum(i.status == "open" for i in active)
 
 
 def _read_questions(
