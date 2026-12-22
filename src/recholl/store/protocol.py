@@ -78,8 +78,8 @@ class NoteIssueRow:  # design §3 NoteIssue; rows are created by M7
     suggestion: str | None
     status: Literal["open", "fixed", "dismissed"]
     found_at_commit: str | None = None
-    line_text: str | None = None  # the whole line, spaces collapsed
-    last_seen_commit: str | None = None  # the synced commit that still had it
+    line_text: str | None = None  # the whole line, with its indentation
+    last_seen_commit: str | None = None  # None: a newer check no longer reports it
     notified_at: str | None = None  # None: the owner hasn't been told yet
     reopened: bool = False  # was fixed, but is still there
 

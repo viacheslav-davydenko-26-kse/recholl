@@ -140,6 +140,8 @@ def test_blocked_cards_match_links_and_headings_or_fall_back_to_the_whole_note()
     for quote in ("[Linus]", "by [Linus][1.1]", "## Fristh", "![[x.png]] by Linus", "a[0]"):
         assert blocked_cards([quote], cards) == {"c1"}, quote
     assert blocked_cards(["two", "elsewhere"], cards) == {"c1", "c2"}
+    half = [card("c1", "A", "see d and"), card("c2", "B", "step 1 and")]  # was: see [d][1] and
+    assert blocked_cards(["1] and"], half) == {"c1", "c2"}
     assert blocked_cards(["[]"], cards) == {"c1", "c2"}
     assert blocked_cards([], cards) == set()
 

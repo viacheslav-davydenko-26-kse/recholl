@@ -9,31 +9,48 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from recholl.check.locate import Place, locate
+from recholl.check.locate import Place
 from recholl.check.report import issue_problems, text_hash
 from recholl.format import layout
-from recholl.format.models import NoteIssue, NoteIssuesFile
+from recholl.format.models import CheckedNote, NoteIssue, NoteIssuesFile
 from recholl.store.protocol import NoteCheckRow, NoteIssueRow, Store
 
-
-def _flat(line: str) -> str:
-    return " ".join(line.split())
+_FIRST = {"dismissed": 0, "open": 1, "fixed": 2}  # whose issue a finding is, if several fit
 
 
-def _row_text(text: str, line: int) -> str:
-    return _flat(text.split("\n")[line - 1])
+def _lines(text: str) -> list[str]:
+    """Indentation counts: in code it can be the error."""
+    return [line.rstrip() for line in text.split("\n")]
 
 
-def _same(row: NoteIssueRow, issue: NoteIssue, line_text: str) -> bool:
-    if row.quote == issue.quote:
-        return True
-    if row.line_text != line_text:
-        return False
-    # Both quotes are in this one line: compare their places in it.
-    old, new = (line_text.find(_flat(q)) for q in (row.quote, issue.quote))
-    if old < 0 or new < 0:
-        return False
-    return Place(1, old, _flat(row.quote)).overlaps(Place(1, new, _flat(issue.quote)))
+def _overlap(line: str, one: str, two: str) -> bool:
+    a, b = line.find(one), line.find(two)
+    return a >= 0 and b >= 0 and Place(1, a, one).overlaps(Place(1, b, two))
+
+
+def _pair(
+    rows: list[NoteIssueRow], issues: list[NoteIssue], lines: list[str]
+) -> dict[int, NoteIssueRow]:
+    """Which stored issue each finding is (by index): the best fit first, over all findings."""
+
+    def line_of(issue: NoteIssue) -> str:
+        return lines[issue.line - 1]
+
+    rules: list[Callable[[NoteIssueRow, NoteIssue], bool]] = [
+        lambda r, i: r.quote == i.quote and r.line_text == line_of(i),
+        lambda r, i: r.quote == i.quote,
+        lambda r, i: r.line_text == line_of(i) and _overlap(line_of(i), r.quote, i.quote),
+    ]
+    left, pairs = list(rows), {}
+    for rule in rules:
+        for n, issue in enumerate(issues):
+            fits = [r for r in left if n not in pairs and rule(r, issue)]
+            if fits:
+                near = issue.line
+                best = min(fits, key=lambda r: (_FIRST[r.status], abs((r.line or 1) - near)))  # noqa: B023
+                pairs[n] = best
+                left.remove(best)
+    return pairs
 
 
 def record_findings(
@@ -41,27 +58,37 @@ def record_findings(
 ) -> None:
     """Save the result of checking `text`, the note as it is at `commit` (the synced one).
     - dismissed: stays dismissed;
-    - open: gets the new line and wording;
-    - fixed: opens again, unless nothing was committed since the owner said so."""
+    - open: gets the new line and wording; if it isn't reported now, it waits for the owner;
+    - fixed: opens again, unless nothing was committed since the owner said so. If it isn't
+      reported now, the check agrees: `last_seen_commit` is cleared and it stays fixed."""
     rows = [r for r in store.note_issues() if r.note_path == note_path]
-    for issue in issues:
-        line_text = _row_text(text, issue.line)
-        row = next((r for r in rows if _same(r, issue, line_text)), None)
-        seen = dict(line=issue.line, line_text=line_text, last_seen_commit=commit)
-        if row is None:
-            fields = (issue.quote, issue.kind, issue.suggestion, issue.status, commit)
-            store.save_note_issue(
-                NoteIssueRow(None, note_path, issue.line, *fields, line_text, commit)
-            )
+    lines = _lines(text)
+    pairs = _pair(rows, issues, lines)
+    for n, issue in enumerate(issues):
+        line_text = lines[issue.line - 1]
+        if (row := pairs.get(n)) is None:
+            words = (issue.quote, issue.kind, issue.suggestion, issue.status)
+            new = NoteIssueRow(None, note_path, issue.line, *words, commit, line_text, commit)
+            store.save_note_issue(new)
             continue
-        rows.remove(row)
-        words = dict(quote=issue.quote, kind=issue.kind, suggestion=issue.suggestion)
-        if issue.status == "dismissed" or row.status == "dismissed":
-            store.save_note_issue(replace(row, status="dismissed", **seen, **words))
+        now = replace(
+            row,
+            line=issue.line,
+            line_text=line_text,
+            last_seen_commit=commit,
+            quote=issue.quote,
+            kind=issue.kind,
+            suggestion=issue.suggestion,
+        )
+        if "dismissed" in (issue.status, row.status):
+            store.save_note_issue(replace(now, status="dismissed"))
         elif row.status == "open":
-            store.save_note_issue(replace(row, **seen, **words))
+            store.save_note_issue(now)
         elif row.last_seen_commit != commit:
-            store.save_note_issue(_reopen(replace(row, **seen, **words)))
+            store.save_note_issue(_reopen(now))
+    for row in rows:
+        if row.status == "fixed" and row not in pairs.values():
+            store.save_note_issue(replace(row, last_seen_commit=None))
     store.save_note_check(NoteCheckRow(note_path, text_hash(text), commit))
 
 
@@ -69,27 +96,52 @@ def _reopen(row: NoteIssueRow) -> NoteIssueRow:
     return replace(row, status="open", notified_at=None, reopened=True)
 
 
+def _places(rows: list[NoteIssueRow], lines: list[str], commit: str) -> dict[int | None, int]:
+    """Issue ID → its line now. Issues with the same text each need a line of their own, so of
+    two equal lines that were both wrong, fixing one closes one issue."""
+    taken = {(r.quote, r.line) for r in rows if r.last_seen_commit == commit}
+    options = [
+        (abs(n - (r.line or 1)), r.id, r.quote, n)
+        for r in rows
+        if r.last_seen_commit != commit
+        for n, line in enumerate(lines, 1)
+        if (line == r.line_text if r.line_text is not None else r.quote in line)
+    ]
+    out: dict[int | None, int] = {}
+    for _, rid, quote, n in sorted(options):
+        if rid not in out and (quote, n) not in taken:
+            out[rid] = n
+            taken.add((quote, n))
+    return out
+
+
 def follow_note(store: Store, note_path: str, text: str, commit: str, reopen: bool) -> None:
     """After a sync: an open issue whose line was changed or removed is fixed; a fixed one whose
     line is still there in a later commit opens again (only if `reopen`)."""
-    lines = [_flat(line) for line in text.split("\n")]
-    for row in store.note_issues():
-        if row.note_path != note_path or row.status == "dismissed":
-            continue
+    rows = [r for r in store.note_issues() if r.note_path == note_path and r.status != "dismissed"]
+    # Open ones choose their lines first, so a fixed twin doesn't take one from them.
+    is_open = [r for r in rows if r.status == "open"]
+    fixed = [r for r in rows if r.status == "fixed" and r.last_seen_commit is not None]
+    lines = _lines(text)
+    places = _places(is_open, lines, commit)
+    for row in is_open:
         if row.last_seen_commit == commit:
             continue
-        there = row.line_text in lines if row.line_text else locate(text, row.quote, 1)
-        if not there:
-            if row.status == "open":
-                store.save_note_issue(replace(row, status="fixed"))
-            continue
-        near = (n for n, line in enumerate(lines, 1) if line == row.line_text)
-        line = min(near, key=lambda n: abs(n - (row.line or 1)), default=row.line)
-        row = replace(row, line=line)
-        if row.status == "open":
-            store.save_note_issue(replace(row, last_seen_commit=commit))
-        elif reopen:
-            store.save_note_issue(_reopen(replace(row, last_seen_commit=commit)))
+        if row.id in places:
+            store.save_note_issue(replace(row, line=places[row.id], last_seen_commit=commit))
+        else:
+            store.save_note_issue(replace(row, status="fixed"))
+    if not reopen:
+        return
+    held = [
+        replace(r, line=places[r.id], last_seen_commit=commit) for r in is_open if r.id in places
+    ]
+    held += [r for r in is_open if r.last_seen_commit == commit]
+    places = _places(held + fixed, lines, commit)
+    for row in fixed:
+        if row.id in places:
+            now = replace(row, line=places[row.id], last_seen_commit=commit)
+            store.save_note_issue(_reopen(now))
 
 
 def rename_issues(store: Store, moves: dict[str, str]) -> None:
@@ -112,10 +164,18 @@ def forget_notes(store: Store, ignored: Callable[[str], bool]) -> None:
         store.delete_note_check(path)
 
 
+def _dismiss_known(store: Store, note: CheckedNote, text: str) -> None:
+    quotes = {i.quote for i in note.issues if i.status == "dismissed" and i.quote in text}
+    for row in store.note_issues():
+        if row.note_path == note.note_path and row.quote in quotes and row.status == "open":
+            store.save_note_issue(replace(row, status="dismissed"))
+
+
 def import_report(store: Store, root: Path, texts: Callable[[str], str | None], commit: str):
     """Read `.recholl/reports/note-issues.json`. `texts` gives an active note's text or None.
     Returns (issues imported, problems). An entry for an older version of its note is skipped:
-    the note is due for a check, which `recholl validate` tells the agent."""
+    the note is due for a check, which `recholl validate` tells the agent. Only its dismissals
+    count, for issues that are still in the note."""
     rel = layout.NOTE_ISSUES
     path = root / rel
     if not path.is_file():
@@ -124,12 +184,15 @@ def import_report(store: Store, root: Path, texts: Callable[[str], str | None], 
         return 0, [f"{rel}: symlink out of the notes repo; not read"]
     try:
         report = NoteIssuesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    except (ValueError, OSError) as exc:  # JSON, UTF-8 and pydantic errors are ValueErrors
+    except (ValueError, OSError, RecursionError) as exc:  # JSON, UTF-8 and pydantic too
         return 0, [f"{rel}: can't import: {str(exc).splitlines()[0]}"]
     count, problems = 0, []
     for n, note in enumerate(report.notes):
         text = texts(note.note_path)
-        if text is None or text_hash(text) != note.content_hash:
+        if text is None:
+            continue
+        if text_hash(text) != note.content_hash:
+            _dismiss_known(store, note, text)
             continue
         bad = dict(issue_problems(note, text))
         problems += [f"{rel}: notes[{n}].issues[{i}]: {m}" for i, m in bad.items()]

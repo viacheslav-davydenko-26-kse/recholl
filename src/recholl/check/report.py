@@ -224,7 +224,9 @@ def blocked_cards(quotes: Iterable[str], cards: Iterable[CardText]) -> set[str]:
     blocked: set[str] = set()
     for quote in quotes:
         hit = {c.id for c in cards if quote and quote in c.text}
-        if not hit and (plain := _plain(quote)):
+        # Half a bracket pair is ambiguous without its other half: leave it to the fallback.
+        paired = quote.count("[") == quote.count("]")
+        if not hit and paired and (plain := _plain(quote)):
             hit = {c.id for c in cards if any(plain in _plain(t) for t in (*c.heading, c.text))}
         if not hit:
             return {c.id for c in cards}

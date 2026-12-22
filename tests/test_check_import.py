@@ -224,3 +224,66 @@ def test_a_fixed_issue_opens_again_without_a_new_check_but_not_with_the_switch_o
     vault.write("other.md", "# Other\n\nunrelated\n")
     vault.go()
     assert [i[3] for i in vault.issues()] == ["open"]
+
+
+def test_a_dismissal_stays_with_its_own_quote(vault: Checked) -> None:
+    vault.report(("'banana", "open"))
+    vault.go()
+    vault.set(status="dismissed")
+    vault.report((BAD, "open"), ("'banana", "open"))  # a longer quote on the line comes first
+    for _ in range(2):
+        vault.go()
+        assert [(i[2], i[3]) for i in vault.issues()] == [("'banana", "dismissed"), (BAD, "open")]
+
+
+def test_a_finding_belongs_to_the_dismissed_issue_rather_than_a_fixed_one(vault: Checked) -> None:
+    vault.go()
+    vault.set(status="fixed", last_seen_commit=None)
+    (old,) = vault.store.note_issues()
+    vault.store.save_note_issue(replace(old, id=None, status="dismissed"))
+    vault.write("other.md", "# Other\n")
+    vault.go()
+    assert [i[3] for i in vault.issues()] == ["fixed", "dismissed"]
+
+
+def test_fixed_on_another_line_stays_fixed_once_a_check_agrees(vault: Checked) -> None:
+    vault.go()
+    vault.write("a.md", NOTE.replace("# Two", "fruits are defined here\n\n# Two"))
+    vault.report()  # checked again: nothing found
+    vault.go()
+    assert [i[3] for i in vault.issues()] == ["open"]  # one check can miss it: the owner decides
+    vault.set(status="fixed")
+    for n in range(2):
+        vault.write("other.md", f"# Other {n}\n")
+        vault.go()
+        assert [i[3] for i in vault.issues()] == ["fixed"]
+    vault.report((BAD, "open"))
+    vault.go()
+    assert [i[3] for i in vault.issues()] == ["open"]
+
+
+def test_an_indentation_fix_closes_the_issue(vault: Checked) -> None:
+    vault.go()
+    vault.write("a.md", NOTE.replace(BAD, "    " + BAD))
+    assert vault.go().issues == 0
+
+
+def test_of_two_equal_wrong_lines_fixing_one_closes_one(vault: Checked) -> None:
+    vault.write("a.md", NOTE + BAD + "\n")
+    vault.report((BAD, "open"), (BAD, "open"))
+    data = json.loads((vault.up / NOTE_ISSUES).read_text(encoding="utf-8"))
+    data["notes"][0]["issues"][1]["line"] = 9
+    vault.write(NOTE_ISSUES, json.dumps(data))
+    vault.go()
+    assert [i[1] for i in vault.issues()] == [4, 9]
+    vault.write("a.md", NOTE.replace(BAD, "fine") + BAD + "\n")
+    vault.go()
+    assert [(i[1], i[3]) for i in vault.issues()] == [(4, "fixed"), (9, "open")]
+
+
+def test_a_dismissal_counts_even_if_the_note_changed_since(vault: Checked) -> None:
+    vault.go()
+    vault.report((BAD, "dismissed"))
+    vault.write("a.md", NOTE + "more\n")
+    vault.go()
+    assert [i[3] for i in vault.issues()] == ["dismissed"]
