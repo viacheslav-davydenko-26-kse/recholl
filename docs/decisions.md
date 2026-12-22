@@ -427,3 +427,12 @@ Based on a check of PRs #1 to #41 and their sessions:
 5. **Within a milestone, a fresh session after a merge** only when the context is above 200k tokens.
 6. **The owner decides in `desk.md`** (git-ignored, Ukrainian). Decisions still end up here.
 7. **CI skips its heavy steps when only docs and Claude Code files change** (Claude, cheap to change). The list is in `scripts/ci_docs_only.sh`.
+
+## 2026-12-23: The two notes without questions (owner)
+The owner's agent writes questions for `Командний рядок.md` and `ENG121-English_for_Professional.md`; they are not added to `.recholl-ignore`.
+
+## 2026-12-23: M9 plan (owner approved)
+Three PRs: export and import, installing, proof. The full plan is in `docs/milestones/m9.md`.
+1. **Up to $0.10 of AI calls** for the memory measurement.
+2. **The `cloudflared` profile is included, off by default.** The owner will test it with a real domain.
+3. **The 7-day reminder check runs on another, always-on computer,** not on the laptop. The server moves there with the new export after M9a, so the 7 days start later.
