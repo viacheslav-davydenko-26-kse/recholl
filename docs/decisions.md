@@ -335,7 +335,7 @@ Each entry gives the decision, the options considered, why, and who decided. New
 
 ## 2026-12-22: M7b build details (Claude, cheap to change)
 1. **The check instructions are a separate file, `check-notes.md`,** in the same skill, and the example questions moved to `question-examples.md`. The examples come from the fixed notes, so an agent that checks notes shouldn't read them.
-2. **`recholl issues . --write` finishes what the agent wrote:** lines, unique quotes, broken characters, `note-issues.md`. If a quote isn't in the note, nothing is written. Without `--write` it only lists the open issues.
+2. **`recholl issues . --write` finishes what the agent wrote:** lines, unique quotes, broken characters, `note-issues.md`. If a quote isn't in the note, nothing is written. It compares with the last commit and puts back a dismissal the agent lost. Only exact repeats are merged. Without `--write` it only lists the open issues.
 3. **A changed note is not a `validate` problem,** only listed in `to_check`, as `todo` does for questions. An open issue whose text is gone blocks nothing.
 4. **Cards with an open issue leave `todo`** and are listed in `blocked`. `validate` and the daily selection share one rule (`check/report.blocked_cards`).
 5. **The agent checks notes only when asked;** that request is the opt-in on the agent's side. `CHECK_NOTE_ERRORS` is for the server (M7c).
