@@ -395,3 +395,9 @@ All cheap to undo.
 5. **Good questions are kept when others in the reply are bad.** Only a reply with no usable question is asked for once more. A refusal is not repeated.
 6. **A card that teaches nothing gets no questions,** and that isn't a failure. In the first vault sample a card with only a shell command got three questions made up from general knowledge.
 7. **Sentences like "the third option is…" are removed from explanations by code.** Options are shuffled when shown, so they point at the wrong one. The prompt forbids them and code catches the common forms, not all. Before that, 2 of 112 questions had one.
+
+## 2026-12-22: M8b-1 build details (Claude, cheap to change)
+1. **"Unused" means never answered and not in today's quiz.** The reminder fires below 3 × `questions_per_day`. Questions of skipped quizzes count as unused.
+2. **It is checked in the tick after the daily reminder,** once the day's sync has finished, so questions that were just pulled count. The date is kept in `sync_state`.
+3. **Silent with 0 questions a day,** and for notes whose cards all wait for an open note issue: new questions wouldn't help. A note whose only questions wait for an issue isn't named either.
+4. **A note without questions is named every day** until it has some or is ignored, as the plan says. The message explains how to ignore it.

@@ -62,6 +62,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "start_again": "That setup has expired. Send /start again.",
         "read_button": "Read it ✓",
         "no_cards": "No new cards to read today.",
+        "supply_low": "Quiz questions are running out: {count} unused left after today, and you "
+        "get {per_day} a day.",
+        "supply_notes": "Notes without questions: {count}",
+        "supply_more": "and {count} more",
+        "supply_do": 'Open your notes in your agent, say "generate with recholl", then push.',
+        "supply_ignore": "A note that needs no questions? Add it to .recholl-ignore.",
         "day_header": "━━━━━━━━━━\n📚 Cards for {date}",
         "read_done": "Marked as read.",
         "read_already": "This day is already counted.",
@@ -236,6 +242,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "start_again": "Це налаштування вже неактуальне. Надішли /start ще раз.",
         "read_button": "Прочитано ✓",
         "no_cards": "Сьогодні нових карток для читання немає.",
+        "supply_low": "Питання для тестів закінчуються: після сьогодні лишилося невикористаних "
+        "{count}, а на день треба {per_day}.",
+        "supply_notes": "Нотатки без питань: {count}",
+        "supply_more": "і ще {count}",
+        "supply_do": "Відкрий нотатки у своєму агенті, скажи «generate with recholl», а потім "
+        "зроби push.",
+        "supply_ignore": "Нотатці питання не потрібні? Додай її до .recholl-ignore.",
         "day_header": "━━━━━━━━━━\n📚 Картки на {date}",
         "read_done": "Позначено як прочитане.",
         "read_already": "Цей день уже враховано.",

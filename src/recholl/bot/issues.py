@@ -25,7 +25,7 @@ KIND = {
 }
 
 
-def _clip(text: str, limit: int) -> str:
+def clip(text: str, limit: int) -> str:
     """`limit` is in Telegram's units, so that a full page always fits in one message."""
     text = " ".join(text.split())
     first = cut(text, limit)[0]
@@ -35,11 +35,11 @@ def _clip(text: str, limit: int) -> str:
 def _text(rows: list[NoteIssueRow], head: str, lang: str) -> str:
     parts = [head]
     for n, row in enumerate(rows, 1):
-        where = t(lang, "issue_line", note=_clip(row.note_path, 150), line=row.line or "?")
+        where = t(lang, "issue_line", note=clip(row.note_path, 150), line=row.line or "?")
         again = f"{t(lang, 'issue_again')}\n" if row.reopened else ""
         parts.append(
             f"{n}. {where} ({t(lang, KIND[row.kind])})\n{again}"
-            f"❌ {_clip(row.quote, 200)}\n💡 {_clip(row.suggestion or '', 250)}"
+            f"❌ {clip(row.quote, 200)}\n💡 {clip(row.suggestion or '', 250)}"
         )
     return "\n\n".join(parts)
 
