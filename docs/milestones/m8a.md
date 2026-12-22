@@ -37,7 +37,7 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | 2. Monthly cost ≤ $2 | about **$0.33** in a heavy month, **$0.77** in the worst first month | table below, from measured tokens |
 | 3. Budget reached → one notice, no more calls | done except: M8a-2 | – |
 | 4. Unchanged cards → 0 calls | done except: M8a-2 | – |
-| Your sample: ≥ 27 of 30 correct | **missed twice: 24, then 25 of 30** | `.local/m8/sample.md` and `sample3.md`, judged strictly by Claude at your request |
+| Your sample: ≥ 27 of 30 correct | **missed twice: 24, then 26 of 30** (25 before your ruling) | `.local/m8/sample.md` and `sample3.md`, judged strictly by Claude at your request |
 
 ### All paid runs
 2026-12-22, model `claude-haiku-5-5`, `scripts/eval_generation.py`.
@@ -94,6 +94,10 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 - 2 of the 5 "good" ones it dropped have a real weakness that the strict reading had missed (sample 3, questions 8 and 29). Counting them as bad would make that sample 23 of 30.
 - The checking prompt was written after the faults were known, so on new questions it may do worse.
 - It cost $0.0004 a card, but mostly with one question per card; a real card has 3 or 4.
+
+**Your ruling on the five arguable questions of sample 3** (2, 8, 14, 21, 29): you accepted 8, 21 and 29. That makes it **26 of 30**, one short of 27.
+
+**A stronger model doesn't fit the budget.** `claude-sonnet-5-6` costs 20 times as much per token ($2/$10 per million, checked 2026-12-22). With the same token counts that is about $0.024 a card: about $4.40 for generation in a heavy month and $10.50 in the worst first month, against the $2 target. Not tried.
 
 ### Monthly cost
 Measured in V3 (30 cards, final prompt): 1,567 tokens in and 2,085 out per card, **$0.0012 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
