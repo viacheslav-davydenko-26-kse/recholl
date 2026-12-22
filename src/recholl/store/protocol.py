@@ -78,6 +78,19 @@ class NoteIssueRow:  # design §3 NoteIssue; rows are created by M7
     suggestion: str | None
     status: Literal["open", "fixed", "dismissed"]
     found_at_commit: str | None = None
+    line_text: str | None = None  # the whole line, spaces collapsed
+    last_seen_commit: str | None = None  # the synced commit that still had it
+    notified_at: str | None = None  # None: the owner hasn't been told yet
+    reopened: bool = False  # was fixed, but is still there
+
+
+@dataclass(frozen=True)
+class NoteCheckRow:
+    """The version of a note that was last checked for errors."""
+
+    note_path: str
+    content_hash: str
+    checked_commit: str
 
 
 @dataclass(frozen=True)
@@ -148,6 +161,14 @@ class Store(Protocol):
     def note_issues(self) -> list[NoteIssueRow]: ...
 
     def save_note_issue(self, issue: NoteIssueRow) -> NoteIssueRow: ...
+
+    def delete_note_issues(self, note_path: str) -> None: ...
+
+    def note_checks(self) -> list[NoteCheckRow]: ...
+
+    def save_note_check(self, check: NoteCheckRow) -> None: ...
+
+    def delete_note_check(self, note_path: str) -> None: ...
 
     def setting(self, key: str) -> str | None:
         """An owner setting (§3 Settings) as stored, or None for the default."""
