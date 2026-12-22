@@ -399,5 +399,5 @@ All cheap to undo.
 ## 2026-12-22: M8b-1 build details (Claude, cheap to change)
 1. **"Unused" means never answered and not in today's quiz.** The reminder fires below 3 × `questions_per_day`. Questions of skipped quizzes count as unused.
 2. **It is checked in the tick after the daily reminder,** once the day's sync has finished, so questions that were just pulled count. The date is kept in `sync_state`.
-3. **Silent with 0 questions a day,** and for notes whose cards all wait for an open note issue: new questions wouldn't help.
+3. **Silent with 0 questions a day,** and for notes whose cards all wait for an open note issue: new questions wouldn't help. A note whose only questions wait for an issue isn't named either.
 4. **A note without questions is named every day** until it has some or is ignored, as the plan says. The message explains how to ignore it.

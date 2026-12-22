@@ -25,6 +25,7 @@ States: not started · in progress · in review (PR open) · done · blocked.
 Owner: merge M8b-1. Then M8b-2: the agent channel (grades for open answers, "not an error" decisions, new questions for used-up cards).
 
 ## Open items for the owner
+- Set the daily reminder time with `/start` in the bot: `data/` has none, so nothing is sent each day.
 - M8b-1: merge. Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
 
 ## Last updated

@@ -6,6 +6,8 @@
 ```
 uv run --env-file .env recholl serve
 ```
+It needs a daily reminder time. Yours isn't set in `data/`: send `/start` to the bot first.
+
 What you should see: about a minute after the daily cards, if questions are running out or a note has none, one message that says so and what to tell your agent. Otherwise nothing.
 
 ## 2. How it works
@@ -39,6 +41,8 @@ Details in `docs/decisions.md` (M8b-1). Cheap to undo: a few lines each.
 On a copy of your database: 684 unused questions, so supply is fine; 2 notes have no questions.
 
 ## 6. Not done / known risks
-- **Two of your notes will be named every day:** `Командний рядок.md` and `ENG121-English_for_Professional.md`. They have short cards without questions. Run the agent, or ignore them.
-- When every question has been used, the skill doesn't write more for unchanged cards yet, so the "running out" message can't be fixed by running it. That comes in M8b-2. With 684 unused questions and 10 a day it is about two months away for you.
+- **Without a reminder time there are no daily messages at all,** so no supply reminder, and in `server_api` mode no generated questions. The server logs a warning at the start.
+- **Two of your notes will be named every day** once a time is set: `Командний рядок.md` and `ENG121-English_for_Professional.md`. They have short cards without questions. Run the agent, or ignore them.
+- The skill doesn't write more questions for unchanged cards yet, so running it can't fix "running out". That comes in M8b-2. For you it is about two months away (684 unused, 10 a day). A small vault gets the message from the first day: at 10 a day it needs 40 questions.
+- If the day's pull fails, or the server restarts during a slow one, the message is based on the notes from before it.
 - The message hasn't been seen in real Telegram yet; tests use a fake one.
