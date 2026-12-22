@@ -22,7 +22,7 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: choose what to do about the question sample, which got 24 of 30, then 25 of 30 with a stricter prompt (27 needed). Then M8a-2 connects the generator to the server.
+Owner: choose what to do about the question sample, which got 24 of 30, then 25 of 30 with a stricter prompt (27 needed). A second checking call was tested and caught only 4 of the 11 bad questions. Then M8a-2 connects the generator to the server.
 
 ## Open items for the owner
 - M8a-1: the sample missed its pass mark twice (24 and 25 of 30), so there is no PR yet.

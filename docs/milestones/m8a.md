@@ -53,7 +53,9 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 | V2 | your vault, 20 other cards | title and headings are data | on | 20 | 20 | 71 of 74 | 28347/41824 | $0.023747 |
 | V3 | your vault, 30 other cards | final: graded facts must be in the card | on | 30 | 30 | 98 of 105 | 47010/62564 | $0.035983 |
 
-Total: 132 calls, $0.149. The plan had 116 calls and $0.40 with one vault run; you approved V2 and V3 separately. In runs 2 and 3 one reply wasn't valid JSON and was asked for again.
+| Checker test | the 60 judged questions, 54 cards | checking prompt, not in the code | on | 54 | 54 | – | 70284/27796 | $0.020926 |
+
+Total: 186 calls, $0.170. The plan had 116 calls and $0.40 with one vault run; you approved V2, V3 and the checker test separately. In runs 2 and 3 one reply wasn't valid JSON and was asked for again.
 
 **Code questions:** I ran the code of every "what does this print" question that has a complete program and compared the output with the marked answer: 99 of 99 are right (77 in the fixture runs, 6 in V1, 4 in V2, 12 in V3).
 
@@ -87,6 +89,12 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 - 3 of the 5 are arguable; a softer reader could pass them, which would give 28.
 - `off-note` fell from 4 to 1, but new kinds of mistakes appeared. One more question than before is within chance, so this doesn't show that the prompt got better.
 - 2 cards (a list of links and a short outline) got no questions, as they should. Only the 30 sampled questions of V3 were read, not all 98.
+
+**Checker test: not good enough.** A second call per card looked at the 60 judged questions and could reject them. Decided before the run: worth building if it catches at least 8 of the 11 bad ones and drops at most 10 of the 49 good ones. It caught **4 of 11** and dropped **5 of 49**.
+- It caught 4 of the 5 clear faults, and none of the 6 arguable ones.
+- 2 of the 5 "good" ones it dropped have a real weakness that the strict reading had missed (sample 3, questions 8 and 29). Counting them as bad would make that sample 23 of 30.
+- The checking prompt was written after the faults were known, so on new questions it may do worse.
+- It cost $0.0004 a card, but mostly with one question per card; a real card has 3 or 4.
 
 ### Monthly cost
 Measured in V3 (30 cards, final prompt): 1,567 tokens in and 2,085 out per card, **$0.0012 a card**. Check and grading costs are from the M7 and M3 reports; the check is scaled to today's 288,000 characters.
