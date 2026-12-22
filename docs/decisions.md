@@ -359,3 +359,5 @@ All cheap to undo.
 4. **`/issues` works with the switch off,** because issues found earlier still block their cards.
 5. **The check starts only after a reminder was sent,** once a day. A restart later that day doesn't start it again.
 6. **`DATA_DIR/reports/` is also rewritten after each sync** if it exists, so an ignored note leaves no quote there.
+7. **One bad note doesn't stop the check.** It goes on to the next note and stops only after two in a row without an answer (then it is the key or the connection). A note that failed is tried last, and after 3 days it waits until it changes; the owner gets a notice.
+8. **"Fixed" doesn't change a dismissed issue.** Only undo does, so an older message can't reverse the decision.
