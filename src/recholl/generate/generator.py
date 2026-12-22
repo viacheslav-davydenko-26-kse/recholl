@@ -21,6 +21,13 @@ MAX_TOKENS = 4096
 MAX_TOKENS_THINKING = 16_000  # thinking counts toward the limit
 SHORT_CARD = 120  # words; a shorter card gets one choice question less (decisions: M2, 5)
 
+# "The third option": the options are shuffled before they are shown, so this names a wrong one.
+_BY_POSITION = re.compile(
+    r"\b(first|second|third|fourth|last) (option|choice)\b"
+    r"|\b(перш|друг|трет|четверт|останн)\w* варіант",
+    re.IGNORECASE,
+)
+
 SYSTEM = """You write quiz questions that help a student remember their own study notes. You get \
 one card, a piece of a note, and write exactly {choice} multiple-choice questions and {open} open \
 question about it, in {language_name}.
@@ -142,6 +149,14 @@ def parse_reply(
     return list(good.values()), dropped
 
 
+def _without_positions(text: str) -> str:
+    """Without the sentences that name an option by its place."""
+    if not _BY_POSITION.search(text):
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(s for s in sentences if not _BY_POSITION.search(s))
+
+
 def _question(
     item: dict, card: Card, language: str, commit: str, model: str
 ) -> ChoiceQuestion | OpenQuestion:
@@ -149,7 +164,7 @@ def _question(
     number = item.get("heading")
     path = paths[number - 1] if type(number) is int and 0 < number <= len(paths) else card.heading
     where = " › ".join([card.note_path.rsplit("/", 1)[-1], *path])
-    why = item["explanation"].strip()
+    why = _without_positions(item["explanation"].strip())
     if not why:  # checked here: with the citation added it would no longer be blank
         raise ValueError("no explanation")
     gap = "\n\n" if why.endswith("```") else " "

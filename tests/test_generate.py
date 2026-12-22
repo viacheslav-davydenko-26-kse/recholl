@@ -77,6 +77,23 @@ def test_the_citation_does_not_break_a_code_block() -> None:
     assert one.explanation.endswith("\n```\n\nLists.md › One › Three")
 
 
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("Order is kept. The third option is about size.", "Order is kept."),
+        ("Порядок зберігається. Помилка з першим варіантом часта.", "Порядок зберігається."),
+        (
+            "Варіант 4 виникає, якщо рахувати з одиниці.",
+            "Варіант 4 виникає, якщо рахувати з одиниці.",
+        ),
+    ],
+)
+def test_an_explanation_does_not_name_an_option_by_its_place(said, kept) -> None:
+    (one,), _ = parse(choice(explanation=said))
+    assert one.explanation == f"{kept} Lists.md › One › Three"
+    assert parse(choice(explanation="See the first option."))[0] == []
+
+
 def test_headings_ignore_comments_in_code() -> None:
     assert headings(CARD) == [("One", "Two"), ("One", "Three")]
 
