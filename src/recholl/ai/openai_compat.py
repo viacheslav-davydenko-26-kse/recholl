@@ -4,7 +4,7 @@ import httpx2
 
 from recholl.ai.adapter import AiError, Completion, Request
 from recholl.ai.config import AiConfig
-from recholl.ai.http import new_client, post_json
+from recholl.ai.http import new_client, post_json, timeout_for
 
 
 class OpenAICompatAdapter:
@@ -27,7 +27,7 @@ class OpenAICompatAdapter:
         headers = {"content-type": "application/json"}
         if self._key:  # a local Ollama needs no key
             headers["authorization"] = f"Bearer {self._key}"
-        data = post_json(self._client, self._url, headers, body)
+        data = post_json(self._client, self._url, headers, body, timeout=timeout_for(request))
         usage = data.get("usage") or {}
         tin, tout = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
         choices = data.get("choices") or [{}]

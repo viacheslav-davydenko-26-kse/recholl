@@ -6,13 +6,18 @@ from typing import Any
 
 import httpx2
 
-from recholl.ai.adapter import AiError
+from recholl.ai.adapter import AiError, Request
 
 RETRY_STATUS = {429, 500, 502, 503, 504, 529}
 
 
 def new_client() -> httpx2.Client:
     return httpx2.Client(timeout=httpx2.Timeout(60.0, connect=10.0))
+
+
+def timeout_for(request: Request) -> httpx2.Timeout:
+    """Long replies need longer: a call that times out may be billed without being counted."""
+    return httpx2.Timeout(max(60.0, request.max_tokens / 40), connect=10.0)
 
 
 def _detail(resp: httpx2.Response) -> str:
@@ -29,13 +34,14 @@ def post_json(
     headers: dict[str, str],
     body: dict[str, Any],
     *,
+    timeout: httpx2.Timeout | None = None,
     retries: int = 2,
     sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
     for attempt in range(retries + 1):
         problem = ""
         try:
-            resp = client.post(url, headers=headers, json=body)
+            resp = client.post(url, headers=headers, json=body, timeout=timeout or client.timeout)
         except httpx2.HTTPError as exc:  # exc.request holds the key header: don't keep exc
             problem = f"{type(exc).__name__} while calling the AI provider"
         else:
