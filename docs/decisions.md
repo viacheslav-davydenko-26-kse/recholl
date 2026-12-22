@@ -340,3 +340,11 @@ Each entry gives the decision, the options considered, why, and who decided. New
 4. **Cards with an open issue leave `todo`** and are listed in `blocked`. `validate` and the daily selection share one rule (`check/report.blocked_cards`).
 5. **The agent checks notes only when asked;** that request is the opt-in on the agent's side. `CHECK_NOTE_ERRORS` is for the server (M7c).
 6. **The rule against reporting foreign words and accepted word forms stays (owner).** It was written after seeing the false positives on the two test notes; without it, 2 of 3 skill runs met the target instead of 3 of 3.
+
+## 2026-12-22: M7c build details (Claude)
+1. **Database version 3** as the owner approved in the plan, plus one more column, `note_issue.reopened`, so the bot can say "still there" instead of showing an old issue as new. Hard to undo once it holds data; the column can be ignored.
+2. **The switch controls import and reopening.** With it off, issues already stored still block their cards, still follow renames and still close when their line changes. Otherwise they would block for good.
+3. **An edited line closes its issue** (cheap to change). If the error is still in the edited line, the next check opens it again. Until then the card can be read, but its old questions are stale and not asked.
+4. **"Fixed" is tested against commits, not time:** the same commit never reopens an issue; a later commit that still has the line does, even if that commit was about another note.
+5. **Quotes and cards are compared a second time without brackets, link targets and embeds, and with the card's heading.** Before, a quote with a link or in a heading blocked the whole note.
+6. **Report entries for an older version of a note are skipped silently;** `recholl validate` already lists the note as due.
