@@ -67,8 +67,8 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 **What reading all of V2 found** (71 questions, final prompt; read by Claude, not by you):
 - No question with two right options, and the one card that holds only a link got no questions, as it should.
 - 1 bad: "kept its budget figures ___ from the other departments" with the answer "silo" doesn't fit grammatically.
-- 1 doubtful: it refers to a "mini-example of a receipt" that isn't shown, though it gives the formats it asks about.
-- 3 mention the note or the card in the question, and some explanations still say what an answer should contain.
+- 2 doubtful: one refers to a "mini-example of a receipt" that isn't shown, though it gives the formats it asks about. One asks why a more powerful model makes statistical problems worse, which the note doesn't say.
+- 4 more mention the note, the card or "the text" in the question, and some explanations still say what an answer should contain.
 - 1 explanation named "the third option" (and 1 in run 5). Options are shuffled, so code now removes such sentences.
 
 **Your sample:** 30 questions picked at random, 10 from run 5 and 20 from V2 (19 notes; 20 choice, 10 open). It is in `.local/m8/sample.md`, not in git.
