@@ -346,5 +346,7 @@ Each entry gives the decision, the options considered, why, and who decided. New
 2. **The switch controls import and reopening.** With it off, issues already stored still block their cards, still follow renames and still close when their line changes. Otherwise they would block for good.
 3. **An edited line closes its issue** (cheap to change). If the error is still in the edited line, the next check opens it again. Until then the card can be read, but its old questions are stale and not asked.
 4. **"Fixed" is tested against commits, not time:** the same commit never reopens an issue; a later commit that still has the line does, even if that commit was about another note.
-5. **Quotes and cards are compared a second time without brackets, link targets and embeds, and with the card's heading.** Before, a quote with a link or in a heading blocked the whole note.
-6. **Report entries for an older version of a note are skipped silently;** `recholl validate` already lists the note as due.
+5. **An open issue that a new check doesn't report stays open** (approved in the plan), because one check can miss an error. If the owner then marks it fixed, it stays fixed, unless a later check reports it again.
+6. **Lines are compared with their indentation,** since in code that can be the error.
+7. **Quotes and cards are compared a second time without brackets, link targets and embeds, and with the card's heading.** Before, a quote with a link or in a heading blocked the whole note.
+8. **From a report entry for an older version of a note only the dismissals count;** `recholl validate` already lists the note as due.
