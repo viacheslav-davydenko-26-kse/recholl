@@ -22,10 +22,10 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: choose what to do about the question sample, which got 24 of 30 (27 needed). Then M8a-2 connects the generator to the server.
+Owner: choose what to do about the question sample, which got 24 of 30, then 25 of 30 with a stricter prompt (27 needed). Then M8a-2 connects the generator to the server.
 
 ## Open items for the owner
-- M8a-1: the sample missed its pass mark (24 of 30), so there is no PR yet.
+- M8a-1: the sample missed its pass mark twice (24 and 25 of 30), so there is no PR yet.
 
 ## Last updated
 2026-12-22: M8 started; plan approved (four PRs). M8a-1: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).
