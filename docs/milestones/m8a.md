@@ -22,7 +22,7 @@ The server itself doesn't generate anything yet. `GENERATION_MODE` comes in M8a-
 |---|---|
 | `src/recholl/generate/generator.py` | the prompt, reply parsing, one card → questions |
 | `scripts/eval_generation.py` | the measurement and the sheet for reading |
-| `tests/test_generate.py`, `tests/data/m8/replies.json` | tests; the real replies of run 5 |
+| `tests/test_generate.py`, `tests/test_eval_generation.py`, `tests/data/m8/replies.json` | tests; the real replies of run 5 |
 | `docs/` | status (M7 is done), decisions, dev notes, this report |
 
 ## 4. Decisions made without you
@@ -33,11 +33,11 @@ Details in `docs/decisions.md` (M8a-1). All cheap to undo: they are in one file.
 ## 5. Evidence
 | Accept item (from `docs/design.md` §M8a) | Measured value | How measured |
 |---|---|---|
-| 1. Server output for the fixtures passes the M2 validator | 41 questions on 12 cards, 0 problems, 0 cards left | `tests/test_generate.py::test_accept1_recorded_server_output_passes_the_m2_validator` (real replies of run 5) |
+| 1. Server output for the fixtures passes the M2 validator | 41 questions on 12 cards, 0 problems, 0 cards left | `tests/test_generate.py::test_accept1_recorded_server_output_passes_the_m2_validator` (real replies of run 5; the prompt got stricter rules after it, and the fixtures were not run again. V3 used the final prompt: 98 questions, 0 dropped) |
 | 2. Monthly cost ≤ $2 | about **$0.33** in a heavy month, **$0.77** in the worst first month | table below, from measured tokens |
-| 3. Budget reached → one notice, no more calls | done except: M8a-2 | – |
-| 4. Unchanged cards → 0 calls | done except: M8a-2 | – |
-| Your sample: ≥ 27 of 30 correct | **missed twice: 24, then 26 of 30** (25 before your ruling) | `.local/m8/sample.md` and `sample3.md`, judged strictly by Claude at your request |
+| 3. Budget reached → one notice, no more calls | **not done:** comes in M8a-2 | – |
+| 4. Unchanged cards → 0 calls | **not done:** comes in M8a-2 | – |
+| Your sample: ≥ 27 of 30 correct | **missed twice: 24, then 26 of 30** (25 before your ruling); you accepted this | `.local/m8/sample.md` and `sample3.md`, judged strictly by Claude at your request |
 
 ### All paid runs
 2026-12-22, model `claude-haiku-5-5`, `scripts/eval_generation.py`.
@@ -73,7 +73,7 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 - 4 more mention the note, the card or "the text" in the question, and some explanations still say what an answer should contain.
 - 1 explanation named "the third option" (and 1 in run 5). Options are shuffled, so code now removes such sentences.
 
-**First sample:** 30 questions picked at random, 10 from run 5 and 20 from V2 (19 notes; 20 choice, 10 open). It is in `.local/m8/sample.md`, not in git.
+**First sample:** 30 questions picked at random, 10 from run 5 and 20 from V2 (21 notes; 20 choice, 10 open). It is in `.local/m8/sample.md`, not in git.
 
 **Result: 24 of 30, below the pass mark of 27.** You asked Claude to judge it, very strictly: anything graded that the card doesn't say counts against the question.
 - 2 `wrong`: the "silo" gap above, and a question whose key term ("manufacturer") isn't in the note's word list, while "supplier", which is, would fit too.
@@ -97,6 +97,8 @@ The prompt then got a rule against each of these. V1 is not your sample, because
 
 **Your ruling on the five arguable questions of sample 3** (2, 8, 14, 21, 29): you accepted 8, 21 and 29. That makes it **26 of 30**, one short of 27.
 
+**You accepted 26 of 30** (2026-12-22), although the pass mark is 27. The mark itself didn't change. About 1 server question in 8 may have a flaw by your ruling, up to 1 in 4 by the strictest count.
+
 **A stronger model doesn't fit the budget.** `claude-sonnet-5-6` costs 20 times as much per token ($2/$10 per million, checked 2026-12-22). With the same token counts that is about $0.024 a card: about $4.40 for generation in a heavy month and $10.50 in the worst first month, against the $2 target. Not tried.
 
 ### Monthly cost
@@ -119,4 +121,5 @@ Your git history shows less: about 200 new or changed cards in 8 weeks, so about
 - The prompt was written by a Claude model and the questions were read by one. The samples were judged by Claude too, at your request, so there is no independent check yet.
 - The code check covers only questions with a complete program.
 - A question or explanation can still mention "the note" or what a good answer contains. No code checks for it.
+- The fixtures were not run with the final prompt.
 - Other models (OpenAI-compatible, local) were not tried.

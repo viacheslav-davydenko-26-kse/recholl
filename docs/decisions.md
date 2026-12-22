@@ -370,6 +370,12 @@ All cheap to undo.
 5. **When questions run out (M8b):** the agent channel lists the used-up cards and the skill adds questions for them.
 6. **Four PRs:** M8a-1 generator and measurement; M8a-2 storage, sync, job, switch, grading reserve; M8b-1 supply reminder; M8b-2 agent channel.
 
+## 2026-12-22: Server questions accepted at 26 of 30 (owner)
+- **The sample missed its pass mark of 27** (24, then 26 with a stricter prompt and the owner's ruling on five arguable questions). The owner accepted 26 for M8a-1. The mark stays 27 for later samples.
+- Why: the difference is within chance for 30 questions, and server generation is off by default.
+- Tried and not used: a second checking call (caught 4 of 11 bad questions). Not tried: `claude-sonnet-5-6`, about $4.40 to $10.50 a month against the $2 target.
+- To undo: change the prompt in `generate/generator.py` and take a new sample.
+
 ## 2026-12-22: M8a-1 build details (Claude, cheap to change)
 1. **One call per card,** so one bad card can't spoil or block others. 2 choice + 1 open under 120 words, otherwise 3 + 1, as in the skill.
 2. **The model writes only content.** Code adds IDs, hashes, language, commit and the `note › heading` citation. The right option is written once, so it can't differ from its copy among the options.
@@ -377,4 +383,4 @@ All cheap to undo.
 4. **Thinking is on.** Without it the questions more often repeated the card's own examples and definitions. It costs about twice as much.
 5. **Good questions are kept when others in the reply are bad.** Only a reply with no usable question is asked for once more. A refusal is not repeated.
 6. **A card that teaches nothing gets no questions,** and that isn't a failure. In the first vault sample a card with only a shell command got three questions made up from general knowledge.
-7. **Sentences like "the third option is…" are removed from explanations by code.** Options are shuffled when shown, so they point at the wrong one. The prompt forbids them, but 2 of 112 questions still had one.
+7. **Sentences like "the third option is…" are removed from explanations by code.** Options are shuffled when shown, so they point at the wrong one. The prompt forbids them and code catches the common forms, not all. Before that, 2 of 112 questions had one.

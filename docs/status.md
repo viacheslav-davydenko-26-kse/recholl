@@ -22,13 +22,13 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-Owner: choose what to do about the question sample, which got 24 of 30, then 26 of 30 with a stricter prompt and the owner's ruling (27 needed). A second checking call was tested and caught only 4 of the 11 bad questions. Then M8a-2 connects the generator to the server.
+Owner: merge M8a-1. Then M8a-2 connects the generator to the server: storage, sync, the daily job, the switch, the grading reserve.
 
 ## Open items for the owner
-- M8a-1: the sample missed its pass mark twice (24 and 26 of 30), so there is no PR yet.
+- M8a-1: merge the PR. Its question sample got 26 of 30; the pass mark of 27 was missed, the owner accepted the result, and the mark stays 27.
 
 ## Last updated
-2026-12-22: M8 started; plan approved (four PRs). M8a-1: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).
+2026-12-22: M8 started; plan approved (four PRs). M8a-1 in review: the question generator and `scripts/eval_generation.py`, not connected to the server yet. M7 is done (#36 merged).
 2026-12-22: M7d in review: `/issues` with "not an error" and "fixed", the message about new issues, the server's own check after the daily reminder. M7c (#35) is merged.
 2026-12-22: M7c in review: `CHECK_NOTE_ERRORS`, the report import, how an issue is recognised on the next check, database version 3. M7a (#33) and M7b (#34) are merged.
 2026-12-22: M7b in review: the skill checks notes for errors, `recholl issues`, report rules in `validate`. The skill finds 7 or 8 of the 8 known errors with 1 or 2 false positives (3 runs of the final text).
