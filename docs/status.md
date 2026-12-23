@@ -24,16 +24,15 @@ States: not started · in progress · in review (PR open) · done · blocked.
 ## Next step
 None in the MVP: M9 is the last milestone. Later ideas are in `docs/design.md` → "Later (not MVP)".
 
-Until the M9c PR is merged, it waits for the owner's second timed install and an export after 7 mornings on the Raspberry Pi (`docs/milestones/m9.md`, section 9).
+Until the M9c PR is merged, it waits for an export after 7 mornings on the Raspberry Pi (`docs/milestones/m9.md`, section 9).
 
 ## Open items for the owner
-- Install from the README once more, with a stopwatch (goal: 15 minutes; the first try took 15 min 31 s).
 - After 7 mornings of reminders send an `/export` from the Raspberry Pi's bot, for `scripts/reminder_log.py`.
 - Optional: try the `cloudflared` profile with a domain (`docs/dev.md` → "The page on your own domain").
 - Optional: connect your agent (`docs/dev.md` → "Your agent as the grader"). Needed once questions run out.
 
 ## Last updated
-2026-12-23: M9c in review: `scripts/reminder_log.py`, memory measured at 201 MiB, the §8 table. The two notes without questions are in `.recholl-ignore`. M9b (#44) is merged.
+2026-12-23: M9c in review: `scripts/reminder_log.py`, memory measured at 201 MiB, the §8 table. The owner installed it from the README in 6 min 58 s (second try). The two notes without questions are in `.recholl-ignore`. M9b (#44) is merged.
 2026-12-23: M9b in review: README quickstart, `cloudflared` profile, arm64 CI job. M9a (#43) is merged and the server runs on the owner's Raspberry Pi; the 7 days of reminders count from its first morning there.
 2026-12-23: M9 started; plan approved (three PRs). M9a in review: `recholl export`, `recholl import` and `/export`.
 2026-12-23: new workflow rules: the `/milestone` and `desk` skills, PR size counted without tests and docs, faster CI for docs-only PRs. No product code changed.
