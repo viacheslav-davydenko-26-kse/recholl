@@ -10,7 +10,7 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-# Both jobs are required checks, so they always run and report. A PR that changes only docs
+# `check` and `docker-build` are required checks, so they always run and report. A PR that changes only docs
 # skips their heavy steps. A paths filter on the trigger would leave such a PR waiting forever.
 jobs:
   check:
@@ -42,4 +42,21 @@ jobs:
       - id: changes
         run: scripts/ci_docs_only.sh >> "$GITHUB_OUTPUT"
       - run: docker build --tag recholl:ci .
+        if: steps.changes.outputs.docs_only != 'true'
+      # -q checks compose.yaml without printing the values in it.
+      - run: docker compose --profile cloudflared config -q
+        if: steps.changes.outputs.docs_only != 'true'
+
+  docker-build-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        run: scripts/ci_docs_only.sh >> "$GITHUB_OUTPUT"
+      - run: docker buildx build --platform linux/arm64 --load --tag recholl:ci-arm64 .
+        if: steps.changes.outputs.docs_only != 'true'
+      - run: docker run --rm recholl:ci-arm64 recholl --help
         if: steps.changes.outputs.docs_only != 'true'
