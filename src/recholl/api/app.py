@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
@@ -14,6 +14,7 @@ from fastapi.responses import (
     Response,
 )
 from fastapi.staticfiles import StaticFiles
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from recholl import __version__
 from recholl.ai.adapter import Adapter
@@ -23,6 +24,7 @@ from recholl.api.web_auth import presented, session_router, valid
 from recholl.store.protocol import Store
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+MAX_BODY = 1_000_000  # bytes; the largest real one, an agent's grades, is far smaller
 PAGES = ("today", "history")  # need a token; `/login` doesn't
 # No framing: a meta CSP can't say `frame-ancestors`. A Mini App (Telegram Web shows it in a
 # frame) will need this relaxed for Telegram's origin.
@@ -36,6 +38,27 @@ DENIED = """<!DOCTYPE html><html><head><meta charset="utf-8">
 <body><p>This link has expired or was revoked. Send /web to the bot for a new one.</p>
 <p>Посилання застаріло або відкликане. Надішліть боту /web, щоб отримати нове.</p></body></html>
 """
+
+
+class BodyLimit:
+    """413 for a body over MAX_BODY. Bodies are read before the token is checked, so without
+    this anyone who reaches the page could fill the memory."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        size = 0
+
+        async def limited() -> Message:
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY:
+                raise HTTPException(413, "request body too large")
+            return message
+
+        await self.app(scope, limited if scope["type"] == "http" else receive, send)
 
 
 def create_app(
@@ -52,6 +75,7 @@ def create_app(
     app = FastAPI(
         title="Recholl", version=__version__, docs_url=None, redoc_url=None, openapi_url=None
     )
+    app.add_middleware(BodyLimit)
     app.state.store = store
     app.state.clock = clock
     app.state.adapter = adapter

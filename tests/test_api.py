@@ -33,6 +33,12 @@ def client(store: SqliteStore, now: datetime = MORNING) -> TestClient:
     return TestClient(create_app(store, clock=lambda: now))
 
 
+def test_a_huge_body_is_refused_before_the_token_check(store: SqliteStore) -> None:
+    api = client(store)
+    assert api.post("/api/session", content=b"x" * 1_000_001).status_code == 413
+    assert api.post("/api/session", content=b"x" * 1_000_000).status_code == 422
+
+
 def test_only_health_is_open(store: SqliteStore) -> None:
     api = client(store)
     assert api.get("/health").status_code == 200
