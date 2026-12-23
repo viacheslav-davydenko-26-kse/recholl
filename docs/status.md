@@ -22,14 +22,16 @@
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
-M9a (export and import) is in review. After its merge: the owner moves the server to the always-on computer, and M9b (README, `cloudflared` profile, arm64) starts with `/milestone M9`.
+M9b (README quickstart, `cloudflared` profile, arm64 build in CI) is in review. After its merge: M9c (reminder log, memory, §8 check) with `/milestone M9`. It stays open until the 7 days of reminders have passed.
 
 ## Open items for the owner
-- Move the server to the always-on computer after M9a (`docs/dev.md` → "Backup and moving to another computer"). The 7 days of reminders count from then.
+- Install from the README on a machine without Recholl, with a stopwatch (goal: 15 minutes to the first reminder).
+- Try the `cloudflared` profile with a domain (`docs/dev.md` → "The page on your own domain").
 - Optional: connect your agent (`docs/dev.md` → "Your agent as the grader"). Needed once questions run out.
-- Two of your notes have no questions, so the bot will name them every day until they get some or are in `.recholl-ignore` (see the report).
+- Add the two notes without questions to `.recholl-ignore` in the notes repo (your decision of 2026-12-23).
 
 ## Last updated
+2026-12-23: M9b in review: README quickstart, `cloudflared` profile, arm64 CI job. M9a (#43) is merged and the server runs on the owner's Raspberry Pi; the 7 days of reminders count from its first morning there.
 2026-12-23: M9 started; plan approved (three PRs). M9a in review: `recholl export`, `recholl import` and `/export`.
 2026-12-23: new workflow rules: the `/milestone` and `desk` skills, PR size counted without tests and docs, faster CI for docs-only PRs. No product code changed.
 2026-12-22: small fix: a tap on the `/agent` token copies it. M8 is done (#40 merged).

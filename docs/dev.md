@@ -28,6 +28,7 @@ The server reads your notes repo with its own key, which can only read. Do this 
 
 **1. Make the key** in `.local/` (git and Docker both ignore that folder; no passphrase, because the server runs unattended). Run it from the project folder:
 ```
+mkdir -p .local
 ssh-keygen -t ed25519 -N '' -f .local/recholl-notes-key
 ```
 This makes two files: `.local/recholl-notes-key` (private: never share it, never paste it into a chat or an issue) and `.local/recholl-notes-key.pub` (public: this one goes to GitHub). If the private key was ever shared, make a new one and replace the deploy key on GitHub.
@@ -59,7 +60,7 @@ The first run clones the repo; later runs pull. Expect one line like `commit=…
 ```
 sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-notes-key.docker
 ```
-Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
+Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host. If you only use Docker, one key is enough: the README gives the original itself to uid 10001.
 
 ## Telegram bot (M5a)
 1. In Telegram, open **@BotFather**, send `/newbot` and follow the questions. It gives you a token.
@@ -93,6 +94,21 @@ Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spendin
 4. With HTTPS in `WEB_BASE_URL` the cookie is marked Secure. Behind a proxy, the proxy's address must equal `WEB_BASE_URL`, or posts from the page are refused as cross-site (403).
 5. Page weight: `RECHOLL_TOKEN=<token> scripts/page_weight.sh http://127.0.0.1:8000` (limit 100 KB). The test `tests/test_web_page.py` checks the same.
 6. For a 360 px screenshot: `chromium --headless --window-size=360,900 --virtual-time-budget=8000 --screenshot=out.png "http://127.0.0.1:8000/login#<token>"` (the login page sets the cookie, then goes to Today).
+
+## The page on your own domain (Cloudflare Tunnel, M9)
+Optional and off by default. It opens the Today page to the internet at your address, without open ports on your router. Only someone with a `/web` link or a token gets in, but anyone can reach the login page. For your own devices only, Tailscale (above) is the safer choice. You need a Cloudflare account and a domain on it.
+1. In the Cloudflare dashboard create a tunnel of type **Cloudflared**. It shows an install command; copy only the long token from it. The token is a secret: whoever has it can run your tunnel.
+2. Add a public hostname to the tunnel, for example `recholl.example.com`, with the service **HTTP** `recholl:8000`. That is the container's name and port, so `RECHOLL_PORT` doesn't matter here.
+3. In `.env`:
+   ```
+   COMPOSE_PROFILES=cloudflared
+   CLOUDFLARE_TUNNEL_TOKEN=<the token>
+   WEB_BASE_URL=https://recholl.example.com
+   ```
+4. `docker compose up -d`, then `docker compose logs cloudflared`: it should say `Registered tunnel connection`.
+5. Send `/web` to the bot and open the link on your phone with Wi-Fi off.
+
+To turn it off: `docker compose stop cloudflared`, then remove `COMPOSE_PROFILES` and correct `WEB_BASE_URL`. The version is pinned in `compose.yaml`; it takes up to 128 MB on top of the server's 512 MB.
 
 ## Your agent as the grader (M8b)
 Lets the agent in your notes repo grade open answers without an AI key, take over "not an error" decisions and write more questions where they run out.

@@ -22,9 +22,22 @@ services:
     secrets:
       - notes_deploy_key
 
+  # Optional, off by default: opens the web page on your own domain through a Cloudflare Tunnel,
+  # with no open ports. Turn it on with COMPOSE_PROFILES=cloudflared in .env (docs/dev.md).
+  cloudflared:
+    profiles: [cloudflared]
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    depends_on:
+      - recholl
+    mem_limit: 128m
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
 secrets:
   notes_deploy_key:
-    # Read-only deploy key of the notes repo, on the host. Never inside the repo folder.
+    # Read-only deploy key of the notes repo, on the host. Never commit it (.local/ is ignored).
     # The container user (uid 10001) must own it (mode 400): see docs/dev.md.
     # A separate copy from the host's NOTES_DEPLOY_KEY_PATH. Unset: sync says the key is missing.
     file: ${NOTES_DEPLOY_KEY_DOCKER_PATH:-/dev/null}
