@@ -149,7 +149,23 @@ The `.part` step matters: with `> backup.zip` alone, the shell empties an older 
 - The month's AI spending is never lowered by an import.
 - An archive from an older Recholl works; one from a newer version asks you to update first.
 
+## Proving a milestone (M9)
+**Reminder times:** send `/export` to the bot, then `uv run python scripts/reminder_log.py <file>.zip`. It prints when each of the last 7 reminders went out and how late it was. The time in the archive is the one set now; after a change use `--at HH:MM`. `--until <date>` checks the 7 days up to that date.
+
+**Measuring memory:** `scripts/memory_check.py` runs the real server, notes repo and AI provider in a container of its own, with a made-up Telegram, and prints the peak for each stage. It takes one to two minutes; `CARDS=20` writes more questions (over 3 minutes). It never touches your data. **Paid:** about a cent, at most $0.05 a run, and your server's monthly limit doesn't count it.
+```
+docker build -t recholl:check .
+( set -a; . ./.env; set +a
+docker run --rm --init --memory 512m -v "$PWD/scripts/memory_check.py:/memory_check.py:ro" \
+  -v "$NOTES_DEPLOY_KEY_DOCKER_PATH:/key:ro" -e NOTES_DEPLOY_KEY_PATH=/key -e NOTES_REPO_URL \
+  -e AI_PROVIDER -e AI_MODEL -e AI_API_KEY -e AI_BASE_URL -e AI_PRICE_IN_PER_MTOK \
+  -e AI_PRICE_OUT_PER_MTOK -e AI_MONTHLY_BUDGET_USD=0.05 -e CARDS \
+  recholl:check python /memory_check.py )
+```
+The path in `NOTES_DEPLOY_KEY_DOCKER_PATH` must be absolute here. The brackets keep the secrets out of your shell.
+
 ## Gotchas
+- **Two clones in folders with the same name share one data volume,** because compose names the project after the folder. The owner's timed install opened the old server's data and lost about 5 minutes. Use another folder name, or `COMPOSE_PROJECT_NAME` in `.env` (`-p <name>` works only if every command has it).
 - **Stacked PRs: merging one puts it into its base branch, not into `main`.** GitHub moves the next PR's base to `main` only when the merged branch is deleted. M5b's #24 to #28 were all "merged", but only #23 reached `main`. After each merge, delete the branch and check that the next PR says "into `main`"; at the end, check `git diff origin/main <last branch>` is empty.
 - **`pytest -q` hides the summary line** (`addopts` already has `-q`, so it becomes `-qq`): a grep for "failed" finds nothing even when tests fail. Check the exit code (`uv run pytest … && echo ok`) or use `scripts/check.sh`.
 - **SQLite: switching to WAL doesn't wait for other connections** (`busy_timeout` doesn't apply), so two processes opening a new database together got "database is locked" (a flaky `test_two_processes_opening_a_new_database_together`). `SqliteStore._set_wal` retries for up to 5 s; the test now repeats 20 times.
