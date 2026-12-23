@@ -15,6 +15,7 @@ git clone https://github.com/viacheslav-davydenko-26-kse/recholl.git
 cd recholl
 cp .env.example .env && chmod 600 .env
 ```
+Docker keeps the data under the folder's name. If this computer already has a Recholl from another `recholl` folder, clone into a new name (`git clone … recholl-2`), or the new server opens the old one's data. While the old one runs, also set another `RECHOLL_PORT` in `.env`.
 
 **2. Make a bot.** In Telegram:
 - Send `/newbot` to **@BotFather** and follow the questions. It gives you a token.
@@ -89,6 +90,7 @@ Look at `docker compose logs recholl` first.
 | `bind source path does not exist` | The key file from step 3 is missing, or `NOTES_DEPLOY_KEY_DOCKER_PATH` points elsewhere |
 | The container keeps restarting | A value in `.env` is wrong. The log says which; `Unauthorized` means the bot token |
 | The bot is silent | `OWNER_CHAT_ID` isn't your ID (stop the server, press Start in the bot, run `scripts/chat_id.sh`), or another server uses the same bot token |
+| A new install already has old settings or progress | An earlier Recholl was in a folder of the same name, and Docker reused its data. Run `docker compose down`, rename the new folder and start again. Don't add `-v`: that deletes the old data |
 | `port is already allocated` or `address already in use` | Set another `RECHOLL_PORT` in `.env` |
 
 After a change in `.env` run `docker compose up -d`.
