@@ -462,3 +462,12 @@ Build details (Claude, cheap to change):
 5. **An `https://` notes repo needs no deploy key,** also in Docker. A password or token in the address is refused, because git repeats it in errors and it could allow writing.
 6. **The API refuses request bodies over 1 MB,** because it reads them before checking the token and the tunnel opens it to the internet.
 7. **The owner's chat ID comes from their own bot** through `scripts/chat_id.sh` (owner's request), not from a third-party bot that would see their account details.
+
+## 2026-12-23: The timed install is repeated once (owner)
+The first install from the README took 15 min 31 s, 31 s over the target. About 5 minutes went to a second folder named `recholl`, which opened the old server's data. The README now warns about it, and the owner times the install once more. The target stays 15 minutes.
+
+## 2026-12-23: M9c, proof
+Build details (Claude, cheap to change):
+1. **A README warning, not a unique volume name.** A fixed or generated name in `compose.yaml` would detach the servers already running from their data.
+2. **`scripts/reminder_log.py` reads an export,** so nothing new is stored or logged on the server.
+3. **The memory check runs the real server with only Telegram faked,** and takes the quiz while questions are being written, which is the heaviest moment.
