@@ -471,3 +471,6 @@ Build details (Claude, cheap to change):
 1. **A README warning, not a unique volume name.** A fixed or generated name in `compose.yaml` would detach the servers already running from their data.
 2. **`scripts/reminder_log.py` reads an export,** so nothing new is stored or logged on the server.
 3. **The memory check runs the real server with only Telegram faked,** and takes the quiz while questions are being written, which is the heaviest moment.
+
+## 2026-12-23: M9 closes without the 7 days of reminders (owner)
+The reminder already works, so the owner doesn't wait a week to merge. The item is recorded as "done except", not as met, and the target in `design.md` stays. If the owner sends an export after 7 mornings, `scripts/reminder_log.py` measures it.

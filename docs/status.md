@@ -17,17 +17,15 @@
 | M7 | done | Finds errors in your notes (opt-in) | [m7](milestones/m7.md) |
 | M8a | done | The server can generate questions itself | [m8a](milestones/m8a.md) |
 | M8b | done | Reminds you to generate; grades open answers later | [m8b](milestones/m8b.md) |
-| M9 | done | Export and restore, install in 15 min | [m9](milestones/m9.md) |
+| M9 | done | Export and restore, install in 15 min. Except: 7 days of reminders in a row not measured | [m9](milestones/m9.md) |
 
 States: not started · in progress · in review (PR open) · done · blocked.
 
 ## Next step
 None in the MVP: M9 is the last milestone. Later ideas are in `docs/design.md` → "Later (not MVP)".
 
-Until the M9c PR is merged, it waits for an export after 7 mornings on the Raspberry Pi (`docs/milestones/m9.md`, section 9).
-
 ## Open items for the owner
-- After 7 mornings of reminders send an `/export` from the Raspberry Pi's bot, for `scripts/reminder_log.py`.
+- Optional: after 7 mornings of reminders send an `/export` from the Raspberry Pi's bot, for `scripts/reminder_log.py`.
 - Optional: try the `cloudflared` profile with a domain (`docs/dev.md` → "The page on your own domain").
 - Optional: connect your agent (`docs/dev.md` → "Your agent as the grader"). Needed once questions run out.
 
