@@ -79,7 +79,12 @@ def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
     except OSError as exc:
         raise GitError(f"can't run git: {exc}") from exc
     if proc.returncode != 0:
-        lines = proc.stderr.strip().splitlines()
+        # On first contact ssh reports the new host key before the real reason.
+        lines = [
+            line
+            for line in proc.stderr.strip().splitlines()
+            if not line.startswith("Warning: Permanently added")
+        ]
         first = lines[0] if lines else f"exit {proc.returncode}"
         if ssh and ssh.key:
             first = first.replace(str(ssh.key), "<deploy key>")

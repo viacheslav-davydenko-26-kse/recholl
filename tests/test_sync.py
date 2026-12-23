@@ -224,6 +224,14 @@ def test_ssh_url_needs_the_deploy_key(tmp_path: Path) -> None:
         fetch(SyncConfig(tmp_path / "notes", "ssh://git@h/n.git", wrapper.Ssh(empty)))
 
 
+def test_https_url_needs_no_key(tmp_path: Path, monkeypatch) -> None:
+    cloned = []
+    monkeypatch.setattr(wrapper, "clone", lambda url, *_: cloned.append(url))
+    url = "https://github.com/me/notes.git"
+    fetch(SyncConfig(tmp_path / "notes", url, wrapper.Ssh(Path("/dev/null"))))  # as in compose
+    assert cloned == [url]
+
+
 def test_split_part_gets_a_copy(vault: Vault) -> None:
     vault.write("m.md", f"# A\n\n{words(30, 'alpha')}\n\n# B\n\n{words(30, 'beta')}\n")
     vault.sync()

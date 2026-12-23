@@ -91,9 +91,10 @@ def fetch(cfg: SyncConfig) -> None:
     if not cfg.repo_url:
         raise git.GitError("NOTES_REPO_URL is not set")
     key = cfg.ssh.key
-    if key is not None and (not key.is_file() or key.stat().st_size == 0):
+    ssh = _is_ssh(cfg.repo_url)  # https needs no key (compose always sets a key path)
+    if ssh and key is not None and (not key.is_file() or key.stat().st_size == 0):
         raise git.GitError("the deploy key file (NOTES_DEPLOY_KEY_PATH) is missing or empty")
-    if key is None and _is_ssh(cfg.repo_url):
+    if ssh and key is None:
         # Never fall back to the user's own ssh keys, which can usually push.
         raise git.GitError("NOTES_DEPLOY_KEY_PATH is not set; sync uses only the read-only key")
     if (cfg.notes_dir / ".git").exists():
