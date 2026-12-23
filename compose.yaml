@@ -17,6 +17,7 @@ services:
       DATA_DIR: /data
       NOTES_DIR: /data/notes
       NOTES_DEPLOY_KEY_PATH: /run/secrets/notes_deploy_key
+      CLOUDFLARE_TUNNEL_TOKEN: ""  # only cloudflared needs it
     volumes:
       - recholl-data:/data  # the database: AI spending and progress survive rebuilds
     secrets:
@@ -39,7 +40,7 @@ secrets:
   notes_deploy_key:
     # Read-only deploy key of the notes repo, on the host. Never commit it (.local/ is ignored).
     # The container user (uid 10001) must own it (mode 400): see docs/dev.md.
-    # A separate copy from the host's NOTES_DEPLOY_KEY_PATH. Unset: sync says the key is missing.
+    # Unset: sync says the key is missing (an https:// repo needs none).
     file: ${NOTES_DEPLOY_KEY_DOCKER_PATH:-/dev/null}
 
 volumes:

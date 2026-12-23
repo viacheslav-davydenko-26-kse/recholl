@@ -52,7 +52,8 @@ uv run --env-file .env recholl sync
 The first run clones the repo; later runs pull. Expect one line like `commit=… notes: active=… cards=… questions=… stale=… problems=… time=…s`. Lines starting with `problem:` name questions your agent should regenerate (`recholl validate` in the notes repo shows the same).
 
 **If it fails:**
-- `Permission denied (publickey)`: the deploy key isn't on that repo, or the URL points at another repo.
+- `Permission denied (publickey)`: the key isn't added on GitHub.
+- `Repository not found`: the URL has a typo, or the key was added to another repo.
 - `NOTES_DEPLOY_KEY_PATH is not set`: sync refuses an ssh URL without its key. It never falls back to your own ssh keys, which can usually push.
 - `Host key verification failed`: GitHub's host key changed since the first contact (kept in `data/known_hosts`). Check GitHub's published keys before you delete that file.
 
@@ -96,7 +97,7 @@ Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spendin
 6. For a 360 px screenshot: `chromium --headless --window-size=360,900 --virtual-time-budget=8000 --screenshot=out.png "http://127.0.0.1:8000/login#<token>"` (the login page sets the cookie, then goes to Today).
 
 ## The page on your own domain (Cloudflare Tunnel, M9)
-Optional and off by default. It opens the Today page to the internet at your address, without open ports on your router. Only someone with a `/web` link or a token gets in, but anyone can reach the login page. For your own devices only, Tailscale (above) is the safer choice. You need a Cloudflare account and a domain on it.
+Optional and off by default. It opens the Today page to the internet at your address, without open ports on your router. Only someone with a `/web` link or a token gets in, but anyone can reach the login page, and Cloudflare decrypts the traffic on its side, so it can technically read your cards and answers. For your own devices only, Tailscale (above) is the safer choice. You need a Cloudflare account and a domain on it.
 1. In the Cloudflare dashboard create a tunnel of type **Cloudflared**. It shows an install command; copy only the long token from it. The token is a secret: whoever has it can run your tunnel.
 2. Add a public hostname to the tunnel, for example `recholl.example.com`, with the service **HTTP** `recholl:8000`. That is the container's name and port, so `RECHOLL_PORT` doesn't matter here.
 3. In `.env`:
@@ -133,7 +134,7 @@ The `.part` step matters: with `> backup.zip` alone, the shell empties an older 
    docker compose run --rm -T recholl recholl export - > new.part && mv new.part recholl-move.zip
    ```
    Go on only if it said `exported … bytes`. Keep the old server stopped: two servers with one bot token break each other.
-2. On the new one: clone this repo and copy over `recholl-move.zip`, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`.
+2. On the new one: clone this repo and copy over `recholl-move.zip`, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`. If you installed by the README, there is one key and it belongs to uid 10001: copy it with `sudo`, then run `sudo chown 10001:10001 .local/recholl-notes-key` on the new computer. The path in `.env` stays the same.
 3. Import before the first start:
    ```
    docker compose build

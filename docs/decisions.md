@@ -459,4 +459,5 @@ Build details (Claude, cheap to change):
 2. **`cloudflared` starts with `COMPOSE_PROFILES=cloudflared` in `.env`,** so the usual `docker compose up -d` includes it. It gets only its own token, not the whole `.env`.
 3. **Its version is pinned** and its memory limited to 128 MB, on top of the server's 512 MB.
 4. **The arm64 job isn't a required check** until the owner adds it to the ruleset.
-5. **An `https://` notes repo needs no deploy key,** also in Docker.
+5. **An `https://` notes repo needs no deploy key,** also in Docker. A password or token in the address is refused, because git repeats it in errors and it could allow writing.
+6. **The API refuses request bodies over 1 MB,** because it reads them before checking the token and the tunnel opens it to the internet.

@@ -10,8 +10,8 @@ concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-# `check` and `docker-build` are required checks, so they always run and report. A PR that changes only docs
-# skips their heavy steps. A paths filter on the trigger would leave such a PR waiting forever.
+# `check` and `docker-build` are required checks, so they always run and report. A PR that
+# changes only docs skips the heavy steps. A paths filter on the trigger would leave such a PR waiting forever.
 jobs:
   check:
     runs-on: ubuntu-latest
