@@ -6,6 +6,7 @@ passed to ssh by path: its contents are never read, logged or put in an error.
 """
 
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -35,6 +36,8 @@ ALLOWED_PROTOCOLS = "ssh:https:file"
 # Seconds. A hung command must not hold up the daily reminder; a first clone may be slow.
 TIMEOUTS = {"clone": 300.0, "pull": 30.0, "fetch": 30.0}
 DEFAULT_TIMEOUT = 60.0
+# `user:password@` or `token@` in a URL: git repeats it in some errors.
+_USERINFO = re.compile(r"://[^/\s@]+@")
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,7 @@ def run(repo: Path, *args: str, ssh: Ssh | None = None) -> str:
         first = lines[0] if lines else f"exit {proc.returncode}"
         if ssh and ssh.key:
             first = first.replace(str(ssh.key), "<deploy key>")
+        first = _USERINFO.sub("://***@", first)
         raise GitError(f"git {args[0]} failed: {first}")
     return proc.stdout
 

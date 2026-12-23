@@ -224,6 +224,19 @@ def test_ssh_url_needs_the_deploy_key(tmp_path: Path) -> None:
         fetch(SyncConfig(tmp_path / "notes", "ssh://git@h/n.git", wrapper.Ssh(empty)))
 
 
+@pytest.mark.parametrize("url", ["git+ssh://git@h/n.git", "SSH://git@h/n.git", "h:n.git"])
+def test_every_ssh_form_needs_the_key(tmp_path: Path, url: str) -> None:
+    with pytest.raises(wrapper.GitError, match="NOTES_DEPLOY_KEY_PATH"):
+        fetch(SyncConfig(tmp_path / "notes", url))
+
+
+@pytest.mark.parametrize("url", ["https://FAKE@h/n.git", "HTTPS://u:FAKE@h/n.git"])
+def test_a_url_with_a_token_is_refused_without_showing_it(tmp_path: Path, url: str) -> None:
+    with pytest.raises(wrapper.GitError, match="deploy key") as exc:
+        fetch(SyncConfig(tmp_path / "notes", url))
+    assert "FAKE" not in str(exc.value)
+
+
 def test_https_url_needs_no_key(tmp_path: Path, monkeypatch) -> None:
     cloned = []
     monkeypatch.setattr(wrapper, "clone", lambda url, *_: cloned.append(url))

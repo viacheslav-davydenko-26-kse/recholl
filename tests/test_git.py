@@ -86,6 +86,15 @@ def test_failure_skips_the_new_host_key_line(repo: Path, monkeypatch) -> None:
         git.pull(repo)
 
 
+def test_failure_masks_a_token_in_the_url(repo: Path, monkeypatch) -> None:
+    said = "fatal: could not read Password for 'https://FAKETOKEN@github.com': no prompts\n"
+    failed = subprocess.CompletedProcess([], 128, "", said)
+    monkeypatch.setattr(git, "_run_limited", lambda *_: failed)
+    with pytest.raises(git.GitError, match="github.com") as exc:
+        git.pull(repo)
+    assert "FAKETOKEN" not in str(exc.value)
+
+
 def test_only_sync_git_runs_subprocesses() -> None:
     runs = re.compile(r"\bsubprocess\b|\bos\.(system|popen|exec\w*|spawn\w*)\b")
     offenders = [
