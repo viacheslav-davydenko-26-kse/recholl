@@ -1,5 +1,6 @@
 import os
 import re
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -75,6 +76,23 @@ def test_wrapper_refuses(repo: Path, args: tuple[str, ...]) -> None:
 def test_failure_carries_stderr(tmp_path: Path) -> None:
     with pytest.raises(git.GitError, match="git log failed: fatal: "):
         git.run(tmp_path, "log")
+
+
+def test_failure_skips_the_new_host_key_line(repo: Path, monkeypatch) -> None:
+    said = "Warning: Permanently added 'github.com' (ED25519) to the list.\nPermission denied\n"
+    failed = subprocess.CompletedProcess([], 128, "", said)
+    monkeypatch.setattr(git, "_run_limited", lambda *_: failed)
+    with pytest.raises(git.GitError, match="git pull failed: Permission denied"):
+        git.pull(repo)
+
+
+def test_failure_masks_a_token_in_the_url(repo: Path, monkeypatch) -> None:
+    said = "fatal: could not read Password for 'https://FAKETOKEN@github.com': no prompts\n"
+    failed = subprocess.CompletedProcess([], 128, "", said)
+    monkeypatch.setattr(git, "_run_limited", lambda *_: failed)
+    with pytest.raises(git.GitError, match="github.com") as exc:
+        git.pull(repo)
+    assert "FAKETOKEN" not in str(exc.value)
 
 
 def test_only_sync_git_runs_subprocesses() -> None:

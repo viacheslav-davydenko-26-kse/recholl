@@ -15,6 +15,7 @@ except git's own clone/pull. Ignored notes are never read: their stored text is 
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import unicodedata
@@ -91,9 +92,12 @@ def fetch(cfg: SyncConfig) -> None:
     if not cfg.repo_url:
         raise git.GitError("NOTES_REPO_URL is not set")
     key = cfg.ssh.key
-    if key is not None and (not key.is_file() or key.stat().st_size == 0):
+    if re.match(r"(?i)https?://[^/]*@", cfg.repo_url):  # never shown: it is a secret
+        raise git.GitError("NOTES_REPO_URL can't hold a password or token; use the deploy key")
+    ssh = _is_ssh(cfg.repo_url)  # https needs no key (compose always sets a key path)
+    if ssh and key is not None and (not key.is_file() or key.stat().st_size == 0):
         raise git.GitError("the deploy key file (NOTES_DEPLOY_KEY_PATH) is missing or empty")
-    if key is None and _is_ssh(cfg.repo_url):
+    if ssh and key is None:
         # Never fall back to the user's own ssh keys, which can usually push.
         raise git.GitError("NOTES_DEPLOY_KEY_PATH is not set; sync uses only the read-only key")
     if (cfg.notes_dir / ".git").exists():
@@ -467,11 +471,10 @@ def question_row(
 
 
 def _is_ssh(url: str) -> bool:
-    """`ssh://…` or scp-like `user@host:path` (not a local path or https)."""
-    if url.startswith("ssh://"):
-        return True
-    head = url.split("/", 1)[0]
-    return "://" not in url and ":" in head
+    """Any URL but http(s) and file, or scp-like `user@host:path` (not a local path)."""
+    if "://" in url:  # also git+ssh:// and the like
+        return url.split("://", 1)[0].lower() not in ("https", "http", "file")
+    return ":" in url.split("/", 1)[0]
 
 
 def _nfc(path: str) -> str:

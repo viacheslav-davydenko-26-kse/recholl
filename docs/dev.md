@@ -28,6 +28,7 @@ The server reads your notes repo with its own key, which can only read. Do this 
 
 **1. Make the key** in `.local/` (git and Docker both ignore that folder; no passphrase, because the server runs unattended). Run it from the project folder:
 ```
+mkdir -p .local
 ssh-keygen -t ed25519 -N '' -f .local/recholl-notes-key
 ```
 This makes two files: `.local/recholl-notes-key` (private: never share it, never paste it into a chat or an issue) and `.local/recholl-notes-key.pub` (public: this one goes to GitHub). If the private key was ever shared, make a new one and replace the deploy key on GitHub.
@@ -51,7 +52,8 @@ uv run --env-file .env recholl sync
 The first run clones the repo; later runs pull. Expect one line like `commit=… notes: active=… cards=… questions=… stale=… problems=… time=…s`. Lines starting with `problem:` name questions your agent should regenerate (`recholl validate` in the notes repo shows the same).
 
 **If it fails:**
-- `Permission denied (publickey)`: the deploy key isn't on that repo, or the URL points at another repo.
+- `Permission denied (publickey)`: the key isn't added on GitHub.
+- `Repository not found`: the URL has a typo, or the key was added to another repo.
 - `NOTES_DEPLOY_KEY_PATH is not set`: sync refuses an ssh URL without its key. It never falls back to your own ssh keys, which can usually push.
 - `Host key verification failed`: GitHub's host key changed since the first contact (kept in `data/known_hosts`). Check GitHub's published keys before you delete that file.
 
@@ -59,13 +61,12 @@ The first run clones the repo; later runs pull. Expect one line like `commit=…
 ```
 sudo install -o 10001 -g 10001 -m 400 .local/recholl-notes-key .local/recholl-notes-key.docker
 ```
-Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host.
+Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/recholl-notes-key.docker` in `.env` and run `docker compose run --rm recholl recholl sync`. The original stays yours, for syncing from the host. If you only use Docker, one key is enough: the README gives the original itself to uid 10001.
 
 ## Telegram bot (M5a)
 1. In Telegram, open **@BotFather**, send `/newbot` and follow the questions. It gives you a token.
-2. Get your numeric chat ID, for example by sending any message to **@userinfobot**.
-3. Put both in `.env` as `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID`. Don't paste them into a chat or an issue. If the token leaks, send `/revoke` to @BotFather.
-4. Open your new bot and press **Start**: a bot can't message you first.
+2. Open your new bot and press **Start**: a bot can't message you first.
+3. Put the token in `.env` as `TELEGRAM_BOT_TOKEN`. With no server running on this bot, run `scripts/chat_id.sh`: it asks Telegram who wrote to the bot and prints your `OWNER_CHAT_ID`. Put it in `.env` too. Don't paste them into a chat or an issue. If the token leaks, send `/revoke` to @BotFather.
 
 Only one running process can poll with a token, so don't start the bot in two sessions at once.
 
@@ -94,6 +95,21 @@ Open answers are graded only with `AI_API_KEY` set (about $0.0001 each). Spendin
 5. Page weight: `RECHOLL_TOKEN=<token> scripts/page_weight.sh http://127.0.0.1:8000` (limit 100 KB). The test `tests/test_web_page.py` checks the same.
 6. For a 360 px screenshot: `chromium --headless --window-size=360,900 --virtual-time-budget=8000 --screenshot=out.png "http://127.0.0.1:8000/login#<token>"` (the login page sets the cookie, then goes to Today).
 
+## The page on your own domain (Cloudflare Tunnel, M9)
+Optional and off by default. It opens the Today page to the internet at your address, without open ports on your router. Only someone with a `/web` link or a token gets in, but anyone can reach the login page, and Cloudflare decrypts the traffic on its side, so it can technically read your cards and answers. For your own devices only, Tailscale (above) is the safer choice. You need a Cloudflare account and a domain on it.
+1. In the Cloudflare dashboard create a tunnel of type **Cloudflared**. It shows an install command; copy only the long token from it. The token is a secret: whoever has it can run your tunnel.
+2. Add a public hostname to the tunnel, for example `recholl.example.com`, with the service **HTTP** `recholl:8000`. That is the container's name and port, so `RECHOLL_PORT` doesn't matter here.
+3. In `.env`:
+   ```
+   COMPOSE_PROFILES=cloudflared
+   CLOUDFLARE_TUNNEL_TOKEN=<the token>
+   WEB_BASE_URL=https://recholl.example.com
+   ```
+4. `docker compose up -d`, then `docker compose logs cloudflared`: it should say `Registered tunnel connection`.
+5. Send `/web` to the bot and open the link on your phone with Wi-Fi off.
+
+To turn it off: `docker compose stop cloudflared`, then remove `COMPOSE_PROFILES` and correct `WEB_BASE_URL`. The version is pinned in `compose.yaml`; it takes up to 128 MB on top of the server's 512 MB.
+
 ## Your agent as the grader (M8b)
 Lets the agent in your notes repo grade open answers without an AI key, take over "not an error" decisions and write more questions where they run out.
 1. Update both sides: `uv tool install --reinstall <recholl checkout>`, then `recholl init --force <notes repo>` and commit the skill files. `--force` overwrites your own edits to the skill.
@@ -117,7 +133,7 @@ The `.part` step matters: with `> backup.zip` alone, the shell empties an older 
    docker compose run --rm -T recholl recholl export - > new.part && mv new.part recholl-move.zip
    ```
    Go on only if it said `exported … bytes`. Keep the old server stopped: two servers with one bot token break each other.
-2. On the new one: clone this repo and copy over `recholl-move.zip`, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`.
+2. On the new one: clone this repo and copy over `recholl-move.zip`, `.env` and `.local/recholl-notes-key`. Make the Docker copy of the key again ("Notes repo", Docker) and correct the two key paths and `WEB_BASE_URL` in `.env`. If you installed by the README, there is one key and it belongs to uid 10001: copy it with `sudo`, then run `sudo chown 10001:10001 .local/recholl-notes-key` on the new computer. The path in `.env` stays the same.
 3. Import before the first start:
    ```
    docker compose build

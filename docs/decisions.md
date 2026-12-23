@@ -449,3 +449,16 @@ Build details (Claude, cheap to change):
 8. **Every value the server parses is checked before an import** (JSON, dates, numbers, costs ≥ 0), and an archive must have exactly the tables of its database version. Reviewer finding: SQLite alone took a cost of -100 and an archive without answers.
 9. **`serve` holds a lock on the data folder** (`server.lock`), so an import refuses to run next to a server, and a second server on the same folder refuses to start.
 10. **Answers to an ignored note's questions are blank in the archive,** because they may quote it. The server itself keeps them as before.
+
+## 2026-12-23: The two notes without questions are ignored (owner)
+Replaces the decision of the same day above. The owner adds `Командний рядок.md` and `ENG121-English_for_Professional.md` to `.recholl-ignore`, so their cards leave the daily reading too.
+
+## 2026-12-23: M9b, installing
+Build details (Claude, cheap to change):
+1. **The README uses one deploy key, given to uid 10001,** instead of a second copy. The copy is only for people who also sync without Docker.
+2. **`cloudflared` starts with `COMPOSE_PROFILES=cloudflared` in `.env`,** so the usual `docker compose up -d` includes it. It gets only its own token, not the whole `.env`.
+3. **Its version is pinned** and its memory limited to 128 MB, on top of the server's 512 MB.
+4. **The arm64 job isn't a required check** until the owner adds it to the ruleset.
+5. **An `https://` notes repo needs no deploy key,** also in Docker. A password or token in the address is refused, because git repeats it in errors and it could allow writing.
+6. **The API refuses request bodies over 1 MB,** because it reads them before checking the token and the tunnel opens it to the internet.
+7. **The owner's chat ID comes from their own bot** through `scripts/chat_id.sh` (owner's request), not from a third-party bot that would see their account details.
