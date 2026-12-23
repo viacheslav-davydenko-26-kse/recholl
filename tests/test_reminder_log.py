@@ -39,11 +39,11 @@ def archive(tmp_path: Path, late: dict[int, int | None]) -> Path:
 @pytest.mark.parametrize(
     ("late", "code", "says"),
     [
-        ({}, 0, "PASS: 7 of the last 7"),
-        ({2: 60, 4: -60}, 0, "PASS: 7 of the last 7"),
-        ({4: 61}, 1, "NOT YET: 6 of the last 7"),
+        ({}, 0, "PASS: 7 of 7 days up to 2026-10-28"),
+        ({2: 60, 4: -60}, 0, "PASS: 7 of 7 days up to 2026-10-28"),
+        ({4: 61}, 1, "NOT YET: 6 of 7 days up to 2026-10-28"),
         ({3: None}, 1, "no reminder recorded"),
-        ({0: None}, 1, "NOT YET: 6 of the last 7"),
+        ({0: None}, 1, "NOT YET: 6 of 7 days up to 2026-10-28"),
     ],
 )
 def test_seven_days_in_a_row(tmp_path, monkeypatch, capsys, late, code, says) -> None:
@@ -57,3 +57,17 @@ def test_another_time_can_be_given(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(sys, "argv", ["x", str(archive(tmp_path, {})), "--at", "09:00"])
     assert log.main() == 1
     assert "-3597 s" in capsys.readouterr().out
+
+
+def test_an_earlier_week_can_be_checked(tmp_path, monkeypatch, capsys) -> None:
+    path = str(archive(tmp_path, {6: 300}))
+    monkeypatch.setattr(sys, "argv", ["x", path, "--days", "6", "--until", "2026-10-27"])
+    assert log.main() == 0
+    assert "PASS: 6 of 6 days up to 2026-10-27" in capsys.readouterr().out
+
+
+def test_zero_days_prove_nothing(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["x", str(archive(tmp_path, {})), "--days", "0"])
+    with pytest.raises(SystemExit) as stopped:
+        log.main()
+    assert stopped.value.code == 2

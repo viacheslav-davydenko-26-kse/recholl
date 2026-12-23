@@ -3,7 +3,9 @@
 Runs inside a container of its own (docs/dev.md → "Measuring memory"), never on the owner's data.
 It is the real server with the real notes repo and AI provider; only Telegram is faked. The daily
 job pulls the notes, sends the cards and writes questions; meanwhile a quiz is taken over HTTP and
-its open answers are graded. **Paid:** a few cents, within AI_MONTHLY_BUDGET_USD.
+its open answers are graded. **Paid:** about a cent, at most AI_MONTHLY_BUDGET_USD a run;
+the owner's server doesn't count it. Exit code 0 only if everything ran and the peak is within
+the limit.
 """
 
 import asyncio
@@ -32,10 +34,13 @@ CARDS = int(
     os.environ.get("CARDS", "2")
 )  # to write questions for: about 9 s each, memory stays flat
 PORT = 8000
+LIMIT = 512  # MiB
+DEADLINE = 600  # seconds for the whole run
 CGROUP = Path("/sys/fs/cgroup")
 stage = "start, sync and reminder"
 peaks: dict[str, float] = {}  # MiB per stage, page cache left out as `docker stats` does
 generated: list[GenerateRun] = []
+passed = False
 
 
 class FakeTelegram(BaseSession):
@@ -112,26 +117,35 @@ def take_quiz(store: SqliteStore, day: str) -> str:
 
 def drive() -> None:
     """The owner: waits for the reminder, takes the quiz, then stops the server."""
-    global stage
+    global stage, passed
+    end = time.monotonic() + DEADLINE
+
+    def wait() -> None:
+        if time.monotonic() > end:
+            raise TimeoutError("the server didn't finish its daily job; see the log above")
+        time.sleep(0.5)
+
     try:
         store = SqliteStore.open_default()
-        day = datetime.now(UTC).date().isoformat()
-        while (row := store.daily_session(day)) is None or row.sent_at is None:
-            time.sleep(0.5)
+        while True:  # the date is read each time: the start may be just before midnight
+            day = datetime.now(UTC).date().isoformat()
+            if (row := store.daily_session(day)) is not None and row.sent_at is not None:
+                break
+            wait()
         print(take_quiz(store, day))
         while not generated:
-            time.sleep(0.5)
+            wait()
         stage = "after"
         time.sleep(5)
-        run = generated[0]
-        print(f"generation: {run.written} cards, {run.questions} questions, {run.calls} calls")
-        print(
-            f"AI cost: ${sum(float(u['cost']) for u in store.dump(['ai_usage'])['ai_usage']):.4f}"
-        )
         for name, mib in peaks.items():
             print(f"peak, {name}: {mib:.0f} MiB")
         raw = int((CGROUP / "memory.peak").read_text()) / 2**20
-        print(f"peak with the page cache (memory.peak): {raw:.0f} MiB", flush=True)
+        print(f"peak with the page cache (memory.peak): {raw:.0f} MiB")
+        run = generated[0]
+        print(f"generation: {run.written} cards, {run.questions} questions, {run.calls} calls")
+        cost = sum(float(u["cost"]) for u in store.dump(["ai_usage"])["ai_usage"])
+        print(f"AI cost: ${cost:.4f}", flush=True)
+        passed = run.written > 0 and max(peaks.values()) <= LIMIT
     finally:
         os.kill(os.getpid(), signal.SIGTERM)
 
@@ -156,7 +170,9 @@ def main() -> int:
     store.close()
     threading.Thread(target=sample, daemon=True).start()
     threading.Thread(target=drive, daemon=True).start()
-    return serve.main("127.0.0.1", PORT)
+    code = serve.main("127.0.0.1", PORT)
+    print("PASS" if passed else "FAIL")
+    return code or int(not passed)
 
 
 if __name__ == "__main__":
