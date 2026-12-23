@@ -461,3 +461,4 @@ Build details (Claude, cheap to change):
 4. **The arm64 job isn't a required check** until the owner adds it to the ruleset.
 5. **An `https://` notes repo needs no deploy key,** also in Docker. A password or token in the address is refused, because git repeats it in errors and it could allow writing.
 6. **The API refuses request bodies over 1 MB,** because it reads them before checking the token and the tunnel opens it to the internet.
+7. **The owner's chat ID comes from their own bot** through `scripts/chat_id.sh` (owner's request), not from a third-party bot that would see their account details.

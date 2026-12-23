@@ -7,7 +7,7 @@ Recholl turns your Markdown (Obsidian) notes into a short daily routine: read 1�
 - **It is small.** One Docker container, at most 512 MB of memory, on amd64 or arm64 (a Raspberry Pi works).
 
 ## Quick start
-The goal is 15 minutes. You need Linux with [Docker](https://docs.docker.com/engine/install/) (with the compose plugin) and git, a Telegram account, and your notes in a GitHub repo. If your user isn't in the `docker` group, put `sudo` before each `docker` command. Use a computer that is always on: the reminder can't come from one that sleeps.
+The goal is 15 minutes. You need Linux with [Docker](https://docs.docker.com/engine/install/) (with the compose plugin), git and curl, a Telegram account, and your notes in a GitHub repo. If your user isn't in the `docker` group, put `sudo` before each `docker` command. Use a computer that is always on: the reminder can't come from one that sleeps.
 
 **1. Get Recholl**
 ```sh
@@ -18,8 +18,7 @@ cp .env.example .env && chmod 600 .env
 
 **2. Make a bot.** In Telegram:
 - Send `/newbot` to **@BotFather** and follow the questions. It gives you a token.
-- Send any message to **@userinfobot**. It gives you your numeric ID.
-- Open your new bot and press **Start**. It stays silent for now, but a bot can't write to you before that.
+- Open your new bot and press **Start**. It stays silent for now, but a bot can't write to you before that, and step 4 needs this message.
 
 **3. Make a read-only key for your notes**
 ```sh
@@ -30,12 +29,16 @@ sudo chown 10001:10001 .local/recholl-notes-key   # the user inside the containe
 ```
 On GitHub open your notes repo → **Settings** → **Deploy keys** → **Add deploy key**. Paste the line that `cat` printed and leave "Allow write access" **unticked**.
 
-**4. Fill in `.env`:** the three values in its first block.
+**4. Fill in `.env`.** Two values in its first block:
 ```
 TELEGRAM_BOT_TOKEN=<from @BotFather>
-OWNER_CHAT_ID=<from @userinfobot>
 NOTES_REPO_URL=git@github.com:<you>/<notes>.git
 ```
+Then ask your own bot for your numeric ID:
+```sh
+scripts/chat_id.sh
+```
+It prints a line like `OWNER_CHAT_ID=123456789   (Your name)`. Put the number into `.env`. If it shows several people, take the line with your name: the bot will answer only that one.
 
 **5. Start it and read the notes**
 ```sh
@@ -85,7 +88,7 @@ Look at `docker compose logs recholl` first.
 | `permission denied` with `docker.sock` | Put `sudo` before the `docker` command |
 | `bind source path does not exist` | The key file from step 3 is missing, or `NOTES_DEPLOY_KEY_DOCKER_PATH` points elsewhere |
 | The container keeps restarting | A value in `.env` is wrong. The log says which; `Unauthorized` means the bot token |
-| The bot is silent | `OWNER_CHAT_ID` isn't your ID, or another server uses the same bot token |
+| The bot is silent | `OWNER_CHAT_ID` isn't your ID (stop the server, press Start in the bot, run `scripts/chat_id.sh`), or another server uses the same bot token |
 | `port is already allocated` or `address already in use` | Set another `RECHOLL_PORT` in `.env` |
 
 After a change in `.env` run `docker compose up -d`.

@@ -65,9 +65,8 @@ Then set `NOTES_DEPLOY_KEY_DOCKER_PATH=/home/<you>/<path to recholl>/.local/rech
 
 ## Telegram bot (M5a)
 1. In Telegram, open **@BotFather**, send `/newbot` and follow the questions. It gives you a token.
-2. Get your numeric chat ID, for example by sending any message to **@userinfobot**.
-3. Put both in `.env` as `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID`. Don't paste them into a chat or an issue. If the token leaks, send `/revoke` to @BotFather.
-4. Open your new bot and press **Start**: a bot can't message you first.
+2. Open your new bot and press **Start**: a bot can't message you first.
+3. Put the token in `.env` as `TELEGRAM_BOT_TOKEN`. With no server running on this bot, run `scripts/chat_id.sh`: it asks Telegram who wrote to the bot and prints your `OWNER_CHAT_ID`. Put it in `.env` too. Don't paste them into a chat or an issue. If the token leaks, send `/revoke` to @BotFather.
 
 Only one running process can poll with a token, so don't start the bot in two sessions at once.
 
